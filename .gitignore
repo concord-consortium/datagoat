@@ -6,3 +6,5 @@ firebase-data
 *.log
 .firebase
 .superpowers/
+tools/style-parity/.cache/
+tools/style-parity/out/

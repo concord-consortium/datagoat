@@ -1,10 +1,14 @@
 import {
   availabilityFilled,
+  isMetricFilled,
   NAMED_HEALTH_FIELDS,
   scalarFilled,
   type HealthNamedField,
+  type MetricRef,
 } from "../metrics/metricAccessor";
-import type { HealthEntry } from "../types/data";
+import { isScheduleDueOn } from "../metrics/dueToday";
+import type { MetricSchedule } from "../types/metricSchedule";
+import type { CompetitionEntry, HealthEntry, PerformanceEntry } from "../types/data";
 
 export type ChipState = "all" | "some" | "none";
 
@@ -53,4 +57,28 @@ export function isHealthFieldFilled(entry: HealthEntry | null, id: string): bool
     ? entry[id as HealthNamedField]
     : entry.customMetrics?.[id];
   return scalarFilled(value);
+}
+
+export interface DayMetric extends MetricRef {
+  schedule?: MetricSchedule;
+}
+
+export interface DayEntries {
+  health: HealthEntry | null;
+  performance: PerformanceEntry | null;
+  competition: CompetitionEntry | null;
+}
+
+// Completeness for one date across every category: only the metrics
+// scheduled that day count, and a day with nothing due is complete.
+// The log page chip and the dashboard calendar both use this, so they agree.
+export function dayChipState(metrics: DayMetric[], date: Date, entries: DayEntries): ChipState {
+  const due = metrics.filter((m) => m.schedule !== undefined && isScheduleDueOn(m.schedule, date));
+  if (due.length === 0) return "all";
+  const filled = due.filter((m) => {
+    const entry = entries[m.type];
+    return entry !== null && isMetricFilled(m, entry);
+  }).length;
+  if (filled === 0) return "none";
+  return filled === due.length ? "all" : "some";
 }

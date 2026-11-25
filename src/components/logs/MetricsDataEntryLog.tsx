@@ -6,8 +6,6 @@ import { LogSection } from "./LogSection";
 import { competitionTotal, winningPercentageRate } from "./CompetitionTotals";
 import { isTimeMetric } from "./timeMetrics";
 import { useChartConfigSync } from "../../charts/metricChartConfig";
-import { isScheduleDueOn } from "../../metrics/dueToday";
-import { isMetricFilled } from "../../metrics/metricAccessor";
 import { useHealthSummaries } from "./useHealthSummaries";
 import { useMetricWriter } from "./useMetricWriter";
 import { metricRendersRow, useTrackedMetrics, type TrackedMetric } from "./useTrackedMetrics";
@@ -23,7 +21,7 @@ import {
   type HealthEntry,
 } from "../../types/data";
 import { HISTORY, dateAtOffset, historyOffsetFromISO, toISO } from "../../utils/dates";
-import { getChipStateBy, type ChipState } from "../../utils/healthCompleteness";
+import { dayChipState, type ChipState } from "../../utils/healthCompleteness";
 import css from "./MetricsDataEntryLog.module.css";
 
 // Unified data-entry log. Renders every tracked metric, from all three
@@ -96,43 +94,13 @@ export function MetricsDataEntryLog() {
   );
   const summaryFor = useHealthSummaries(trackedHealthIds, healthEntries, profileKey);
 
-  // One chip across every tracked metric, whatever slice owns it - a chip that
-  // counted only health would under-report on a page showing everything. But
-  // "complete for this day" means the metrics actually scheduled today: the
-  // due-today engine counts daily every day and weekly on its anchor weekdays,
-  // and never counts monthly/quarterly/yearly/as-needed (they don't nag on
-  // dates we'd have to invent). Counting those not-due cadences would leave
-  // "All" permanently unreachable for anyone tracking one.
-  const dueMetrics = tracked.filter(
-    (m) =>
-      metricRendersRow(m) &&
-      m.schedule !== undefined &&
-      isScheduleDueOn(m.schedule, displayedDate),
-  );
-  const dueById = new Map(dueMetrics.map((m) => [m.id, m]));
-  // When nothing is scheduled for the displayed date, the day is complete by
-  // definition - there is nothing to enter - so read "all". Without this,
-  // getChipStateBy returns "none" for the empty set and DateNav announces
-  // "No metrics entered for this day" on a day with nothing due (e.g. a user
-  // tracking only competition/irregular metrics, or weekly metrics off their
-  // anchor day).
-  const chipState: ChipState =
-    dueMetrics.length === 0
-      ? "all"
-      : getChipStateBy(
-          dueMetrics.map((m) => m.id),
-          (id) => {
-            const m = dueById.get(id);
-            if (!m) return false;
-            const entry =
-              m.type === "health"
-                ? healthEntry
-                : m.type === "performance"
-                  ? performanceEntry
-                  : competitionEntry;
-            return isMetricFilled(m, entry);
-          },
-        );
+  // Same per-day rule as the dashboard calendar: only metrics scheduled on
+  // this date count, across every category.
+  const chipState: ChipState = dayChipState(tracked.filter(metricRendersRow), displayedDate, {
+    health: foundHealth ?? null,
+    performance: performanceEntries.find((e) => e.date === dateIso) ?? null,
+    competition: competitionEntries.find((e) => e.date === dateIso) ?? null,
+  });
 
   if (shouldRedirect) {
     return <Navigate to="/log" replace />;

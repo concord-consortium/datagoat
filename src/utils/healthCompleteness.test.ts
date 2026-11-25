@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { getChipState } from "./healthCompleteness";
-import type { HealthEntry } from "../types/data";
+import { dayChipState, getChipState } from "./healthCompleteness";
+import type { CompetitionEntry, HealthEntry, PerformanceEntry } from "../types/data";
 
 const TRACKED_DEFAULT = [
   "hydration",
@@ -188,5 +188,54 @@ describe("isHealthFieldFilled", () => {
 
   it("returns false for a null entry", () => {
     expect(isHealthFieldFilled(null, "hydration")).toBe(false);
+  });
+});
+
+describe("dayChipState", () => {
+  const WED = new Date(2026, 10, 25);
+  const SUN = new Date(2026, 10, 22);
+  const health = (patch: Partial<HealthEntry> = {}): HealthEntry =>
+    ({ version: 1, date: "2026-11-25", availability: {}, ...patch }) as HealthEntry;
+  const perf = (metrics: Record<string, number>): PerformanceEntry =>
+    ({ version: 1, date: "2026-11-25", metrics }) as PerformanceEntry;
+  const none = { health: null, performance: null, competition: null as CompetitionEntry | null };
+
+  const hydration = { id: "hydration", type: "health" as const, schedule: { period: "daily" as const } };
+  const sprint = { id: "fortyYardDash", type: "performance" as const, schedule: { period: "daily" as const } };
+  const weeklyWed = { id: "verticalJump", type: "performance" as const, schedule: { period: "weekly" as const, days: [3 as const] } };
+  const monthly = { id: "leanMass", type: "health" as const, schedule: { period: "monthly" as const } };
+
+  it("'all' when nothing is due that day", () => {
+    expect(dayChipState([weeklyWed, monthly], SUN, none)).toBe("all");
+  });
+
+  it("'none' when due metrics are unfilled", () => {
+    expect(dayChipState([hydration, sprint], WED, none)).toBe("none");
+  });
+
+  it("'some' across categories", () => {
+    expect(dayChipState([hydration, sprint], WED, { ...none, health: health({ hydration: 3 }) })).toBe("some");
+  });
+
+  it("'all' when every due metric in every category is filled", () => {
+    expect(
+      dayChipState([hydration, sprint], WED, {
+        ...none,
+        health: health({ hydration: 3 }),
+        performance: perf({ fortyYardDash: 5.1 }),
+      }),
+    ).toBe("all");
+  });
+
+  it("ignores metrics not due that day", () => {
+    expect(dayChipState([hydration, monthly], WED, { ...none, health: health({ hydration: 3 }) })).toBe("all");
+  });
+
+  it("counts a weekly metric on its due weekday", () => {
+    expect(dayChipState([weeklyWed], WED, none)).toBe("none");
+  });
+
+  it("ignores metrics with no schedule", () => {
+    expect(dayChipState([{ id: "hydration", type: "health" }], WED, none)).toBe("all");
   });
 });

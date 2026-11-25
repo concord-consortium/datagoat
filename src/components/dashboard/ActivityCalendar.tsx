@@ -3,12 +3,12 @@ import { Link } from "react-router-dom";
 import common from "../common.module.css";
 import css from "./ActivityCalendar.module.css";
 import { HISTORY, dateAtOffset, toISO } from "../../utils/dates";
-import { dayChipState, type DayMetric } from "../../utils/healthCompleteness";
+import { buildWasLogged, dayChipState, type DayMetric, type WasLogged } from "../../utils/healthCompleteness";
 import type { CompetitionEntry, HealthEntry, PerformanceEntry } from "../../types/data";
 
 // Cell state per requirements:
-//   all      - every metric due that day logged (or nothing due)
-//   some     - at least one due metric logged
+//   all      - every metric due that day on pace (or nothing due)
+//   some     - at least one due metric on pace
 //   none     - tracked window, no data
 //   inactive - outside [0, HISTORY] tracking window (future or before
 //              first tracked day)
@@ -83,9 +83,7 @@ function stateLabel(state: CellState): string {
 function buildWeeks(
   todayIso: string,
   metrics: DayMetric[],
-  healthByDate: Map<string, HealthEntry>,
-  performanceByDate: Map<string, PerformanceEntry>,
-  competitionByDate: Map<string, CompetitionEntry>,
+  wasLogged: WasLogged,
 ): { weeks: CellInfo[][]; starWeek: number; starDay: number } {
   const today = dateAtOffset(HISTORY);
   const todayDow = today.getDay();
@@ -108,12 +106,7 @@ function buildWeeks(
   // Real days, oldest first.
   for (let offset = 0; offset <= HISTORY; offset++) {
     const d = dateAtOffset(offset);
-    const iso = toISO(d);
-    const state: CellState = dayChipState(metrics, d, {
-      health: healthByDate.get(iso) ?? null,
-      performance: performanceByDate.get(iso) ?? null,
-      competition: competitionByDate.get(iso) ?? null,
-    });
+    const state: CellState = dayChipState(metrics, d, wasLogged);
     cells.push({ date: d, state, offset });
   }
 
@@ -151,28 +144,14 @@ function ActivityCalendarImpl({
   // every keystroke that triggers a debounced commit.
   const todayIso = toISO(dateAtOffset(HISTORY));
 
-  const healthByDate = useMemo(() => {
-    const m = new Map<string, HealthEntry>();
-    for (const e of healthEntries) m.set(e.date, e);
-    return m;
-  }, [healthEntries]);
-
-  const performanceByDate = useMemo(() => {
-    const m = new Map<string, PerformanceEntry>();
-    for (const e of performanceEntries) m.set(e.date, e);
-    return m;
-  }, [performanceEntries]);
-
-  const competitionByDate = useMemo(() => {
-    const m = new Map<string, CompetitionEntry>();
-    for (const e of competitionEntries) m.set(e.date, e);
-    return m;
-  }, [competitionEntries]);
+  const wasLogged = useMemo(
+    () => buildWasLogged(metrics, { healthEntries, performanceEntries, competitionEntries }),
+    [metrics, healthEntries, performanceEntries, competitionEntries],
+  );
 
   const { weeks, starWeek, starDay } = useMemo(
-    () =>
-      buildWeeks(todayIso, metrics, healthByDate, performanceByDate, competitionByDate),
-    [todayIso, metrics, healthByDate, performanceByDate, competitionByDate],
+    () => buildWeeks(todayIso, metrics, wasLogged),
+    [todayIso, metrics, wasLogged],
   );
 
   const totalWeeks = weeks.length;

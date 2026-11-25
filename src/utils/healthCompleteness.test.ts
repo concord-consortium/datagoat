@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dayChipState } from "./healthCompleteness";
+import { buildWasLogged, dayChipState, type DayMetric } from "./healthCompleteness";
 import type { CompetitionEntry, HealthEntry, PerformanceEntry } from "../types/data";
 
 describe("dayChipState", () => {
@@ -9,7 +9,18 @@ describe("dayChipState", () => {
     ({ version: 1, date: "2026-11-25", availability: {}, ...patch }) as HealthEntry;
   const perf = (metrics: Record<string, number>): PerformanceEntry =>
     ({ version: 1, date: "2026-11-25", metrics }) as PerformanceEntry;
-  const none = { health: null, performance: null, competition: null as CompetitionEntry | null };
+  const none = { health: null as HealthEntry | null, performance: null as PerformanceEntry | null, competition: null as CompetitionEntry | null };
+  // Chip state for `date` given that day's entries (each at most one per type).
+  const chip = (metrics: DayMetric[], date: Date, day: typeof none) =>
+    dayChipState(
+      metrics,
+      date,
+      buildWasLogged(metrics, {
+        healthEntries: day.health ? [day.health] : [],
+        performanceEntries: day.performance ? [day.performance] : [],
+        competitionEntries: day.competition ? [day.competition] : [],
+      }),
+    );
 
   const hydration = { id: "hydration", type: "health" as const, schedule: { period: "daily" as const } };
   const sprint = { id: "fortyYardDash", type: "performance" as const, schedule: { period: "daily" as const } };
@@ -17,20 +28,20 @@ describe("dayChipState", () => {
   const monthly = { id: "leanMass", type: "health" as const, schedule: { period: "monthly" as const } };
 
   it("'all' when nothing is due that day", () => {
-    expect(dayChipState([weeklyWed, monthly], SUN, none)).toBe("all");
+    expect(chip([weeklyWed, monthly], SUN, none)).toBe("all");
   });
 
   it("'none' when due metrics are unfilled", () => {
-    expect(dayChipState([hydration, sprint], WED, none)).toBe("none");
+    expect(chip([hydration, sprint], WED, none)).toBe("none");
   });
 
   it("'some' across categories", () => {
-    expect(dayChipState([hydration, sprint], WED, { ...none, health: health({ hydration: 3 }) })).toBe("some");
+    expect(chip([hydration, sprint], WED, { ...none, health: health({ hydration: 3 }) })).toBe("some");
   });
 
   it("'all' when every due metric in every category is filled", () => {
     expect(
-      dayChipState([hydration, sprint], WED, {
+      chip([hydration, sprint], WED, {
         ...none,
         health: health({ hydration: 3 }),
         performance: perf({ fortyYardDash: 5.1 }),
@@ -39,15 +50,27 @@ describe("dayChipState", () => {
   });
 
   it("ignores metrics not due that day", () => {
-    expect(dayChipState([hydration, monthly], WED, { ...none, health: health({ hydration: 3 }) })).toBe("all");
+    expect(chip([hydration, monthly], WED, { ...none, health: health({ hydration: 3 }) })).toBe("all");
   });
 
   it("counts a weekly metric on its due weekday", () => {
-    expect(dayChipState([weeklyWed], WED, none)).toBe("none");
+    expect(chip([weeklyWed], WED, none)).toBe("none");
+  });
+
+  it("a weekly metric logged earlier in its week satisfies its later due day", () => {
+    const monday = perf({ verticalJump: 20 });
+    monday.date = "2026-11-23";
+    expect(chip([weeklyWed], WED, { ...none, performance: monday })).toBe("all");
+  });
+
+  it("a weekly metric with nothing logged this week reads 'none' on its due day", () => {
+    const lastWeek = perf({ verticalJump: 20 });
+    lastWeek.date = "2026-11-18";
+    expect(chip([weeklyWed], WED, { ...none, performance: lastWeek })).toBe("none");
   });
 
   it("ignores metrics with no schedule", () => {
-    expect(dayChipState([{ id: "hydration", type: "health" }], WED, none)).toBe("all");
+    expect(chip([{ id: "hydration", type: "health" }], WED, none)).toBe("all");
   });
   describe("availability", () => {
     const availability = { id: "availability", type: "health" as const, schedule: { period: "daily" as const } };
@@ -57,24 +80,24 @@ describe("dayChipState", () => {
     });
 
     it("unanswered + one numeric due field => 'some'", () => {
-      expect(dayChipState([hydration, availability], WED, day({}, { hydration: 3 }))).toBe("some");
+      expect(chip([hydration, availability], WED, day({}, { hydration: 3 }))).toBe("some");
     });
 
     it("unanswered alone => 'none'", () => {
-      expect(dayChipState([availability], WED, day({}))).toBe("none");
+      expect(chip([availability], WED, day({}))).toBe("none");
     });
 
     it("practiceHeld=true without participation does NOT count as filled", () => {
-      expect(dayChipState([availability], WED, day({ practiceHeld: true, gameHeld: false }))).toBe("none");
+      expect(chip([availability], WED, day({ practiceHeld: true, gameHeld: false }))).toBe("none");
     });
 
     it("both held=false counts as filled (the tree is answered)", () => {
-      expect(dayChipState([availability], WED, day({ practiceHeld: false, gameHeld: false }))).toBe("all");
+      expect(chip([availability], WED, day({ practiceHeld: false, gameHeld: false }))).toBe("all");
     });
 
     it("held=true + participation set counts as filled", () => {
       expect(
-        dayChipState([availability], WED, day({ practiceHeld: true, practiceParticipation: true, gameHeld: false })),
+        chip([availability], WED, day({ practiceHeld: true, practiceParticipation: true, gameHeld: false })),
       ).toBe("all");
     });
   });

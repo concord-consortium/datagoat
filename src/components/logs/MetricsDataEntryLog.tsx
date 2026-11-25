@@ -21,7 +21,7 @@ import {
   type HealthEntry,
 } from "../../types/data";
 import { HISTORY, dateAtOffset, historyOffsetFromISO, toISO } from "../../utils/dates";
-import { dayChipState, type ChipState } from "../../utils/healthCompleteness";
+import { buildWasLogged, dayChipState, type ChipState } from "../../utils/healthCompleteness";
 import css from "./MetricsDataEntryLog.module.css";
 
 // Unified data-entry log. Renders every tracked metric, from all three
@@ -94,13 +94,13 @@ export function MetricsDataEntryLog() {
   );
   const summaryFor = useHealthSummaries(trackedHealthIds, healthEntries, profileKey);
 
-  // Same per-day rule as the dashboard calendar: only metrics scheduled on
-  // this date count, across every category.
-  const chipState: ChipState = dayChipState(tracked.filter(metricRendersRow), displayedDate, {
-    health: foundHealth ?? null,
-    performance: performanceEntry,
-    competition: competitionEntry,
-  });
+  // Same on-pace rule as the dashboard calendar and header.
+  const chipMetrics = tracked.filter(metricRendersRow);
+  const chipState: ChipState = dayChipState(
+    chipMetrics,
+    displayedDate,
+    buildWasLogged(chipMetrics, { healthEntries, performanceEntries, competitionEntries }),
+  );
 
   if (shouldRedirect) {
     return <Navigate to="/log" replace />;

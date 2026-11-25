@@ -158,4 +158,19 @@ describe("ActivityCalendar", () => {
     );
     expect(container.textContent).toMatch(/\(today\): all metrics logged/);
   });
+
+  it("a weekly metric logged early in its week reads 'all' on its later due day", () => {
+    // A Wednesday 7-13 days back, so its Monday is in the window too.
+    const wed = Array.from({ length: 7 }, (_, i) => dateAtOffset(HISTORY - 7 - i)).find((d) => d.getDay() === 3)!;
+    const mon = new Date(wed.getFullYear(), wed.getMonth(), wed.getDate() - 2);
+    const metrics: DayMetric[] = [{ id: "verticalJump", type: "performance", schedule: { period: "weekly", days: [3] } }];
+    const { container } = renderCalendar({
+      metrics,
+      healthEntries: [],
+      performanceEntries: [{ version: 1, date: toISO(mon), metrics: { verticalJump: 20 } } as PerformanceEntry],
+      competitionEntries: [],
+    });
+    const label = `${wed.toLocaleString("en-US", { month: "short" })} ${wed.getDate()}, ${wed.getFullYear()}: all metrics logged`;
+    expect(container.textContent).toContain(label);
+  });
 });

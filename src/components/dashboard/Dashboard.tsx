@@ -8,11 +8,11 @@ import { useUser } from "../../contexts/UserContext";
 import { useData } from "../../contexts/DataContext";
 import { metricRendersRow, useTrackedMetrics } from "../logs/useTrackedMetrics";
 import { metricsDueOn, remainingToLog } from "../../metrics/dueToday";
-import { isMetricFilled } from "../../metrics/metricAccessor";
+import { buildWasLogged } from "../../utils/healthCompleteness";
 import { capitalizeAthleteType, capitalizeGender } from "../../charts/chartSeries";
 import { useChartConfigSync } from "../../charts/metricChartConfig";
 import { DEFAULT_PROFILE_KEY } from "../../data/profileVariants";
-import { HISTORY, dateAtOffset, toISO } from "../../utils/dates";
+import { HISTORY, dateAtOffset } from "../../utils/dates";
 import css from "./Dashboard.module.css";
 
 // Dashboard: activity calendar, today's log CTA, one main chart over every
@@ -56,17 +56,7 @@ export function Dashboard() {
   // Because an entry on any day of the week counts toward pace, wasLogged is
   // asked per day across the current week, not just today.
   const today = dateAtOffset(HISTORY);
-  const byDate = {
-    health: new Map(healthEntries.map((e) => [e.date, e] as const)),
-    performance: new Map(performanceEntries.map((e) => [e.date, e] as const)),
-    competition: new Map(competitionEntries.map((e) => [e.date, e] as const)),
-  };
-  const typeById = new Map(tracked.map((m) => [m.id, m]));
-  const wasLogged = (id: string, day: Date) => {
-    const m = typeById.get(id);
-    const entry = m ? byDate[m.type].get(toISO(day)) : undefined;
-    return !!m && !!entry && isMetricFilled(m, entry);
-  };
+  const wasLogged = buildWasLogged(tracked, { healthEntries, performanceEntries, competitionEntries });
   const dueCount = metricsDueOn(tracked, today).length;
   const remainingCount = remainingToLog(tracked, today, wasLogged).length;
   const loggedOfDue = dueCount - remainingCount;

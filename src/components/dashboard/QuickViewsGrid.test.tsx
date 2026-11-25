@@ -1,0 +1,51 @@
+// @vitest-environment jsdom
+import { describe, it, expect } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { QuickViewsGrid, type QuickViewItem } from "./QuickViewsGrid";
+
+const series = (...vals: Array<number | null>) => vals.map((value, i) => ({ date: `2026-01-${String(i + 1).padStart(2, "0")}`, value }));
+
+const item = (patch: Partial<QuickViewItem> = {}): QuickViewItem => ({
+  id: "sleepEfficiency",
+  name: "Sleep Efficiency",
+  period: "daily",
+  series: series(80, 82, 81, 85, 88, 90, 91),
+  ...patch,
+});
+
+describe("QuickViewsGrid", () => {
+  it("renders one card per item with name, average, and trend", () => {
+    render(<QuickViewsGrid items={[item()]} />);
+    expect(screen.getByText("Sleep Efficiency")).toBeTruthy();
+    expect(screen.getByText("85%")).toBeTruthy();
+    expect(screen.getByText(/▲ \d+%/)).toBeTruthy();
+  });
+
+  it("shows 'No data yet' and a dash with fewer than 2 points", () => {
+    render(<QuickViewsGrid items={[item({ series: series(null, null, null, null, null, null, 80) })]} />);
+    expect(screen.getByText("No data yet")).toBeTruthy();
+    expect(screen.getByText("—")).toBeTruthy();
+  });
+
+  it("labels cadence only for non-daily metrics", () => {
+    const { rerender } = render(<QuickViewsGrid items={[item()]} />);
+    expect(screen.queryByText(/·/)).toBeNull();
+    rerender(<QuickViewsGrid items={[item({ period: "weekly" })]} />);
+    expect(screen.getByText("Weekly · 7 wks")).toBeTruthy();
+  });
+
+  it("gives each card a visually-hidden summary", () => {
+    render(<QuickViewsGrid items={[item({ period: "monthly" })]} />);
+    expect(screen.getByText(/Sleep Efficiency: average 85%, up \d+% over the last 7 months/)).toBeTruthy();
+  });
+
+  it("renders the empty message with no items", () => {
+    render(<QuickViewsGrid items={[]} />);
+    expect(screen.getByText("Track metrics to see their trends here.")).toBeTruthy();
+  });
+
+  it("cards are not focusable or clickable", () => {
+    const { container } = render(<QuickViewsGrid items={[item()]} />);
+    expect(container.querySelector("button, a, [tabindex]")).toBeNull();
+  });
+});

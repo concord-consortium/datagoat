@@ -46,11 +46,12 @@ Top to bottom: coach card, activity calendar, health log header (now all-categor
 
 ### 2. One completeness model
 
-The log page already computes a correct per-day chip: the tracked metrics due on that date (via `isScheduleDueOn`), across all categories, and how many are filled; "all" when nothing is due.
+The calendar, the "Log N metrics" header, and the log page chip all use the header's on-pace rule (`src/metrics/dueToday.ts`), so they always agree.
 
-- Extract that logic from `MetricsDataEntryLog.tsx` into a shared function in `src/utils/healthCompleteness.ts`. Inputs: tracked metrics (with schedule and type), the date, and the three entries for that date. Output: `ChipState`. The log page calls it unchanged in behavior.
-- `ActivityCalendar` computes each day cell with the same function, receiving all three entry arrays. Its health-only `getChipState(entry, trackedMetricIds)` path and its competition-only branch go away if nothing else uses them.
-- The dashboard header keeps its rules (`metricsDueOn` plus `remainingToLog` pace logic) but runs over all categories. `wasLogged` checks the entry of the metric's own type.
+- `buildWasLogged` in `src/utils/healthCompleteness.ts` is the one definition of "logged": given the tracked metrics and the three entry arrays, `wasLogged(id, day)` checks that day's entry of the metric's own type with `isMetricFilled`. The Dashboard header, `ActivityCalendar`, and the log page all build it this way.
+- `dayChipState(metrics, date, wasLogged)`: the metrics due on `date` are `metricsDueOn(metrics, date)`; a due metric is satisfied when it is not in `remainingToLog(metrics, date, wasLogged)`. Nothing due: "all"; none satisfied: "none"; all satisfied: "all"; otherwise "some".
+- Consequence: a weekly metric logged earlier in its week satisfies its later due day, on the calendar and the log page chip as well as in the header.
+- `ActivityCalendar` computes each day cell with `dayChipState`, receiving all three entry arrays. Its health-only `getChipState(entry, trackedMetricIds)` path and its competition-only branch go away if nothing else uses them.
 - The Dashboard gets its tracked metrics from `useTrackedMetrics` (the log page's hook; spans all three categories and skips ids that no longer resolve), replacing its own `HEALTH_DEFS` resolution.
 
 ### 3. Quick View card
@@ -61,11 +62,13 @@ The log page already computes a correct per-day chip: the tracked metrics due on
 - monthly, yearly: calendar periods.
 - irregular: the last 7 entries by date; leading slots `null` when there are fewer.
 
+**Demo mode.** When demo mode is on (`useDemoMode()`), cards show generated sample data like the main chart. Daily: `generateDemoSeries(id, 7)`. Weekly, monthly, yearly: the 7 period-start dates from `buildPeriodSeries`, with values from `generateDemoSeries(id, 7)` in order. Irregular: the demo series' own dates, since `buildPeriodSeries` pads irregular slots with non-date keys.
+
 **Card contents** (prototype `_qvCard`):
 - Icon (metric `Icon`, or `custom-metric.svg` fallback, as `DashboardChartCard` does) and name, clamped to 2 lines with the 2-line height always reserved.
 - Value pill: `computeAverage` over the 7 slots, formatted with `formatMetricValue`; "—" when fewer than 2 slots have data.
 - Sparkline: `MetricSparkline` at 150x30 (reuses `Bars`, so met-goal / below-goal coloring matches the charts).
-- Trend pill: average of the first half of the data points vs the second half (prototype `_qvTrendChip`). Arrow = raw direction (▲/▼). Color class = improving (`up`) or worsening (`down`), where improving accounts for `config.inverted` (Hydration: lower is better). `→ steady` when the change is under 1% of the axis span (`yTopRaw - yBottomRaw`). Magnitude = percent change in raw units, rounded. Fewer than 2 points: "No data yet".
+- Trend pill: average of the first half of the data points vs the second half (prototype `_qvTrendChip`). Arrow = raw direction (▲/▼). Color class = improving (`up`) or worsening (`down`), where improving accounts for `config.lowerIsBetter` (Hydration: lower is better). `→ steady` when the change is under 1% of the axis span (`yTopRaw - yBottomRaw`). Magnitude = percent change in raw units, rounded. When the first-half average is 0 there is no meaningful percent change, so the pill shows only the arrow (▲ or ▼) and the summary omits the percent ("up over the last 7 days, improving"). Fewer than 2 points: "No data yet".
 - Cadence label (`.qv-cad` style), non-daily only: "Weekly · 7 wks", "Monthly · 7 mo", "Yearly · 7 yrs", "As needed · last 7". Left of the trend pill in the footer.
 
 **Grid.** `QuickViewsGrid` renders tracked metrics that render a row (`metricRendersRow`, which excludes nominal customs) minus the main chart's selected metric, in tracked order. Empty: "Track metrics to see their trends here." (`.qv-empty`).
@@ -90,12 +93,12 @@ Lives in `tools/style-parity/`; run with `npm run parity -- <map>` (first map: `
 
 **Unit**
 - `buildPeriodSeries`: each cadence, Sunday week boundaries, irregular last-7, fewer than 7 entries, no data.
-- Trend: up, down, steady, inverted metric, fewer than 2 points.
+- Trend: up, down, steady, lower-is-better metric, zero first-half average (arrow, no percent), fewer than 2 points.
 - Cadence-to-range mapping.
-- Shared completeness function: the log page's existing chip cases move with it and pass; new cases with performance and competition metrics due.
+- Shared completeness function: the log page's existing chip cases move with it and pass; new cases with performance and competition metrics due; a weekly metric logged earlier in its week reads "all" on its later due day.
 
 **Component**
-- `QuickViewsGrid`: excludes the selected metric, "No data yet", cadence label only on non-daily metrics, visually-hidden summary, empty state.
+- `QuickViewsGrid`: excludes the selected metric, "No data yet", cadence label only on non-daily metrics, visually-hidden summary, empty state, demo-mode series for each cadence.
 - Dashboard: one chart card, no Performance/Competition sections; header counts due metrics from all categories; a day with health and performance due and filled reads "all" on the calendar; saved setting falls back `main` -> `health` and writes only `main`; selecting a monthly metric jumps the range to `6mo`.
 - Existing tests updated where their subject changes: `ActivityCalendar` (new inputs), `DashboardChartCard` (no `type`), and the DGT-92 `Dashboard.test.tsx` case, which must keep passing after the switch to `useTrackedMetrics`.
 

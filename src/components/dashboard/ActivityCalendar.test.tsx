@@ -38,7 +38,7 @@ function renderCalendar(props: Parameters<typeof ActivityCalendar>[0]) {
 }
 
 describe("ActivityCalendar", () => {
-  it("renders tappable Link cells for health with state !== inactive AND offset in [0, HISTORY]", () => {
+  it("renders tappable Link cells with state !== inactive AND offset in [0, HISTORY]", () => {
     const todayIso = toISO(dateAtOffset(HISTORY));
     const { container } = renderCalendar({
       metrics: TRACKED,
@@ -109,7 +109,7 @@ describe("ActivityCalendar", () => {
     ).toBe(true);
   });
 
-  it("health tappable cell links to /log?date=ISO", () => {
+  it("a tappable cell links to /log?date=ISO", () => {
     const todayIso = toISO(dateAtOffset(HISTORY));
     const { container } = renderCalendar({
       metrics: TRACKED,

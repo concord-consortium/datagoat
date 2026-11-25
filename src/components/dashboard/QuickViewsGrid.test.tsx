@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { QuickViewsGrid, type QuickViewItem } from "./QuickViewsGrid";
+import CustomMetricIcon from "@/icons/custom-metric.svg?react";
+import { QuickViewsGrid, buildQuickViewItems, type QuickViewItem } from "./QuickViewsGrid";
+import { DEFAULT_PROFILE_KEY } from "../../data/profileVariants";
+import { resolveSchedule } from "../../types/metricSchedule";
+import { sectionFor } from "../../metrics/logSections";
+import type { TrackedMetric } from "../logs/useTrackedMetrics";
 
 const series = (...vals: Array<number | null>) => vals.map((value, i) => ({ date: `2026-01-${String(i + 1).padStart(2, "0")}`, value }));
 
@@ -42,6 +47,21 @@ describe("QuickViewsGrid", () => {
   it("says worsening when the trend moves away from the goal", () => {
     render(<QuickViewsGrid items={[item({ series: series(91, 90, 88, 85, 82, 81, 80) })]} />);
     expect(screen.getByText(/Sleep Efficiency: average 85%, down \d+% over the last 7 days, worsening$/)).toBeTruthy();
+  });
+
+  it("falls back to the custom-metric icon for a metric without its own glyph", () => {
+    const schedule = resolveSchedule(undefined);
+    const custom: TrackedMetric = { id: "mood", name: "Mood", type: "health", section: sectionFor(schedule), schedule };
+    const items = buildQuickViewItems(
+      [custom],
+      { healthEntries: [], performanceEntries: [], competitionEntries: [] },
+      DEFAULT_PROFILE_KEY,
+    );
+    const { container } = render(<QuickViewsGrid items={items} />);
+    const icon = container.querySelector("[class*='qvIc'] svg");
+    const expected = render(<CustomMetricIcon />).container.querySelector("svg");
+    expect(icon?.innerHTML).toBeTruthy();
+    expect(icon?.innerHTML).toBe(expected?.innerHTML);
   });
 
   it("renders the empty message with no items", () => {

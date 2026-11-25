@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import CustomMetricIcon from "@/icons/custom-metric.svg?react";
 import { MetricChart } from "../../charts/MetricChart";
 import { SelectField } from "../form/SelectField";
@@ -52,14 +52,14 @@ interface DashboardChartCardProps {
   // distinguishable skeleton variant of the placeholder per spec
   // "Empty data handling" - never flash zero-value axes during load.
   loading?: boolean;
-  // The metric actually shown (after fallback), so the dashboard can leave
-  // it out of the Quick Views grid.
-  onSelectedChange?: (metricId: string) => void;
+  // Controlled by the dashboard, which also keeps this metric out of the
+  // Quick Views grid. An id not in `tracked` renders the empty state.
+  selectedMetricId: string;
+  onSelect: (metricId: string) => void;
 }
 
 // Wraps MetricChart placeholder + metric picker (SelectField) +
-// TimeRangePicker. Reads the active metric from local state, slices the
-// data array to the selected time range, and forwards through to the
+// TimeRangePicker. Shows the metric the parent selects, slices the data array to the selected time range, and forwards through to the
 // chart placeholder. The follow-up "real chart" PR swaps the placeholder
 // without touching this wrapper.
 export function DashboardChartCard({
@@ -68,7 +68,8 @@ export function DashboardChartCard({
   performanceEntries,
   competitionEntries,
   loading = false,
-  onSelectedChange,
+  selectedMetricId,
+  onSelect,
 }: DashboardChartCardProps) {
   useChartConfigSync();
   const { loadState, updateProfile } = useUser();
@@ -77,35 +78,26 @@ export function DashboardChartCard({
     ? `${capitalizeGender(profile.gender)}/${capitalizeAthleteType(profile.athleteType)}`
     : DEFAULT_PROFILE_KEY;
 
-  // Seed both picks from the persisted profile doc (DGT-64) so they
-  // survive reload. ProtectedRoute guarantees the profile is loaded
-  // before the dashboard mounts, so this initializer reliably sees the
-  // saved values on first render. A stale persisted metric id (no
-  // longer tracked) falls through to `tracked[0]` at the `metric`
-  // lookup below; an unknown range string falls back to "7d".
+  // Seed the range from the persisted profile doc (DGT-64) so it survives
+  // reload. ProtectedRoute guarantees the profile is loaded before the
+  // dashboard mounts, so this initializer sees the saved value on first
+  // render. An unknown range string falls back to "7d".
   const savedChart = profile?.dashboardCharts?.main ?? profile?.dashboardCharts?.health;
-  const [selectedMetricId, setSelectedMetricId] = useState<string>(
-    savedChart?.metric ?? tracked[0]?.id ?? "",
-  );
   const [range, setRange] = useState<TimeRangeKey>(
     isTimeRangeKey(savedChart?.range) ? savedChart.range : "7d",
   );
   const demoMode = useDemoMode();
 
-  // metric is undefined when no metrics are tracked - handled by the
+  // metric is undefined when nothing is tracked - handled by the
   // empty-state return below.
-  const metric = tracked.find((m) => m.id === selectedMetricId) ?? tracked[0];
-
-  useEffect(() => {
-    if (metric) onSelectedChange?.(metric.id);
-  }, [metric?.id, onSelectedChange]);
+  const metric = tracked.find((m) => m.id === selectedMetricId);
 
   // Persist this card's pick to the profile doc. Fire-and-forget,
   // matching the metric-toggle writes on /setup/tracking: the pick is
-  // already applied locally via setState, so a failed write only costs
+  // already applied in local and parent state, so a failed write only costs
   // persistence across reloads, not the current interaction.
   //
-  // Writes only `main`, built from live local state (the profile snapshot
+  // Writes only `main`, built from live props and state (the profile snapshot
   // lags a round-trip, so sourcing from it could write back a stale pick).
   // Older per-section keys are left untouched.
   const persistChart = (patch: DashboardChartSettings) => {
@@ -178,7 +170,7 @@ export function DashboardChartCard({
               const nextId = e.target.value;
               const next = tracked.find((m) => m.id === nextId);
               const jump = next?.schedule ? rangeForPeriod(next.schedule.period) : undefined;
-              setSelectedMetricId(nextId);
+              onSelect(nextId);
               if (jump) setRange(jump);
               persistChart({ metric: nextId, ...(jump ? { range: jump } : {}) });
             }}

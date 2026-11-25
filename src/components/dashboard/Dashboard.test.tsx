@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { ProfileLoadState, UserProfile } from "../../types/profile";
 import type { DataLoadState, HealthEntry, PerformanceEntry } from "../../types/data";
@@ -30,7 +30,8 @@ const ctx = vi.hoisted(() => ({
   loadState: { status: "loaded" } as ProfileLoadState,
   health: { status: "loaded", entries: [] } as DataLoadState<HealthEntry>,
   performance: { status: "loaded", entries: [] } as DataLoadState<PerformanceEntry>,
-  chartCards: [] as Array<{ tracked: Array<{ id: string }> }>,
+  chartCards: [] as ChartCardProps[],
+  gridRenders: [] as string[][],
   getOverride: (() => undefined) as (id: string) => { schedule?: MetricSchedule } | undefined,
 }));
 
@@ -48,13 +49,19 @@ vi.mock("../../contexts/CustomMetricsContext", () => ({
 vi.mock("../../contexts/MetricOverridesContext", () => ({
   useMetricOverrides: () => ({ getOverride: ctx.getOverride }),
 }));
-vi.mock("./DashboardChartCard", async () => {
-  const { useEffect } = await vi.importActual<typeof import("react")>("react");
+vi.mock("./DashboardChartCard", () => ({
+  DashboardChartCard: (props: ChartCardProps) => {
+    ctx.chartCards.push(props);
+    return null;
+  },
+}));
+vi.mock("./QuickViewsGrid", async () => {
+  const actual = await vi.importActual<typeof import("./QuickViewsGrid")>("./QuickViewsGrid");
   return {
-    DashboardChartCard: (props: { tracked: Array<{ id: string }>; onSelectedChange?: (id: string) => void }) => {
-      ctx.chartCards.push(props);
-      useEffect(() => props.onSelectedChange?.(props.tracked[0]?.id ?? ""), []);
-      return null;
+    ...actual,
+    QuickViewsGrid: (props: Parameters<typeof actual.QuickViewsGrid>[0]) => {
+      ctx.gridRenders.push(props.items.map((i) => i.id));
+      return actual.QuickViewsGrid(props);
     },
   };
 });
@@ -62,11 +69,20 @@ vi.mock("./CodapButton", () => ({ CodapButton: () => null }));
 
 import { Dashboard } from "./Dashboard";
 
+interface ChartCardProps {
+  tracked: Array<{ id: string }>;
+  selectedMetricId: string;
+  onSelect: (id: string) => void;
+}
+
+const lastCard = () => ctx.chartCards[ctx.chartCards.length - 1];
+
 beforeEach(() => {
   ctx.loadState = { status: "loaded", profile: PROFILE } as ProfileLoadState;
   ctx.health = { status: "loaded", entries: [] } as DataLoadState<HealthEntry>;
   ctx.performance = { status: "loaded", entries: [] } as DataLoadState<PerformanceEntry>;
   ctx.chartCards = [];
+  ctx.gridRenders = [];
   ctx.getOverride = () => undefined;
 });
 
@@ -114,6 +130,71 @@ describe("Dashboard", () => {
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
     expect(screen.queryByText(/^Urine Color:/)).toBeNull();
     expect(screen.getByText(/^Total Sleep Time:/)).toBeTruthy();
+  });
+
+  it("never shows the main chart's metric in the grid, even on the first render", () => {
+    ctx.loadState = {
+      status: "loaded",
+      profile: {
+        ...PROFILE,
+        trackedHealthMetrics: ["hydration", "sleepTime"],
+        dashboardCharts: { main: { metric: "sleepTime" } },
+      },
+    } as ProfileLoadState;
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(ctx.gridRenders[0]).toEqual(["hydration"]);
+    expect(ctx.gridRenders.every((ids) => !ids.includes("sleepTime"))).toBe(true);
+  });
+
+  describe("main chart selection", () => {
+    const withProfile = (patch: Partial<UserProfile>) => {
+      ctx.loadState = { status: "loaded", profile: { ...PROFILE, ...patch } } as ProfileLoadState;
+    };
+
+    it("defaults to the first tracked metric", () => {
+      withProfile({ trackedHealthMetrics: ["hydration", "sleepTime"] });
+      render(<MemoryRouter><Dashboard /></MemoryRouter>);
+      expect(lastCard().selectedMetricId).toBe("hydration");
+    });
+
+    it("restores the persisted metric instead of defaulting to the first tracked", () => {
+      withProfile({ trackedHealthMetrics: ["hydration", "sleepTime"], dashboardCharts: { health: { metric: "sleepTime" } } });
+      render(<MemoryRouter><Dashboard /></MemoryRouter>);
+      expect(lastCard().selectedMetricId).toBe("sleepTime");
+    });
+
+    it("reads main before health", () => {
+      withProfile({
+        trackedHealthMetrics: ["hydration", "sleepTime"],
+        dashboardCharts: { main: { metric: "sleepTime" }, health: { metric: "hydration" } },
+      });
+      render(<MemoryRouter><Dashboard /></MemoryRouter>);
+      expect(lastCard().selectedMetricId).toBe("sleepTime");
+    });
+
+    it("falls back to the first tracked metric when the persisted metric is no longer tracked", () => {
+      withProfile({ trackedHealthMetrics: ["hydration"], dashboardCharts: { main: { metric: "sleepTime" } } });
+      render(<MemoryRouter><Dashboard /></MemoryRouter>);
+      expect(lastCard().selectedMetricId).toBe("hydration");
+    });
+
+    it("follows the card's pick and moves the old metric back into the grid", () => {
+      withProfile({ trackedHealthMetrics: ["hydration", "sleepTime"] });
+      render(<MemoryRouter><Dashboard /></MemoryRouter>);
+      act(() => lastCard().onSelect("sleepTime"));
+      expect(lastCard().selectedMetricId).toBe("sleepTime");
+      expect(ctx.gridRenders.at(-1)).toEqual(["hydration"]);
+    });
+
+    it("un-tracking the selected metric snaps to a valid value", () => {
+      withProfile({ trackedHealthMetrics: ["hydration", "sleepTime"] });
+      const { rerender } = render(<MemoryRouter><Dashboard /></MemoryRouter>);
+      act(() => lastCard().onSelect("sleepTime"));
+      withProfile({ trackedHealthMetrics: ["hydration"] });
+      rerender(<MemoryRouter><Dashboard /></MemoryRouter>);
+      expect(lastCard().selectedMetricId).toBe("hydration");
+      expect(lastCard().tracked.map((m) => m.id)).toEqual(["hydration"]);
+    });
   });
 
   it("header counts due metrics from every category", () => {

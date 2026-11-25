@@ -11,6 +11,7 @@ import { metricRendersRow, useTrackedMetrics } from "../logs/useTrackedMetrics";
 import { metricsDueOn, remainingToLog } from "../../metrics/dueToday";
 import { isMetricFilled } from "../../metrics/metricAccessor";
 import { capitalizeAthleteType, capitalizeGender } from "../../charts/chartSeries";
+import { useChartConfigSync } from "../../charts/metricChartConfig";
 import { DEFAULT_PROFILE_KEY } from "../../data/profileVariants";
 import { HISTORY, dateAtOffset, toISO } from "../../utils/dates";
 import css from "./Dashboard.module.css";
@@ -30,7 +31,18 @@ export function Dashboard() {
   // no longer resolve (removed or deleted metrics) are skipped by the hook.
   const allTracked = useTrackedMetrics();
   const tracked = useMemo(() => allTracked.filter(metricRendersRow), [allTracked]);
-  const [selectedId, setSelectedId] = useState<string>();
+
+  // The main chart's metric, resolved here rather than in the card so the
+  // grid leaves it out from the first render. A pick or saved id that is no
+  // longer tracked falls back to the first tracked metric.
+  const [pickedId, setPickedId] = useState<string>();
+  const wantedId =
+    pickedId ?? (profile?.dashboardCharts?.main ?? profile?.dashboardCharts?.health)?.metric;
+  const selectedId = tracked.find((m) => m.id === wantedId)?.id ?? tracked[0]?.id ?? "";
+
+  // Quick View goals and configs read the chart-config overlay, which custom
+  // metrics and overrides register after commit.
+  const overlayVersion = useChartConfigSync();
 
   const healthEntries =
     health.status === "loaded" ? health.entries : [];
@@ -67,7 +79,7 @@ export function Dashboard() {
         { healthEntries, performanceEntries, competitionEntries },
         profileKey,
       ),
-    [tracked, selectedId, healthEntries, performanceEntries, competitionEntries, profileKey],
+    [tracked, selectedId, healthEntries, performanceEntries, competitionEntries, profileKey, overlayVersion],
   );
 
   // CTA copy, driven by the schedule-aware counts. Three states (matches
@@ -143,7 +155,8 @@ export function Dashboard() {
               performance.status === "loading" ||
               competition.status === "loading"
             }
-            onSelectedChange={setSelectedId}
+            selectedMetricId={selectedId}
+            onSelect={setPickedId}
           />
         </div>
 

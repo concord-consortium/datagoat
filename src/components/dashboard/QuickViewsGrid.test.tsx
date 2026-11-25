@@ -7,6 +7,8 @@ import { DEFAULT_PROFILE_KEY } from "../../data/profileVariants";
 import { resolveSchedule } from "../../types/metricSchedule";
 import { sectionFor } from "../../metrics/logSections";
 import type { TrackedMetric } from "../logs/useTrackedMetrics";
+import { generateDemoSeries } from "../../charts/useChartSeries";
+import type { SchedulePeriod } from "../../types/metricSchedule";
 
 const series = (...vals: Array<number | null>) => vals.map((value, i) => ({ date: `2026-01-${String(i + 1).padStart(2, "0")}`, value }));
 
@@ -68,6 +70,31 @@ describe("QuickViewsGrid", () => {
     const expected = render(<CustomMetricIcon />).container.querySelector("svg");
     expect(icon?.innerHTML).toBeTruthy();
     expect(icon?.innerHTML).toBe(expected?.innerHTML);
+  });
+
+  it("in demo mode fills every cadence with the demo generator's values on ISO dates", () => {
+    const tracked = (id: string, type: TrackedMetric["type"], period: SchedulePeriod): TrackedMetric => {
+      const schedule = resolveSchedule({ period });
+      return { id, name: id, type, section: sectionFor(schedule), schedule };
+    };
+    const metrics = [
+      tracked("hydration", "health", "daily"),
+      tracked("fortyYardDash", "performance", "weekly"),
+      tracked("leanMass", "health", "monthly"),
+      tracked("verticalJump", "performance", "yearly"),
+      tracked("scores", "competition", "irregular"),
+    ];
+    const items = buildQuickViewItems(
+      metrics,
+      { healthEntries: [], performanceEntries: [], competitionEntries: [] },
+      DEFAULT_PROFILE_KEY,
+      { demoMode: true },
+    );
+    for (const qv of items) {
+      expect(qv.series).toHaveLength(7);
+      for (const point of qv.series) expect(point.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(qv.series.map((p) => p.value)).toEqual(generateDemoSeries(qv.id, 7).map((p) => p.value));
+    }
   });
 
   it("renders the empty message with no items", () => {

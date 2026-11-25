@@ -6,6 +6,7 @@ import { CodapButton } from "./CodapButton";
 import { QuickViewsGrid, buildQuickViewItems } from "./QuickViewsGrid";
 import { useUser } from "../../contexts/UserContext";
 import { useData } from "../../contexts/DataContext";
+import { useDemoMode } from "../../contexts/DemoModeContext";
 import { metricRendersRow, useTrackedMetrics } from "../logs/useTrackedMetrics";
 import { metricsDueOn, remainingToLog } from "../../metrics/dueToday";
 import { buildWasLogged } from "../../utils/healthCompleteness";
@@ -42,6 +43,7 @@ export function Dashboard() {
   // Quick View goals and configs read the chart-config overlay, which custom
   // metrics and overrides register after commit.
   const overlayVersion = useChartConfigSync();
+  const demoMode = useDemoMode();
 
   const healthEntries =
     health.status === "loaded" ? health.entries : [];
@@ -67,8 +69,9 @@ export function Dashboard() {
         tracked.filter((m) => m.id !== selectedId),
         { healthEntries, performanceEntries, competitionEntries },
         profileKey,
+        { demoMode },
       ),
-    [tracked, selectedId, healthEntries, performanceEntries, competitionEntries, profileKey, overlayVersion],
+    [tracked, selectedId, healthEntries, performanceEntries, competitionEntries, profileKey, demoMode, overlayVersion],
   );
 
   // CTA copy, driven by the schedule-aware counts. Three states (matches

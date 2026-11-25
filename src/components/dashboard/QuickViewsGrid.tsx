@@ -10,6 +10,7 @@ import {
   type BuildSeriesArgs,
 } from "../../charts/chartSeries";
 import { getMetricChartConfig } from "../../charts/metricChartConfig";
+import { generateDemoSeries } from "../../charts/useChartSeries";
 import type { MetricDefinition } from "../../metrics/types";
 import type { SchedulePeriod } from "../../types/metricSchedule";
 import type { TrackedMetric } from "../logs/useTrackedMetrics";
@@ -44,18 +45,32 @@ export function buildQuickViewItems(
   metrics: TrackedMetric[],
   entries: Omit<BuildSeriesArgs, "type" | "metricId" | "rangeDays">,
   profileKey: string,
+  { demoMode = false }: { demoMode?: boolean } = {},
 ): QuickViewItem[] {
   return metrics.map((m) => {
     const period = m.schedule?.period ?? "irregular";
+    const real = buildPeriodSeries({ ...entries, type: m.type, metricId: m.id, period });
     return {
       id: m.id,
       name: m.name,
       Icon: m.builtInDef?.Icon,
       period,
-      series: buildPeriodSeries({ ...entries, type: m.type, metricId: m.id, period }),
+      series: demoMode ? demoSeries(m.id, period, real) : real,
       goalRaw: lookupGoalLine(m.id, profileKey),
     };
   });
+}
+
+// Demo values in the real series' period slots. Irregular slots can be
+// "pad-N" placeholders rather than dates, so irregular keeps the demo dates.
+function demoSeries(
+  metricId: string,
+  period: SchedulePeriod,
+  real: QuickViewItem["series"],
+): QuickViewItem["series"] {
+  const demo = generateDemoSeries(metricId, real.length);
+  if (period === "daily" || period === "irregular") return demo;
+  return real.map((slot, i) => ({ date: slot.date, value: demo[i].value }));
 }
 
 function QuickViewCard({ item }: { item: QuickViewItem }) {

@@ -66,7 +66,8 @@ mkdirSync(outDir, { recursive: true });
 let failures = 0;
 
 for (const width of WIDTHS) {
-  const ctx = await browser.newContext({ viewport: { width, height: 1000 }, deviceScaleFactor: 2 });
+  // Tall enough that neither page's scroll container clips a region screenshot.
+  const ctx = await browser.newContext({ viewport: { width, height: 2000 }, deviceScaleFactor: 2 });
   const proto = await ctx.newPage();
   await proto.goto(ensurePrototype());
   await proto.evaluate(map.prototypeSetup);

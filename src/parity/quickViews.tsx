@@ -1,5 +1,7 @@
 import { createRoot } from "react-dom/client";
 import "../index.css";
+import app from "../App.module.css";
+import shell from "../routes/AppShell.module.css";
 import dash from "../components/dashboard/Dashboard.module.css";
 import { QuickViewsGrid, type QuickViewItem } from "../components/dashboard/QuickViewsGrid";
 import { COMPETITION_METRICS } from "../metrics/competitionMetrics";
@@ -14,7 +16,8 @@ const empty: null[] = Array(7).fill(null);
 
 const ITEMS: QuickViewItem[] = [
   { id: "hydration", name: "Hydration", Icon: icon("hydration"), period: "daily", series: s(2.6, 2.6, 2.7, 2.7, 4.4, 4.4, 4.5) },
-  { id: "protein", name: "Protein Intake", Icon: icon("protein"), period: "daily", series: s(...empty) },
+  // The app's one protein metric is the prototype's relative (g/kg) one.
+  { id: "proteinIntake", name: "Protein Intake", Icon: icon("protein"), period: "daily", series: s(...empty) },
   { id: "protein", name: "Relative Protein Intake", Icon: icon("protein"), period: "daily", series: s(1.4, 1.4, 1.4, 1.4, 1.45, 1.45, 1.47) },
   { id: "leanMass", name: "Lean Mass", Icon: icon("leanMass"), period: "daily", series: s(...empty) },
   { id: "sleepTime", name: "Total Sleep Time", Icon: icon("sleepTime"), period: "daily", series: s(7.6, 7.6, 7.6, 7.6, 7.6, 7.6, 7.6) },
@@ -28,11 +31,17 @@ const ITEMS: QuickViewItem[] = [
 ];
 
 createRoot(document.getElementById("root")!).render(
-  <main>
-    <div className={dash.screenContent}>
-      <div className={dash.dashLogSection}>
-        <QuickViewsGrid items={ITEMS} />
-      </div>
+  <div className={app.app}>
+    <div className={shell.shell}>
+      <main className={shell.main}>
+        <div className={dash.dashboardScreen}>
+          <div className={dash.screenContent}>
+            <div className={dash.dashLogSection}>
+              <QuickViewsGrid items={ITEMS} />
+            </div>
+          </div>
+        </div>
+      </main>
     </div>
-  </main>,
+  </div>,
 );

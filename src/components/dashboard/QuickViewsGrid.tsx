@@ -66,14 +66,16 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
   const trend = computeTrend(item.series, config);
   const Icon = item.Icon ?? CustomMetricIcon;
 
+  const pct = trend.kind === "better" || trend.kind === "worse" ? trend.pct : undefined;
+  const withPct = (word: string) => (pct === undefined ? word : `${word} ${pct}%`);
   const trendText =
-    trend.kind === "none" ? "No data yet" : trend.kind === "steady" ? "→ steady" : `${trend.arrow} ${trend.pct}%`;
+    trend.kind === "none" ? "No data yet" : trend.kind === "steady" ? "→ steady" : withPct(trend.arrow);
   const trendSummary =
     trend.kind === "none"
       ? "no data yet"
       : trend.kind === "steady"
         ? `steady over ${SPAN_PHRASE[item.period]}`
-        : `${trend.arrow === "▲" ? "up" : "down"} ${trend.pct}% over ${SPAN_PHRASE[item.period]}, ${trend.kind === "better" ? "improving" : "worsening"}`;
+        : `${withPct(trend.arrow === "▲" ? "up" : "down")} over ${SPAN_PHRASE[item.period]}, ${trend.kind === "better" ? "improving" : "worsening"}`;
   const cadence = CADENCE_LABEL[item.period];
 
   return (

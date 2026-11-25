@@ -332,11 +332,12 @@ export function computeAverage(
 export type Trend =
   | { kind: "none" }
   | { kind: "steady" }
-  | { kind: "better" | "worse"; arrow: "▲" | "▼"; pct: number };
+  | { kind: "better" | "worse"; arrow: "▲" | "▼"; pct?: number };
 
 // First-half vs second-half average of the data points (prototype
 // _qvTrendChip). The arrow follows the raw value; better/worse follows the
-// metric's goal direction.
+// metric's goal direction. A zero first-half average has no meaningful
+// percent change, so `pct` is left out.
 export function computeTrend(
   series: Array<{ value: number | null }>,
   config: Pick<MetricChartConfig, "yTopRaw" | "yBottomRaw" | "lowerIsBetter">,
@@ -352,7 +353,10 @@ export function computeTrend(
   const span = Math.abs(config.yTopRaw - config.yBottomRaw) || 1;
   if (Math.abs(b - a) / span < 0.01) return { kind: "steady" };
   const better = config.lowerIsBetter ? b < a : b > a;
-  const pct = a !== 0 ? Math.abs(Math.round(((b - a) / a) * 100)) : Math.abs(Math.round(b - a));
-  if (a !== 0 && pct === 0) return { kind: "steady" };
-  return { kind: better ? "better" : "worse", arrow: b > a ? "▲" : "▼", pct };
+  const kind = better ? "better" : "worse";
+  const arrow = b > a ? "▲" : "▼";
+  if (a === 0) return { kind, arrow };
+  const pct = Math.abs(Math.round(((b - a) / a) * 100));
+  if (pct === 0) return { kind: "steady" };
+  return { kind, arrow, pct };
 }

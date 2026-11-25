@@ -374,6 +374,10 @@ describe("computeTrend", () => {
     expect(computeTrend(s(60, 60, 60.25, 60.25), { yTopRaw: 20, yBottomRaw: 0 })).toEqual({ kind: "steady" });
   });
 
+  it("a zero first-half average gives direction with no magnitude", () => {
+    expect(computeTrend(s(0, 0, 2, 3), UP_AXIS)).toEqual({ kind: "better", arrow: "▲" });
+  });
+
   it("odd point counts put the middle point in the first half", () => {
     // halves [10, 20] and [30] -> 15 vs 30
     expect(computeTrend(s(10, 20, 30), UP_AXIS)).toEqual({ kind: "better", arrow: "▲", pct: 100 });

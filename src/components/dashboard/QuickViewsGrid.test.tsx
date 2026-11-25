@@ -49,6 +49,12 @@ describe("QuickViewsGrid", () => {
     expect(screen.getByText(/Sleep Efficiency: average 85%, down \d+% over the last 7 days, worsening$/)).toBeTruthy();
   });
 
+  it("shows only the arrow when the trend starts from a zero average", () => {
+    render(<QuickViewsGrid items={[item({ series: series(0, 0, 0, 0, 50, 60, 70) })]} />);
+    expect(screen.getByText("▲")).toBeTruthy();
+    expect(screen.getByText(/Sleep Efficiency: average \d+%, up over the last 7 days, improving$/)).toBeTruthy();
+  });
+
   it("falls back to the custom-metric icon for a metric without its own glyph", () => {
     const schedule = resolveSchedule(undefined);
     const custom: TrackedMetric = { id: "mood", name: "Mood", type: "health", section: sectionFor(schedule), schedule };

@@ -66,7 +66,7 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
       ? "no data yet"
       : trend.kind === "steady"
         ? `steady over ${SPAN_PHRASE[item.period]}`
-        : `${trend.arrow === "▲" ? "up" : "down"} ${trend.pct}% over ${SPAN_PHRASE[item.period]}`;
+        : `${trend.arrow === "▲" ? "up" : "down"} ${trend.pct}% over ${SPAN_PHRASE[item.period]}, ${trend.kind === "better" ? "improving" : "worsening"}`;
   const cadence = CADENCE_LABEL[item.period];
 
   return (

@@ -352,5 +352,6 @@ export function computeTrend(
   if (Math.abs(b - a) / span < 0.01) return { kind: "steady" };
   const better = config.lowerIsBetter ? b < a : b > a;
   const pct = a !== 0 ? Math.abs(Math.round(((b - a) / a) * 100)) : Math.abs(Math.round(b - a));
+  if (a !== 0 && pct === 0) return { kind: "steady" };
   return { kind: better ? "better" : "worse", arrow: b > a ? "▲" : "▼", pct };
 }

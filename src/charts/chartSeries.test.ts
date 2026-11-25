@@ -361,8 +361,17 @@ describe("computeTrend", () => {
     expect(computeTrend(s(6, 6, 3, 3), hydration)).toEqual({ kind: "better", arrow: "▼", pct: 50 });
   });
 
+  it("lower-is-better: a rising value is worse", () => {
+    const hydration = { yTopRaw: 1, yBottomRaw: 8, lowerIsBetter: true };
+    expect(computeTrend(s(2, 2, 4, 4), hydration)).toEqual({ kind: "worse", arrow: "▲", pct: 100 });
+  });
+
   it("steady when the change is under 1% of the axis span", () => {
     expect(computeTrend(s(50, 50.5), UP_AXIS)).toEqual({ kind: "steady" });
+  });
+
+  it("steady when the change rounds to 0%, even past 1% of the span", () => {
+    expect(computeTrend(s(60, 60, 60.25, 60.25), { yTopRaw: 20, yBottomRaw: 0 })).toEqual({ kind: "steady" });
   });
 
   it("odd point counts put the middle point in the first half", () => {

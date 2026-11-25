@@ -36,7 +36,12 @@ describe("QuickViewsGrid", () => {
 
   it("gives each card a visually-hidden summary", () => {
     render(<QuickViewsGrid items={[item({ period: "monthly" })]} />);
-    expect(screen.getByText(/Sleep Efficiency: average 85%, up \d+% over the last 7 months/)).toBeTruthy();
+    expect(screen.getByText(/Sleep Efficiency: average 85%, up \d+% over the last 7 months, improving$/)).toBeTruthy();
+  });
+
+  it("says worsening when the trend moves away from the goal", () => {
+    render(<QuickViewsGrid items={[item({ series: series(91, 90, 88, 85, 82, 81, 80) })]} />);
+    expect(screen.getByText(/Sleep Efficiency: average 85%, down \d+% over the last 7 days, worsening$/)).toBeTruthy();
   });
 
   it("renders the empty message with no items", () => {

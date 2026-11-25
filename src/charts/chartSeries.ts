@@ -253,10 +253,11 @@ export function buildAlignedSeries({
   return out;
 }
 
-export const QUICK_VIEW_SLOTS = 7;
+const QUICK_VIEW_SLOTS = 7;
 
-export interface PeriodSeriesArgs extends Omit<BuildSeriesArgs, "rangeDays"> {
+interface PeriodSeriesArgs extends Omit<BuildSeriesArgs, "rangeDays"> {
   period: SchedulePeriod;
+  // Non-daily periods only (tests pin it); daily uses buildAlignedSeries's clock.
   today?: Date;
 }
 

@@ -98,8 +98,8 @@ export function MetricsDataEntryLog() {
   // this date count, across every category.
   const chipState: ChipState = dayChipState(tracked.filter(metricRendersRow), displayedDate, {
     health: foundHealth ?? null,
-    performance: performanceEntries.find((e) => e.date === dateIso) ?? null,
-    competition: competitionEntries.find((e) => e.date === dateIso) ?? null,
+    performance: performanceEntry,
+    competition: competitionEntry,
   });
 
   if (shouldRedirect) {

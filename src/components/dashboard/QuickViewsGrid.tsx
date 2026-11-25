@@ -1,7 +1,14 @@
 import clsx from "clsx";
 import CustomMetricIcon from "@/icons/custom-metric.svg?react";
 import { MetricSparkline } from "../../charts/MetricSparkline";
-import { buildPeriodSeries, computeAverage, computeTrend, formatMetricValue, lookupGoalLine, type BuildSeriesArgs } from "../../charts/chartSeries";
+import {
+  buildPeriodSeries,
+  computeAverage,
+  computeTrend,
+  formatMetricValue,
+  lookupGoalLine,
+  type BuildSeriesArgs,
+} from "../../charts/chartSeries";
 import { getMetricChartConfig } from "../../charts/metricChartConfig";
 import type { MetricDefinition } from "../../metrics/types";
 import type { SchedulePeriod } from "../../types/metricSchedule";

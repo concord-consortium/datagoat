@@ -35,9 +35,11 @@ export interface UserProfile {
   // today) or [] depending on the call site.
   trackedPerformanceMetrics?: string[];
   trackedCompetitionMetrics: string[];
-  // Per-section dashboard graph picks (DGT-64). Optional, like the
-  // tracked* arrays: absent on existing/newly-created docs, written
-  // lazily the first time the user changes a card's metric or range.
+  // Dashboard graph picks (DGT-64). Optional, like the tracked* arrays:
+  // absent on existing/newly-created docs, written lazily the first time
+  // the user changes the chart's metric or range. `main` is current;
+  // `health` is a read fallback; `performance`/`competition` are legacy
+  // and no longer read.
   dashboardCharts?: {
     main?: DashboardChartSettings;
     health?: DashboardChartSettings;

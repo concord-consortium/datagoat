@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import CustomMetricIcon from "@/icons/custom-metric.svg?react";
 import { MetricChart } from "../../charts/MetricChart";
 import { SelectField } from "../form/SelectField";
@@ -6,25 +6,16 @@ import {
   TimeRangePicker,
   TIME_RANGE_DAYS,
   rangeDescriptionPhrase,
+  rangeForPeriod,
   type TimeRangeKey,
 } from "./TimeRangePicker";
 import type { DashboardChartSettings } from "../../types/profile";
-import { HEALTH_METRICS } from "../../metrics/healthMetrics";
-import { COMPETITION_METRICS } from "../../metrics/competitionMetrics";
-import { PERFORMANCE_METRICS } from "../../metrics/performanceMetrics";
-import {
-  ADDABLE_HEALTH,
-  ADDABLE_PERFORMANCE,
-  ADDABLE_COMPETITION,
-} from "../../metrics/addableMetrics";
-import type { MetricDefinition } from "../../metrics/types";
 import type {
   CompetitionEntry,
   HealthEntry,
   PerformanceEntry,
 } from "../../types/data";
 import { useUser } from "../../contexts/UserContext";
-import { useCustomMetrics } from "../../contexts/CustomMetricsContext";
 import { DEFAULT_PROFILE_KEY } from "../../data/profileVariants";
 import {
   capitalizeAthleteType,
@@ -39,6 +30,7 @@ import {
 } from "../../charts/metricChartConfig";
 import { useChartSeries } from "../../charts/useChartSeries";
 import { useDemoMode } from "../../contexts/DemoModeContext";
+import type { TrackedMetric } from "../logs/useTrackedMetrics";
 import css from "./DashboardChartCard.module.css";
 
 // Narrow a persisted range string (stored loosely as `string` on the
@@ -52,15 +44,17 @@ function isTimeRangeKey(value: string | undefined): value is TimeRangeKey {
 }
 
 interface DashboardChartCardProps {
-  type: "health" | "performance" | "competition";
-  trackedMetricIds: string[];
-  healthEntries?: HealthEntry[];
-  competitionEntries?: CompetitionEntry[];
-  performanceEntries?: PerformanceEntry[];
+  tracked: TrackedMetric[];
+  healthEntries: HealthEntry[];
+  performanceEntries: PerformanceEntry[];
+  competitionEntries: CompetitionEntry[];
   // When true, the parent's DataContext is still loading. Render a
   // distinguishable skeleton variant of the placeholder per spec
   // "Empty data handling" - never flash zero-value axes during load.
   loading?: boolean;
+  // The metric actually shown (after fallback), so the dashboard can leave
+  // it out of the Quick Views grid.
+  onSelectedChange?: (metricId: string) => void;
 }
 
 // Wraps MetricChart placeholder + metric picker (SelectField) +
@@ -69,56 +63,19 @@ interface DashboardChartCardProps {
 // chart placeholder. The follow-up "real chart" PR swaps the placeholder
 // without touching this wrapper.
 export function DashboardChartCard({
-  type,
-  trackedMetricIds,
+  tracked,
   healthEntries,
-  competitionEntries,
   performanceEntries,
+  competitionEntries,
   loading = false,
+  onSelectedChange,
 }: DashboardChartCardProps) {
   useChartConfigSync();
-  const allMetrics: MetricDefinition[] =
-    type === "health"
-      ? [...HEALTH_METRICS, ...ADDABLE_HEALTH]
-      : type === "performance"
-        ? [...PERFORMANCE_METRICS, ...ADDABLE_PERFORMANCE]
-        : [...COMPETITION_METRICS, ...ADDABLE_COMPETITION];
   const { loadState, updateProfile } = useUser();
-  const { metrics: allCustom } = useCustomMetrics();
   const profile = loadState.status === "loaded" ? loadState.profile : null;
   const profileKey = profile
     ? `${capitalizeGender(profile.gender)}/${capitalizeAthleteType(profile.athleteType)}`
     : DEFAULT_PROFILE_KEY;
-  // Both built-ins and customs respect the user's tracked-IDs
-  // preference, including ordering: the user can drag-reorder a
-  // custom among built-ins on /setup/tracking, and the picker
-  // dropdown should reflect that order. Iterate trackedMetricIds and
-  // dispatch to whichever map (built-in or custom) carries the id.
-  const tracked = useMemo<
-    Array<{ id: string; name: string; Icon?: MetricDefinition["Icon"] }>
-  >(() => {
-    const builtInById = new Map(allMetrics.map((m) => [m.id, m]));
-    const customById = new Map<string, (typeof allCustom)[number]>();
-    for (const def of allCustom) {
-      if (def.metricType === type) customById.set(def.id, def);
-    }
-    const out: Array<{
-      id: string;
-      name: string;
-      Icon?: MetricDefinition["Icon"];
-    }> = [];
-    for (const id of trackedMetricIds) {
-      const builtIn = builtInById.get(id);
-      if (builtIn) {
-        out.push(builtIn);
-        continue;
-      }
-      const custom = customById.get(id);
-      if (custom) out.push(custom);
-      // Stale id that resolves to neither — silently skip.
-    }
-    return out;
-  }, [allMetrics, allCustom, type, trackedMetricIds]);
 
   // Seed both picks from the persisted profile doc (DGT-64) so they
   // survive reload. ProtectedRoute guarantees the profile is loaded
@@ -126,7 +83,7 @@ export function DashboardChartCard({
   // saved values on first render. A stale persisted metric id (no
   // longer tracked) falls through to `tracked[0]` at the `metric`
   // lookup below; an unknown range string falls back to "7d".
-  const savedChart = profile?.dashboardCharts?.[type];
+  const savedChart = profile?.dashboardCharts?.main ?? profile?.dashboardCharts?.health;
   const [selectedMetricId, setSelectedMetricId] = useState<string>(
     savedChart?.metric ?? tracked[0]?.id ?? "",
   );
@@ -135,45 +92,36 @@ export function DashboardChartCard({
   );
   const demoMode = useDemoMode();
 
-  // metric is undefined when no metrics are tracked — handled by the
-  // empty-state return below. Don't fall back to allMetrics[0]; that
-  // would produce a chart for an untracked metric while the picker
-  // stays empty.
+  // metric is undefined when no metrics are tracked - handled by the
+  // empty-state return below.
   const metric = tracked.find((m) => m.id === selectedMetricId) ?? tracked[0];
+
+  useEffect(() => {
+    if (metric) onSelectedChange?.(metric.id);
+  }, [metric?.id, onSelectedChange]);
 
   // Persist this card's pick to the profile doc. Fire-and-forget,
   // matching the metric-toggle writes on /setup/tracking: the pick is
   // already applied locally via setState, so a failed write only costs
   // persistence across reloads, not the current interaction.
   //
-  // The section's payload is built from *live local state* (metric.id +
-  // range), with `patch` overriding the just-changed field — NOT from
-  // `savedChart`. updateProfile doesn't optimistically update
-  // loadState.profile, so the snapshot lags a Firestore round-trip;
-  // sourcing a value from it would let a later change (before the
-  // snapshot lands) write back stale data and clobber the newer pick.
-  //
-  // We write ONLY this section, never spreading `profile.dashboardCharts`
-  // for the others: that snapshot is equally stale, and since
-  // updateProfile uses setDoc(merge:true) — which deep-merges nested
-  // maps — re-sending the sibling sections would clobber a concurrent
-  // change made on another card (the common "pick a graph for each
-  // section in turn" path). Omitting them leaves them untouched on the
-  // server.
+  // Writes only `main`, built from live local state (the profile snapshot
+  // lags a round-trip, so sourcing from it could write back a stale pick).
+  // Older per-section keys are left untouched.
   const persistChart = (patch: DashboardChartSettings) => {
     void updateProfile({
       dashboardCharts: {
-        [type]: { metric: metric?.id, range, ...patch },
+        main: { metric: metric?.id, range, ...patch },
       },
     });
   };
 
   const series = useChartSeries({
-    type,
+    type: metric?.type ?? "health",
     metricId: metric?.id ?? "",
-    healthEntries: healthEntries ?? [],
-    competitionEntries: competitionEntries ?? [],
-    performanceEntries: performanceEntries ?? [],
+    healthEntries,
+    competitionEntries,
+    performanceEntries,
     rangeDays: TIME_RANGE_DAYS[range],
     demoMode,
   });
@@ -181,13 +129,7 @@ export function DashboardChartCard({
   if (!metric) {
     return (
       <div className={css.chartCard}>
-        <p className={css.emptyState}>
-          {type === "health"
-            ? "No tracked health metrics."
-            : type === "performance"
-              ? "No tracked performance metrics."
-              : "No tracked competition metrics."}
-        </p>
+        <p className={css.emptyState}>No tracked metrics.</p>
       </div>
     );
   }
@@ -220,7 +162,7 @@ export function DashboardChartCard({
   const selectOptions = tracked.map((m) => ({
     value: m.id,
     label: m.name,
-    Icon: m.Icon ?? CustomMetricIcon,
+    Icon: m.builtInDef?.Icon ?? CustomMetricIcon,
   }));
 
   return (
@@ -228,19 +170,17 @@ export function DashboardChartCard({
       <div className={css.chartCardControls}>
         <div className={css.metricSelectWrap}>
           <SelectField
-            label={
-              type === "health"
-                ? "Health metric"
-                : type === "performance"
-                  ? "Performance metric"
-                  : "Competition metric"
-            }
+            label="Metric"
             labelVisuallyHidden
             options={selectOptions}
             value={metric.id}
             onChange={(e) => {
-              setSelectedMetricId(e.target.value);
-              persistChart({ metric: e.target.value });
+              const nextId = e.target.value;
+              const next = tracked.find((m) => m.id === nextId);
+              const jump = next?.schedule ? rangeForPeriod(next.schedule.period) : undefined;
+              setSelectedMetricId(nextId);
+              if (jump) setRange(jump);
+              persistChart({ metric: nextId, ...(jump ? { range: jump } : {}) });
             }}
           />
         </div>

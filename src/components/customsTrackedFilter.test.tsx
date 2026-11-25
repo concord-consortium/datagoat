@@ -2,8 +2,8 @@
 //
 // Cross-surface verification that custom metrics respect the user's
 // tracked-IDs preference the same way built-in metrics do — i.e.,
-// untracked customs disappear from the merged metrics log and the
-// dashboard chart picker, mirroring the behavior of untracked built-ins.
+// untracked customs disappear from the merged metrics log, mirroring the
+// behavior of untracked built-ins.
 // Until the variant cherry-pick (commit 4e4b6a9 + the wiring follow-up
 // c4ee0aa), customs always appeared regardless of trackedIds; the comment
 // in each surface flagged this as a "demo decision: no per-custom
@@ -126,7 +126,6 @@ vi.mock("../contexts/DemoModeContext", () => ({
 }));
 
 import { MetricsDataEntryLog } from "./logs/MetricsDataEntryLog";
-import { DashboardChartCard } from "./dashboard/DashboardChartCard";
 
 function customDef(
   id: string,
@@ -228,64 +227,6 @@ describe("MetricsDataEntryLog - competition customs respect tracked-IDs filter",
     renderLog();
     openAsNeeded();
     expect(screen.getByText("5K Time")).toBeInTheDocument();
-  });
-});
-
-describe("DashboardChartCard — customs respect tracked-IDs filter", () => {
-  function selectOptions(container: HTMLElement): string[] {
-    return Array.from(container.querySelectorAll("option")).map(
-      (o) => (o as HTMLOptionElement).value,
-    );
-  }
-
-  it("omits an untracked health custom from the dropdown", () => {
-    customMetricsMock.metrics = [customDef("c_w", "Stretch Time", "health")];
-    const { container } = render(
-      <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration"]} // c_w omitted
-        healthEntries={[]}
-      />,
-    );
-    expect(selectOptions(container)).toContain("hydration");
-    expect(selectOptions(container)).not.toContain("c_w");
-  });
-
-  it("includes a tracked health custom in the dropdown", () => {
-    customMetricsMock.metrics = [customDef("c_w", "Stretch Time", "health")];
-    const { container } = render(
-      <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration", "c_w"]}
-        healthEntries={[]}
-      />,
-    );
-    expect(selectOptions(container)).toContain("c_w");
-  });
-
-  it("renders dropdown options in trackedMetricIds order, not registry order", () => {
-    // Drag-reorder on /setup/tracking persists `trackedMetricIds`;
-    // a custom dragged BETWEEN two built-ins should appear in that
-    // slot in the picker, not be appended at the bottom.
-    customMetricsMock.metrics = [customDef("c_w", "Stretch Time", "health")];
-    const { container } = render(
-      <DashboardChartCard
-        type="health"
-        // Built-in → custom → built-in. Note c_w sits between two
-        // built-ins; the prior bug appended customs after all
-        // built-ins regardless of trackedMetricIds order.
-        trackedMetricIds={["hydration", "c_w", "sleepTime"]}
-        healthEntries={[]}
-      />,
-    );
-    // DashboardChartCard always has a metric selected (tracked[0]), so
-    // SelectField omits the disabled "Select …" placeholder option --
-    // every rendered option is a real metric.
-    expect(selectOptions(container)).toEqual([
-      "hydration",
-      "c_w",
-      "sleepTime",
-    ]);
   });
 });
 

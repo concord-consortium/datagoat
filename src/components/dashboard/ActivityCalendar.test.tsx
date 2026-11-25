@@ -5,16 +5,12 @@ import { MemoryRouter } from "react-router-dom";
 
 import { ActivityCalendar } from "./ActivityCalendar";
 import { HISTORY, dateAtOffset, toISO } from "../../utils/dates";
-import type { HealthEntry } from "../../types/data";
+import type { HealthEntry, PerformanceEntry } from "../../types/data";
+import type { DayMetric } from "../../utils/healthCompleteness";
 
-const TRACKED_HEALTH = [
-  "hydration",
-  "sleepTime",
-  "sleepEfficiency",
-  "protein",
-  "leanMass",
-  "availability",
-];
+const TRACKED: DayMetric[] = ["hydration", "sleepTime", "sleepEfficiency", "protein", "leanMass", "availability"].map(
+  (id) => ({ id, type: "health" as const, schedule: { period: "daily" as const } }),
+);
 
 function fullEntry(date: string): HealthEntry {
   return {
@@ -45,8 +41,9 @@ describe("ActivityCalendar", () => {
   it("renders tappable Link cells for health with state !== inactive AND offset in [0, HISTORY]", () => {
     const todayIso = toISO(dateAtOffset(HISTORY));
     const { container } = renderCalendar({
-      type: "health",
-      trackedMetricIds: TRACKED_HEALTH,
+      metrics: TRACKED,
+      performanceEntries: [],
+      competitionEntries: [],
       healthEntries: [fullEntry(todayIso)],
     });
     // Today's cell has state='all', offset=HISTORY - should be a Link.
@@ -65,8 +62,9 @@ describe("ActivityCalendar", () => {
 
   it("renders future-dated cells as <div> (no Link, no role, no tabindex)", () => {
     const { container } = renderCalendar({
-      type: "health",
-      trackedMetricIds: TRACKED_HEALTH,
+      metrics: TRACKED,
+      performanceEntries: [],
+      competitionEntries: [],
       healthEntries: [],
     });
     // Partition real day cells by tag rather than by state class: anchors
@@ -93,8 +91,9 @@ describe("ActivityCalendar", () => {
   it("emits a visually-hidden label on every non-blank cell", () => {
     const todayIso = toISO(dateAtOffset(HISTORY));
     const { container } = renderCalendar({
-      type: "health",
-      trackedMetricIds: TRACKED_HEALTH,
+      metrics: TRACKED,
+      performanceEntries: [],
+      competitionEntries: [],
       healthEntries: [fullEntry(todayIso)],
     });
     const labels = container.querySelectorAll(`[class*='visuallyHidden']`);
@@ -113,8 +112,9 @@ describe("ActivityCalendar", () => {
   it("health tappable cell links to /log?date=ISO", () => {
     const todayIso = toISO(dateAtOffset(HISTORY));
     const { container } = renderCalendar({
-      type: "health",
-      trackedMetricIds: TRACKED_HEALTH,
+      metrics: TRACKED,
+      performanceEntries: [],
+      competitionEntries: [],
       healthEntries: [fullEntry(todayIso)],
     });
     const link = container.querySelector(
@@ -126,11 +126,36 @@ describe("ActivityCalendar", () => {
   it("the today cell has the today modifier", () => {
     const todayIso = toISO(dateAtOffset(HISTORY));
     const { container } = renderCalendar({
-      type: "health",
-      trackedMetricIds: TRACKED_HEALTH,
+      metrics: TRACKED,
+      performanceEntries: [],
+      competitionEntries: [],
       healthEntries: [fullEntry(todayIso)],
     });
     const todayCell = container.querySelector(`[class*='today']`);
     expect(todayCell).not.toBeNull();
+  });
+
+  it("today reads 'all' only when due metrics in every category are filled", () => {
+    const todayIso = toISO(dateAtOffset(HISTORY));
+    const metrics: DayMetric[] = [
+      { id: "hydration", type: "health", schedule: { period: "daily" } },
+      { id: "fortyYardDash", type: "performance", schedule: { period: "daily" } },
+    ];
+    const health = [{ version: 1, date: todayIso, hydration: 3, availability: {} } as HealthEntry];
+    const { container, rerender } = renderCalendar({
+      metrics, healthEntries: health, performanceEntries: [], competitionEntries: [],
+    });
+    expect(container.textContent).toMatch(/\(today\): some metrics logged/);
+    rerender(
+      <MemoryRouter>
+        <ActivityCalendar
+          metrics={metrics}
+          healthEntries={health}
+          performanceEntries={[{ version: 1, date: todayIso, metrics: { fortyYardDash: 5.1 } } as PerformanceEntry]}
+          competitionEntries={[]}
+        />
+      </MemoryRouter>,
+    );
+    expect(container.textContent).toMatch(/\(today\): all metrics logged/);
   });
 });

@@ -39,6 +39,7 @@ export interface UserProfile {
   // tracked* arrays: absent on existing/newly-created docs, written
   // lazily the first time the user changes a card's metric or range.
   dashboardCharts?: {
+    main?: DashboardChartSettings;
     health?: DashboardChartSettings;
     performance?: DashboardChartSettings;
     competition?: DashboardChartSettings;

@@ -36,6 +36,29 @@ vi.mock("../../contexts/UserContext", () => ({
   }),
 }));
 
+import { HEALTH_METRICS } from "../../metrics/healthMetrics";
+import { PERFORMANCE_METRICS } from "../../metrics/performanceMetrics";
+import { COMPETITION_METRICS } from "../../metrics/competitionMetrics";
+import { ADDABLE_COMPETITION, ADDABLE_HEALTH, ADDABLE_PERFORMANCE } from "../../metrics/addableMetrics";
+import { sectionFor } from "../../metrics/logSections";
+import { resolveSchedule } from "../../types/metricSchedule";
+import type { MetricType, TrackedMetric } from "../logs/useTrackedMetrics";
+
+const DEFS = {
+  health: [...HEALTH_METRICS, ...ADDABLE_HEALTH],
+  performance: [...PERFORMANCE_METRICS, ...ADDABLE_PERFORMANCE],
+  competition: [...COMPETITION_METRICS, ...ADDABLE_COMPETITION],
+};
+
+function trackedOf(type: MetricType, ids: string[]): TrackedMetric[] {
+  return ids.map((id) => {
+    const def = DEFS[type].find((m) => m.id === id);
+    if (!def) throw new Error(`unknown ${type} metric ${id}`);
+    const schedule = resolveSchedule(def.schedule);
+    return { id, name: def.name, type, section: sectionFor(schedule), schedule, builtInDef: def };
+  });
+}
+
 // Convenience: set the loaded profile's persisted dashboard picks for a
 // single test, then restore the default afterward via the returned reset.
 function setProfile(partial: Partial<UserProfile>) {
@@ -80,9 +103,10 @@ describe("DashboardChartCard", () => {
   it("seeds the dropdown to the first tracked metric and reflects its name in the chart <title>", () => {
     const { container } = render(
       <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration", "sleepTime"]}
+        tracked={trackedOf("health", ["hydration", "sleepTime"])}
         healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
       />,
     );
     expect(getSelect(container).value).toBe("hydration");
@@ -98,9 +122,10 @@ describe("DashboardChartCard", () => {
     const user = userEvent.setup();
     const { container } = render(
       <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration", "sleepTime"]}
+        tracked={trackedOf("health", ["hydration", "sleepTime"])}
         healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
       />,
     );
     await user.selectOptions(getSelect(container), "sleepTime");
@@ -120,9 +145,10 @@ describe("DashboardChartCard", () => {
     const user = userEvent.setup();
     const { container, rerender } = render(
       <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration", "sleepTime"]}
+        tracked={trackedOf("health", ["hydration", "sleepTime"])}
         healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
       />,
     );
 
@@ -136,9 +162,10 @@ describe("DashboardChartCard", () => {
     // list).
     rerender(
       <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration"]}
+        tracked={trackedOf("health", ["hydration"])}
         healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
       />,
     );
 
@@ -163,9 +190,10 @@ describe("DashboardChartCard", () => {
   it("renders the loading skeleton variant when loading=true (does not flash zero-axes)", () => {
     const { container } = render(
       <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration"]}
+        tracked={trackedOf("health", ["hydration"])}
         healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
         loading
       />,
     );
@@ -179,8 +207,9 @@ describe("DashboardChartCard", () => {
   it("works with competition metric definitions and renders an empty state when nothing is tracked", () => {
     const { container, rerender } = render(
       <DashboardChartCard
-        type="competition"
-        trackedMetricIds={["goals"]}
+        tracked={trackedOf("competition", ["goals"])}
+        healthEntries={[]}
+        performanceEntries={[]}
         competitionEntries={[]}
       />,
     );
@@ -193,22 +222,24 @@ describe("DashboardChartCard", () => {
     // to avoid.
     rerender(
       <DashboardChartCard
-        type="competition"
-        trackedMetricIds={[]}
+        tracked={[]}
+        healthEntries={[]}
+        performanceEntries={[]}
         competitionEntries={[]}
       />,
     );
     expect(container.querySelector("svg")).toBeNull();
     expect(container.querySelector("select")).toBeNull();
-    expect(container.textContent).toContain("No tracked competition metrics");
+    expect(container.textContent).toContain("No tracked metrics.");
   });
 
   it("dropdown lists exactly the tracked metrics by name (catches label/value mismatches)", () => {
     const { container } = render(
       <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration", "protein"]}
+        tracked={trackedOf("health", ["hydration", "protein"])}
         healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
       />,
     );
     const select = getSelect(container);
@@ -219,18 +250,12 @@ describe("DashboardChartCard", () => {
       (o) => o.value !== "",
     );
     const labels = realOptions.map((o) => o.textContent);
-    // Order matches the canonical HEALTH_METRICS order, not the
-    // input array order (filter-by-includes preserves the metric
-    // catalog's order). Both names should be present.
+    // Both names should be present.
     expect(labels).toContain("Urine Color");
     expect(labels).toContain("Protein Intake");
     expect(labels.length).toBe(2);
-    // And the visible <label> for the field is the health variant
-    // (not the competition one), confirming the type prop is wired
-    // through to the SelectField label.
-    const label = within(container as HTMLElement).getByText(
-      "Health metric",
-    );
+    // One picker spans every category, so its label names no category.
+    const label = within(container as HTMLElement).getByText("Metric");
     expect(label).toBeTruthy();
   });
 });
@@ -263,9 +288,10 @@ describe("DashboardChartCard - persisted graph picks (DGT-64)", () => {
     });
     const { container } = render(
       <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration", "sleepTime"]}
+        tracked={trackedOf("health", ["hydration", "sleepTime"])}
         healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
       />,
     );
     // Without persistence this would seed to "hydration" (first tracked).
@@ -279,9 +305,10 @@ describe("DashboardChartCard - persisted graph picks (DGT-64)", () => {
     });
     const { container } = render(
       <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration"]}
+        tracked={trackedOf("health", ["hydration"])}
         healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
       />,
     );
     expect(getActiveRange(container)).toBe("30d");
@@ -293,9 +320,10 @@ describe("DashboardChartCard - persisted graph picks (DGT-64)", () => {
     });
     const { container } = render(
       <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration"]}
+        tracked={trackedOf("health", ["hydration"])}
         healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
       />,
     );
     expect(getSelect(container).value).toBe("hydration");
@@ -308,9 +336,10 @@ describe("DashboardChartCard - persisted graph picks (DGT-64)", () => {
     });
     const { container } = render(
       <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration"]}
+        tracked={trackedOf("health", ["hydration"])}
         healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
       />,
     );
     expect(getActiveRange(container)).toBe("7d");
@@ -325,9 +354,10 @@ describe("DashboardChartCard - persisted graph picks (DGT-64)", () => {
     });
     const { container } = render(
       <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration"]}
+        tracked={trackedOf("health", ["hydration"])}
         healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
       />,
     );
     expect(getActiveRange(container)).toBe("7d");
@@ -337,16 +367,17 @@ describe("DashboardChartCard - persisted graph picks (DGT-64)", () => {
     const user = userEvent.setup();
     const { container } = render(
       <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration", "sleepTime"]}
+        tracked={trackedOf("health", ["hydration", "sleepTime"])}
         healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
       />,
     );
     await user.selectOptions(getSelect(container), "sleepTime");
     // The write carries the full section (both picks from live local
     // state), so the sibling range "7d" rides along with the new metric.
     expect(ctx.updateProfile).toHaveBeenCalledWith({
-      dashboardCharts: { health: { metric: "sleepTime", range: "7d" } },
+      dashboardCharts: { main: { metric: "sleepTime", range: "7d" } },
     });
   });
 
@@ -354,9 +385,10 @@ describe("DashboardChartCard - persisted graph picks (DGT-64)", () => {
     const user = userEvent.setup();
     const { container } = render(
       <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration"]}
+        tracked={trackedOf("health", ["hydration"])}
         healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
       />,
     );
     const btn = within(container)
@@ -365,7 +397,7 @@ describe("DashboardChartCard - persisted graph picks (DGT-64)", () => {
     if (!btn) throw new Error("30d range button not found");
     await user.click(btn);
     expect(ctx.updateProfile).toHaveBeenCalledWith({
-      dashboardCharts: { health: { metric: "hydration", range: "30d" } },
+      dashboardCharts: { main: { metric: "hydration", range: "30d" } },
     });
   });
 
@@ -378,74 +410,77 @@ describe("DashboardChartCard - persisted graph picks (DGT-64)", () => {
     const user = userEvent.setup();
     const { container } = render(
       <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration", "sleepTime"]}
+        tracked={trackedOf("health", ["hydration", "sleepTime"])}
         healthEntries={[]}
-      />,
-    );
-    await user.selectOptions(getSelect(container), "sleepTime");
-    expect(ctx.updateProfile).toHaveBeenCalledWith({
-      dashboardCharts: { health: { range: "30d", metric: "sleepTime" } },
-    });
-  });
-
-  it("writes only the changed section, leaving siblings to Firestore merge", async () => {
-    // A change to the health card must not re-send a persisted
-    // performance/competition pick living on the same doc field. The
-    // snapshot is stale (updateProfile doesn't optimistically update it),
-    // and setDoc(merge:true) deep-merges nested maps, so re-sending a
-    // sibling section would clobber a concurrent change made on that
-    // card. The write must carry ONLY the changed section; the others
-    // are preserved server-side by the merge.
-    resetProfile = setProfile({
-      dashboardCharts: { competition: { metric: "goals" } },
-    });
-    const user = userEvent.setup();
-    const { container } = render(
-      <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration", "sleepTime"]}
-        healthEntries={[]}
-      />,
-    );
-    await user.selectOptions(getSelect(container), "sleepTime");
-    expect(ctx.updateProfile).toHaveBeenCalledWith({
-      dashboardCharts: {
-        health: { metric: "sleepTime", range: "7d" },
-      },
-    });
-  });
-
-  it("does not re-send a sibling section, so a concurrent cross-section change can't be clobbered", async () => {
-    // Regression for the cross-section race: two cards share one stale
-    // profile snapshot. If the competition card re-sent the snapshot's
-    // health pick, a health change made just before (not yet reflected
-    // in the snapshot) would be reverted by setDoc(merge:true). The
-    // competition write must therefore contain only the competition
-    // section and never mention health.
-    resetProfile = setProfile({
-      dashboardCharts: { health: { metric: "hydration", range: "7d" } },
-    });
-    const user = userEvent.setup();
-    const { container } = render(
-      <DashboardChartCard
-        type="competition"
-        trackedMetricIds={["goals"]}
+        performanceEntries={[]}
         competitionEntries={[]}
       />,
     );
-    const btn = within(container)
-      .getAllByRole("button")
-      .find((b) => b.textContent?.startsWith("30d"));
-    if (!btn) throw new Error("30d range button not found");
-    await user.click(btn);
-    // Exact-match: the payload contains only the competition section, so
-    // `health` is provably absent and cannot clobber a concurrent change.
-    expect(ctx.updateProfile).toHaveBeenLastCalledWith({
-      dashboardCharts: {
-        competition: { metric: "goals", range: "30d" },
-      },
+    await user.selectOptions(getSelect(container), "sleepTime");
+    expect(ctx.updateProfile).toHaveBeenCalledWith({
+      dashboardCharts: { main: { range: "30d", metric: "sleepTime" } },
     });
+  });
+
+  it("reads main before health and writes only main", async () => {
+    const user = userEvent.setup();
+    resetProfile = setProfile({
+      dashboardCharts: { main: { metric: "sleepTime" }, health: { metric: "hydration" } },
+    });
+    const { container } = render(
+      <DashboardChartCard
+        tracked={trackedOf("health", ["hydration", "sleepTime"])}
+        healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
+      />,
+    );
+    expect(getSelect(container).value).toBe("sleepTime");
+    await user.selectOptions(getSelect(container), "hydration");
+    expect(ctx.updateProfile).toHaveBeenLastCalledWith({
+      dashboardCharts: { main: { metric: "hydration", range: "7d" } },
+    });
+  });
+
+  it("lists metrics from every category in one dropdown", () => {
+    const tracked = [...trackedOf("health", ["hydration"]), ...trackedOf("competition", ["goals"])];
+    const { container } = render(
+      <DashboardChartCard tracked={tracked} healthEntries={[]} performanceEntries={[]} competitionEntries={[]} />,
+    );
+    const labels = Array.from(getSelect(container).options).map((o) => o.textContent);
+    expect(labels).toEqual(["Urine Color", expect.stringMatching(/Goals/)]);
+  });
+
+  it("jumps the range when a monthly metric is picked, and saves it", async () => {
+    const user = userEvent.setup();
+    const monthly = { ...trackedOf("health", ["leanMass"])[0], schedule: { period: "monthly" as const } };
+    const { container } = render(
+      <DashboardChartCard
+        tracked={[...trackedOf("health", ["hydration"]), monthly]}
+        healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
+      />,
+    );
+    await user.selectOptions(getSelect(container), "leanMass");
+    expect(getActiveRange(container)).toBe("6mo");
+    expect(ctx.updateProfile).toHaveBeenLastCalledWith({
+      dashboardCharts: { main: { metric: "leanMass", range: "6mo" } },
+    });
+  });
+
+  it("reports the effective selected metric to the parent", () => {
+    const seen: string[] = [];
+    render(
+      <DashboardChartCard
+        tracked={trackedOf("health", ["hydration", "sleepTime"])}
+        healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
+        onSelectedChange={(id) => seen.push(id)}
+      />,
+    );
+    expect(seen.at(-1)).toBe("hydration");
   });
 
   it("sources the sibling pick from live local state, not the stale snapshot", async () => {
@@ -459,9 +494,10 @@ describe("DashboardChartCard - persisted graph picks (DGT-64)", () => {
     const user = userEvent.setup();
     const { container } = render(
       <DashboardChartCard
-        type="health"
-        trackedMetricIds={["hydration", "sleepTime"]}
+        tracked={trackedOf("health", ["hydration", "sleepTime"])}
         healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
       />,
     );
     await user.selectOptions(getSelect(container), "sleepTime");
@@ -472,7 +508,7 @@ describe("DashboardChartCard - persisted graph picks (DGT-64)", () => {
     await user.click(btn);
     // The range write must preserve the just-picked metric "sleepTime".
     expect(ctx.updateProfile).toHaveBeenLastCalledWith({
-      dashboardCharts: { health: { metric: "sleepTime", range: "30d" } },
+      dashboardCharts: { main: { metric: "sleepTime", range: "30d" } },
     });
   });
 });

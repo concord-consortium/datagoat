@@ -36,16 +36,6 @@ export function getChipStateBy(
   return "some";
 }
 
-// Health-only convenience wrapper. Kept because the activity calendar and
-// the dashboard's per-day "was this logged" probe are health-scoped by
-// design, not by omission.
-export function getChipState(
-  entry: HealthEntry | null,
-  trackedMetricIds: string[],
-): ChipState {
-  return getChipStateBy(trackedMetricIds, (id) => isHealthFieldFilled(entry, id));
-}
-
 // One filled-check for every health field, on the accessor's shared core:
 // availability delegates to the tree check, the five named built-ins and every
 // custom go through scalarFilled. A null entry, or an absent / undefined value,

@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import clsx from "clsx";
 import { ActivityCalendar } from "./ActivityCalendar";
 import { DashLogHeader } from "./DashLogHeader";
 import { DashboardChartCard } from "./DashboardChartCard";
@@ -127,7 +126,7 @@ export function Dashboard() {
           </p>
         )}
 
-        <div className={clsx(css.dashLogSection, css.dashHealthSection)}>
+        <div className={css.dashLogSection}>
           <ActivityCalendar
             metrics={tracked}
             healthEntries={healthEntries}
@@ -139,7 +138,6 @@ export function Dashboard() {
             <span className={css.sectionCalToday}>Health Data</span>
           </div>
           <DashLogHeader
-            type="health"
             status={healthStatus}
             pre={healthPre}
             highlight={healthHighlight}

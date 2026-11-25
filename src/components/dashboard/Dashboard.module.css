@@ -36,11 +36,6 @@
   margin-bottom: 16px;
 }
 
-.dashHealthSection {
-  /* prototype #dash-health-section anchor; reserved for future
-     health-only color rules. */
-}
-
 .dashLogLabelRow {
   display: flex;
   justify-content: space-between;

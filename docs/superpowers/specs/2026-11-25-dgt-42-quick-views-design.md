@@ -42,7 +42,7 @@ Top to bottom: coach card, activity calendar, health log header (now all-categor
 
 - The main chart's dropdown lists every tracked chartable metric across health, performance, and competition, built-in and custom: the union of what the three cards offer today. `DashboardChartCard` drops its `type` prop; it receives the tracked metrics (each carrying its type) and all three entry arrays.
 - **Saved choice.** The card reads `profile.dashboardCharts.main`, falling back to `dashboardCharts.health`. It writes only `main`. The old per-section keys are left untouched; no migration. `UserProfile.dashboardCharts` gains `main?: DashboardChartSettings`.
-- **Cadence range jump.** Selecting a metric sets the range from its effective schedule (built-in or custom schedule, with user override applied): weekly -> `3mo`; monthly or quarterly -> `6mo`; yearly or irregular ("as needed") -> `All`. Daily leaves the current range alone. The jumped range is saved like a manual change.
+- **Cadence range jump.** Selecting a metric sets the range from its effective schedule (built-in or custom schedule, with user override applied): weekly -> `3mo`; monthly -> `6mo`; yearly or irregular ("as needed") -> `1y` (labeled "All"). There is no quarterly period in `SchedulePeriod`. Daily leaves the current range alone. The jumped range is saved like a manual change.
 
 ### 2. One completeness model
 
@@ -58,7 +58,7 @@ The log page already computes a correct per-day chip: the tracked metrics due on
 **Data.** New `buildPeriodSeries` in `src/charts/chartSeries.ts`: given a metric's type, id, entries, and schedule period, returns 7 slots `{ date, value | null }`, oldest first, where `date` is the period start and `value` is the latest entry in that period.
 - daily: the existing 7-day aligned series.
 - weekly: Sunday-Saturday weeks (matches the calendar).
-- monthly, quarterly (calendar quarters), yearly: calendar periods.
+- monthly, yearly: calendar periods.
 - irregular: the last 7 entries by date; leading slots `null` when there are fewer.
 
 **Card contents** (prototype `_qvCard`):
@@ -66,7 +66,7 @@ The log page already computes a correct per-day chip: the tracked metrics due on
 - Value pill: `computeAverage` over the 7 slots, formatted with `formatMetricValue`; "—" when fewer than 2 slots have data.
 - Sparkline: `MetricSparkline` at 150x30 (reuses `Bars`, so met-goal / below-goal coloring matches the charts).
 - Trend pill: average of the first half of the data points vs the second half (prototype `_qvTrendChip`). Arrow = raw direction (▲/▼). Color class = improving (`up`) or worsening (`down`), where improving accounts for `config.inverted` (Hydration: lower is better). `→ steady` when the change is under 1% of the axis span (`yTopRaw - yBottomRaw`). Magnitude = percent change in raw units, rounded. Fewer than 2 points: "No data yet".
-- Cadence label (`.qv-cad` style), non-daily only: "Weekly · 7 wks", "Monthly · 7 mo", "Quarterly · 7 qtrs", "Yearly · 7 yrs", "As needed · last 7". Left of the trend pill in the footer.
+- Cadence label (`.qv-cad` style), non-daily only: "Weekly · 7 wks", "Monthly · 7 mo", "Yearly · 7 yrs", "As needed · last 7". Left of the trend pill in the footer.
 
 **Grid.** `QuickViewsGrid` renders tracked metrics that render a row (`metricRendersRow`, which excludes nominal customs) minus the main chart's selected metric, in tracked order. Empty: "Track metrics to see their trends here." (`.qv-empty`).
 
@@ -79,26 +79,24 @@ The log page already computes a correct per-day chip: the tracked metrics due on
 Lives in `tools/style-parity/`; run with `npm run parity -- <map>` (first map: `quick-views`) while `npm run dev` is up.
 
 - **Prototype.** The script fetches `concord-consortium/demos` at commit `0976cea` (including `icons/`) into a git-ignored cache, opens `index.html` from disk, and calls `showScreen('dashboard-screen')`. Upgrading the prototype is a deliberate change to that one SHA.
-- **App.** A dev-only route `/__parity/quick-views` renders the real `QuickViewsGrid` and main chart card with fixture data shaped like the prototype's demo values (so text lengths and widths are comparable), inside the same `<main>` column and global CSS. It does not sign in. Production builds exclude it (`import.meta.env.DEV`).
+- **App.** A dev-only page, `parity.html` (a second Vite entry served by `npm run dev`, not part of the production build, which only bundles `index.html`), renders the real `QuickViewsGrid` with fixture data shaped like the prototype's demo values (so text lengths and widths are comparable), inside a `<main>` column with the app's global CSS. It loads no Firebase, auth, or contexts. The main chart card is not included: it requires a signed-in profile context, and its styles were ported in the original conversion; this story's parity scope is the Quick Views grid.
 - **Browser.** `playwright-core` (dev dependency) with `channel: "chrome"`, using the installed Chrome; no browser download.
 - **Maps.** `tools/style-parity/maps/<name>.mjs` lists element pairs: prototype selector, app selector (matching CSS-module class names, e.g. `[class*="qvName"]`, so no test-only attributes in shipped components), and an optional list of intentional differences, each with a reason.
 - **Checks.** For each pair, `getComputedStyle` on: font-family, font-size, font-weight, font-style, line-height, letter-spacing, text-transform, text-align, white-space, color, background-color, border widths/styles/colors, border-radius, padding, margin, gap, display, flex-direction, align-items, justify-content, align-self, overflow, -webkit-line-clamp, opacity, box-shadow; width and height within ±1px. Run at viewport widths 375 and 440.
 - **Output.** A mismatch table in the terminal; side-by-side PNGs of each pair and of the whole grid in git-ignored `tools/style-parity/out/<name>/`. Non-zero exit on any mismatch not listed as intentional.
 - **Gate.** No styling task is done until the run is clean or every remaining difference is listed as intentional and approved by Leslie. Results and screenshots accompany the PR. The tool is run by hand, not in CI.
 
-**Risk.** It is unverified that the dev server can render a route with no sign-in and no emulators running (Firebase initializes at load; Java is not installed here, so emulators cannot run). The plan's first task checks this. Fallback: a separate small Vite entry page that imports the same components and global CSS.
-
 ## Testing
 
 **Unit**
-- `buildPeriodSeries`: each cadence, Sunday week boundaries, calendar quarters, irregular last-7, fewer than 7 entries, no data.
+- `buildPeriodSeries`: each cadence, Sunday week boundaries, irregular last-7, fewer than 7 entries, no data.
 - Trend: up, down, steady, inverted metric, fewer than 2 points.
 - Cadence-to-range mapping.
 - Shared completeness function: the log page's existing chip cases move with it and pass; new cases with performance and competition metrics due.
 
 **Component**
 - `QuickViewsGrid`: excludes the selected metric, "No data yet", cadence label only on non-daily metrics, visually-hidden summary, empty state.
-- Dashboard: one chart card, no Performance/Competition sections; header counts due metrics from all categories; a day with health and performance due and filled reads "all" on the calendar; saved setting falls back `main` -> `health` and writes only `main`; selecting a quarterly metric jumps the range to `6mo`.
+- Dashboard: one chart card, no Performance/Competition sections; header counts due metrics from all categories; a day with health and performance due and filled reads "all" on the calendar; saved setting falls back `main` -> `health` and writes only `main`; selecting a monthly metric jumps the range to `6mo`.
 - Existing tests updated where their subject changes: `ActivityCalendar` (new inputs), `DashboardChartCard` (no `type`), and the DGT-92 `Dashboard.test.tsx` case, which must keep passing after the switch to `useTrackedMetrics`.
 
 **Style parity:** manual, results posted on the PR.

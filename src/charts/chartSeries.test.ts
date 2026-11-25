@@ -3,9 +3,11 @@ import {
   lookupGoalLine,
   buildAlignedSeries,
   computeAverage,
+  buildPeriodSeries,
+  computeTrend,
 } from "./chartSeries";
 import { setMetricOverrides } from "./metricChartConfig";
-import { emptyHealthEntry, type HealthEntry } from "../types/data";
+import { emptyHealthEntry, type HealthEntry, type PerformanceEntry } from "../types/data";
 import { isoAtDaysAgo } from "../utils/dates";
 
 describe("lookupGoalLine", () => {
@@ -251,5 +253,120 @@ describe("lookupGoalLine with metric overrides", () => {
 
   it("falls through to the normal resolution when no override is set", () => {
     expect(lookupGoalLine("hydration", "Male/Endurance")).toBe(3);
+  });
+});
+
+// Wednesday 2026-11-25, local time.
+const TODAY = new Date(2026, 10, 25);
+
+function perf(date: string, v: number): PerformanceEntry {
+  return { version: 1, date, metrics: { fortyYardDash: v } } as PerformanceEntry;
+}
+
+function periodArgs(
+  entries: PerformanceEntry[],
+  period: "daily" | "weekly" | "monthly" | "yearly" | "irregular",
+) {
+  return {
+    type: "performance" as const,
+    metricId: "fortyYardDash",
+    healthEntries: [],
+    competitionEntries: [],
+    performanceEntries: entries,
+    period,
+    today: TODAY,
+  };
+}
+
+describe("buildPeriodSeries", () => {
+  it("weekly: 7 Sunday-start weeks, oldest first, latest entry per week", () => {
+    const out = buildPeriodSeries(
+      periodArgs([perf("2026-11-23", 5.1), perf("2026-11-24", 5.0), perf("2026-11-10", 5.4)], "weekly"),
+    );
+    expect(out.map((d) => d.date)).toEqual([
+      "2026-10-11", "2026-10-18", "2026-10-25", "2026-11-01", "2026-11-08", "2026-11-15", "2026-11-22",
+    ]);
+    expect(out.map((d) => d.value)).toEqual([null, null, null, null, 5.4, null, 5.0]);
+  });
+
+  it("weekly: a Saturday entry belongs to the week that started the previous Sunday", () => {
+    const out = buildPeriodSeries(periodArgs([perf("2026-11-21", 4.9)], "weekly"));
+    expect(out[5]).toEqual({ date: "2026-11-15", value: 4.9 });
+  });
+
+  it("monthly: 7 calendar months ending with the current month", () => {
+    const out = buildPeriodSeries(periodArgs([perf("2026-06-15", 5.5), perf("2026-11-02", 5.2)], "monthly"));
+    expect(out.map((d) => d.date)).toEqual([
+      "2026-05-01", "2026-06-01", "2026-07-01", "2026-08-01", "2026-09-01", "2026-10-01", "2026-11-01",
+    ]);
+    expect(out.map((d) => d.value)).toEqual([null, 5.5, null, null, null, null, 5.2]);
+  });
+
+  it("yearly: 7 calendar years ending with the current year", () => {
+    const out = buildPeriodSeries(periodArgs([perf("2025-03-01", 6.0)], "yearly"));
+    expect(out[0].date).toBe("2020-01-01");
+    expect(out[6].date).toBe("2026-01-01");
+    expect(out[5].value).toBe(6.0);
+  });
+
+  it("irregular: last 7 entries by date, padded at the front when fewer", () => {
+    const out = buildPeriodSeries(
+      periodArgs([perf("2026-01-05", 5.6), perf("2026-03-09", 5.3), perf("2026-02-01", 5.4)], "irregular"),
+    );
+    expect(out).toHaveLength(7);
+    expect(out.slice(0, 4).every((d) => d.value === null)).toBe(true);
+    expect(out.slice(4).map((d) => d.value)).toEqual([5.6, 5.4, 5.3]);
+    expect(new Set(out.map((d) => d.date)).size).toBe(7);
+  });
+
+  it("irregular: keeps only the 7 most recent of more entries", () => {
+    const entries = Array.from({ length: 9 }, (_, i) => perf(`2026-0${i + 1}-01`, i));
+    const out = buildPeriodSeries(periodArgs(entries, "irregular"));
+    expect(out.map((d) => d.value)).toEqual([2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it("daily: delegates to the 7-day aligned series", () => {
+    const out = buildPeriodSeries(periodArgs([], "daily"));
+    expect(out).toHaveLength(7);
+    expect(out.every((d) => d.value === null)).toBe(true);
+  });
+
+  it("no data: 7 null slots for every period", () => {
+    for (const p of ["weekly", "monthly", "yearly", "irregular"] as const) {
+      const out = buildPeriodSeries(periodArgs([], p));
+      expect(out).toHaveLength(7);
+      expect(out.every((d) => d.value === null)).toBe(true);
+    }
+  });
+});
+
+describe("computeTrend", () => {
+  const s = (...vals: Array<number | null>) => vals.map((value, i) => ({ date: `d${i}`, value }));
+  const UP_AXIS = { yTopRaw: 100, yBottomRaw: 0 };
+
+  it("none with fewer than 2 data points", () => {
+    expect(computeTrend(s(null, 5, null), UP_AXIS)).toEqual({ kind: "none" });
+  });
+
+  it("better + up arrow when the second half rises on a higher-is-better metric", () => {
+    expect(computeTrend(s(40, 40, 60, 60), UP_AXIS)).toEqual({ kind: "better", arrow: "▲", pct: 50 });
+  });
+
+  it("worse + down arrow when it falls", () => {
+    expect(computeTrend(s(80, 80, 60, 60), UP_AXIS)).toEqual({ kind: "worse", arrow: "▼", pct: 25 });
+  });
+
+  it("lower-is-better: a falling value is better, arrow still shows the raw direction", () => {
+    const hydration = { yTopRaw: 1, yBottomRaw: 8, lowerIsBetter: true };
+    expect(computeTrend(s(6, 6, 3, 3), hydration)).toEqual({ kind: "better", arrow: "▼", pct: 50 });
+  });
+
+  it("steady when the change is under 1% of the axis span", () => {
+    expect(computeTrend(s(50, 50.5), UP_AXIS)).toEqual({ kind: "steady" });
+  });
+
+  it("odd point counts put the middle point in the first half", () => {
+    // halves [10, 20] and [30] -> 15 vs 30
+    expect(computeTrend(s(10, 20, 30), UP_AXIS)).toEqual({ kind: "better", arrow: "▲", pct: 100 });
   });
 });

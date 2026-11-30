@@ -257,7 +257,7 @@ const QUICK_VIEW_SLOTS = 7;
 
 interface PeriodSeriesArgs extends Omit<BuildSeriesArgs, "rangeDays"> {
   period: SchedulePeriod;
-  // Non-daily periods only (tests pin it); daily uses buildAlignedSeries's clock.
+  // Used for non-daily periods; daily uses buildAlignedSeries's own clock.
   today?: Date;
 }
 
@@ -329,7 +329,7 @@ export function computeAverage(
   return filled.reduce((s, v) => s + v, 0) / filled.length;
 }
 
-export type Trend =
+type Trend =
   | { kind: "none" }
   | { kind: "steady" }
   | { kind: "better" | "worse"; arrow: "▲" | "▼"; pct?: number };

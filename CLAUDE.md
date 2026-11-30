@@ -21,6 +21,7 @@ For a high-level architectural tour (provider tree, routing, data model, optimis
 - `npm run deploy:staging:functions` - Redeploy only the Cloud Functions on staging (e.g., to flip a kill-switch param)
 - `npm run deploy:production:functions` - Redeploy only the Cloud Functions on production
 - `npm run deploy:preview -- <channel-name>` - Build (staging) and publish a Firebase Hosting preview channel on the staging project (30-day expiry; share the printed URL with stakeholders)
+- `npm run parity -- <map>` - Compare computed styles of a prototype screen against the app (needs a dev server on port 5173; see [Matching the prototype](#matching-the-prototype))
 
 Default local dev uses two terminals: `npm run emulators` and `npm run dev`. The `dev` script runs `vite --mode emulators`, which loads `.env.emulators` (committed; sets `VITE_USE_EMULATORS=true` plus dummy `VITE_FIREBASE_*` values), so no per-developer config is needed for emulator work. The functions emulator runs the `beforeUserCreated` blocking trigger locally so the auth flows can exercise it without deploying.
 
@@ -147,6 +148,10 @@ Each component has its own CSS Module file next to it. To change how a specific 
 | App container | `src/App.module.css` |
 | Shared utilities (visually-hidden, skip link) | `src/components/common.module.css` |
 | Page background, responsive breakpoints, design tokens | `src/index.css` |
+
+### Matching the prototype
+
+The styled prototype lives in `concord-consortium/demos` (branch `datagoat`). To match it, port its CSS rules directly rather than working from screenshots, then verify with `npm run parity -- <map>`. The tool in `tools/style-parity/` opens the prototype at a pinned commit and a dev-only app page (`parity.html`) in the installed Chrome, compares `getComputedStyle` for each mapped element pair at 360, 375 and 440px, and writes side-by-side screenshots to `tools/style-parity/out/<map>/`. A map in `tools/style-parity/maps/` lists the pairs and any intentional differences, each with its reason. Styling work is done when the run reports no differences.
 
 ### How to change a component's style
 

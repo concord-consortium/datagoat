@@ -10,7 +10,7 @@ export interface DayMetric extends MetricRef {
   schedule?: MetricSchedule;
 }
 
-export interface LoggedEntries {
+interface LoggedEntries {
   healthEntries: HealthEntry[];
   performanceEntries: PerformanceEntry[];
   competitionEntries: CompetitionEntry[];

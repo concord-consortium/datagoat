@@ -268,7 +268,6 @@ describe("DashboardChartCard", () => {
       (o) => o.value !== "",
     );
     const labels = realOptions.map((o) => o.textContent);
-    // Both names should be present.
     expect(labels).toContain("Urine Color");
     expect(labels).toContain("Protein Intake");
     expect(labels.length).toBe(2);

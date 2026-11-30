@@ -189,6 +189,12 @@ The `type: "line" | "bar"` prop on `MetricChart` already exists; `type === "line
 
 [`DemoModeProvider`](src/contexts/DemoModeContext.tsx) reads `?demo` from the URL once at mount; once set, the flag is sticky for the session (navigation that drops the param doesn't kick the user out). [`useChartSeries`](src/charts/useChartSeries.ts) reads the context and either calls `buildAlignedSeries` (real data from Firestore) or generates a seeded random series with a 20% null rate. Random values are seeded by `(SESSION_SEED, metricId, dayOffset)` so the data is stable within a session but varies between sessions. The richer scenario-driven demo system in [DGT-30](https://concord-consortium.atlassian.net/browse/DGT-30) replaces the random generator without touching the chart engine.
 
+### Dashboard
+
+[Dashboard](src/components/dashboard/Dashboard.tsx) shows one main chart over every tracked metric in all categories, then a Quick View card for each other metric ([QuickViewsGrid](src/components/dashboard/QuickViewsGrid.tsx)). The dashboard owns the main chart's selection so the grid never repeats it; the choice is saved to `profile.dashboardCharts.main`, read with a fallback to the older `health` key. Picking a less-than-daily metric moves the range to fit its cadence (`rangeForPeriod`). Quick View cards cover the last 7 periods of the metric's cadence (`buildPeriodSeries`) and show a trend whose color follows the metric's goal direction (`computeTrend`).
+
+The activity calendar, the "Log N metrics" header and the log page's "Data entered" chip share one completeness rule in [healthCompleteness.ts](src/utils/healthCompleteness.ts): `buildWasLogged` defines "logged" across all categories, and `dayChipState` applies the schedule-aware on-pace rule from [dueToday.ts](src/metrics/dueToday.ts), so a weekly metric logged earlier in its week counts on a later due day.
+
 ## PWA / service worker
 
 Configured in [vite.config.ts](vite.config.ts) (`vite-plugin-pwa`) with two intentional choices:

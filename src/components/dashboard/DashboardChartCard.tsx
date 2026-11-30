@@ -78,7 +78,7 @@ export function DashboardChartCard({
     ? `${capitalizeGender(profile.gender)}/${capitalizeAthleteType(profile.athleteType)}`
     : DEFAULT_PROFILE_KEY;
 
-  // Seed the range from the persisted profile doc (DGT-64) so it survives
+  // Seed the range from the persisted profile doc so it survives
   // reload. ProtectedRoute guarantees the profile is loaded before the
   // dashboard mounts, so this initializer sees the saved value on first
   // render. An unknown range string falls back to "7d".

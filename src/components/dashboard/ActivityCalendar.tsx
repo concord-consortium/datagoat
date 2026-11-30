@@ -60,7 +60,6 @@ export interface ActivityCalendarProps {
   competitionEntries: CompetitionEntry[];
 }
 
-// Per-cell label phrase per spec acceptance criteria.
 function stateLabel(state: CellState): string {
   switch (state) {
     case "all":

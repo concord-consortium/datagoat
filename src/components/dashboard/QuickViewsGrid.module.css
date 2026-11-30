@@ -117,10 +117,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  /* Not the token stack: with plain sans-serif the arrows fall back to
-     the prototype's glyphs (Hiragino Sans, Lucida Grande on Apple), whose
-     taller line box sets the pill and card height. */
-  font-family: 'Barlow', sans-serif;
+  font-family: var(--font-body);
   font-size: 16px;
   font-weight: 600;
   padding: 1px 7px;

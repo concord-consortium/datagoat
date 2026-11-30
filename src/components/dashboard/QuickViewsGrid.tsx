@@ -106,7 +106,7 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
       </span>
       <span className={css.qvVal} aria-hidden="true">{value}</span>
       <span className={css.qvSparkWrap}>
-        <MetricSparkline metricId={item.id} data={item.series} goalRaw={item.goalRaw} width={150} height={30} />
+        <MetricSparkline metricId={item.id} data={item.series} goalRaw={item.goalRaw} width={150} height={30} stretch />
       </span>
       <span className={css.qvFoot} aria-hidden="true">
         {cadence && <span className={css.qvCad}>{cadence}</span>}

@@ -11,7 +11,7 @@ import { chromium } from "playwright-core";
 const PROTOTYPE_REPO = "https://github.com/concord-consortium/demos.git";
 const PROTOTYPE_SHA = "0976cea042266bbfaa7cc8c2169f86d1d88c8789";
 const DEV_URL = process.env.PARITY_DEV_URL ?? "http://localhost:5173";
-const WIDTHS = [375, 440];
+const WIDTHS = [360, 375, 440];
 const PROPS = [
   "font-family", "font-size", "font-weight", "font-style", "line-height", "letter-spacing",
   "text-transform", "text-align", "white-space", "color", "background-color",
@@ -85,6 +85,8 @@ for (const width of WIDTHS) {
   for (const pair of map.pairs) {
     const [p, a] = await Promise.all([snapshot(proto, pair.prototype), snapshot(app, pair.app)]);
     const allowed = new Set(pair.allow ?? []);
+    // At the prototype's own frame width, column widths must match.
+    if (width === map.frameWidth && !pair.widthDiffersAtFrame) allowed.delete("width");
     const diffs = [];
     for (const prop of PROPS) {
       if (!allowed.has(prop) && p.styles[prop] !== a.styles[prop]) diffs.push([prop, p.styles[prop], a.styles[prop]]);

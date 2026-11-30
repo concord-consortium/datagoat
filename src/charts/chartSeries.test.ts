@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import {
   lookupGoalLine,
   buildAlignedSeries,
@@ -256,9 +256,6 @@ describe("lookupGoalLine with metric overrides", () => {
   });
 });
 
-// Wednesday 2026-11-25, local time.
-const TODAY = new Date(2026, 10, 25);
-
 function perf(date: string, v: number): PerformanceEntry {
   return { version: 1, date, metrics: { fortyYardDash: v } } as PerformanceEntry;
 }
@@ -274,65 +271,72 @@ function periodArgs(
     competitionEntries: [],
     performanceEntries: entries,
     period,
-    today: TODAY,
   };
 }
 
 describe("buildPeriodSeries", () => {
-  it("weekly: 7 Sunday-start weeks, oldest first, latest entry per week", () => {
+  // Wednesday 2026-11-25, local time.
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 25, 12));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("weekly: 7 seven-day periods ending today, oldest first, latest entry per period", () => {
     const out = buildPeriodSeries(
       periodArgs([perf("2026-11-23", 5.1), perf("2026-11-24", 5.0), perf("2026-11-10", 5.4)], "weekly"),
     );
     expect(out.map((d) => d.date)).toEqual([
-      "2026-10-11", "2026-10-18", "2026-10-25", "2026-11-01", "2026-11-08", "2026-11-15", "2026-11-22",
+      "2026-10-14", "2026-10-21", "2026-10-28", "2026-11-04", "2026-11-11", "2026-11-18", "2026-11-25",
     ]);
     expect(out.map((d) => d.value)).toEqual([null, null, null, null, 5.4, null, 5.0]);
   });
 
-  it("weekly: a Saturday entry belongs to the week that started the previous Sunday", () => {
-    const out = buildPeriodSeries(periodArgs([perf("2026-11-21", 4.9)], "weekly"));
-    expect(out[5]).toEqual({ date: "2026-11-15", value: 4.9 });
+  it("weekly: a period's last day is in it, the next day starts the next period", () => {
+    const out = buildPeriodSeries(periodArgs([perf("2026-11-18", 4.9), perf("2026-11-19", 4.8)], "weekly"));
+    expect(out[5]).toEqual({ date: "2026-11-18", value: 4.9 });
+    expect(out[6]).toEqual({ date: "2026-11-25", value: 4.8 });
   });
 
-  it("monthly: 7 calendar months ending with the current month", () => {
+  it("monthly: 7 month-long periods ending today", () => {
     const out = buildPeriodSeries(periodArgs([perf("2026-06-15", 5.5), perf("2026-11-02", 5.2)], "monthly"));
     expect(out.map((d) => d.date)).toEqual([
-      "2026-05-01", "2026-06-01", "2026-07-01", "2026-08-01", "2026-09-01", "2026-10-01", "2026-11-01",
+      "2026-05-25", "2026-06-25", "2026-07-25", "2026-08-25", "2026-09-25", "2026-10-25", "2026-11-25",
     ]);
     expect(out.map((d) => d.value)).toEqual([null, 5.5, null, null, null, null, 5.2]);
   });
 
-  it("yearly: 7 calendar years ending with the current year", () => {
+  it("monthly: a period ends on the last day of a shorter month", () => {
+    vi.setSystemTime(new Date(2026, 2, 31, 12));
+    const out = buildPeriodSeries(periodArgs([], "monthly"));
+    expect(out.map((d) => d.date)).toEqual([
+      "2025-09-30", "2025-10-31", "2025-11-30", "2025-12-31", "2026-01-31", "2026-02-28", "2026-03-31",
+    ]);
+  });
+
+  it("yearly: 7 year-long periods ending today", () => {
     const out = buildPeriodSeries(periodArgs([perf("2025-03-01", 6.0)], "yearly"));
-    expect(out[0].date).toBe("2020-01-01");
-    expect(out[6].date).toBe("2026-01-01");
+    expect(out[0].date).toBe("2020-11-25");
+    expect(out[6].date).toBe("2026-11-25");
     expect(out[5].value).toBe(6.0);
   });
 
-  it("irregular: last 7 entries by date, padded at the front when fewer", () => {
+  it("irregular: the main chart's year, ending today, in 7 periods", () => {
     const out = buildPeriodSeries(
-      periodArgs([perf("2026-01-05", 5.6), perf("2026-03-09", 5.3), perf("2026-02-01", 5.4)], "irregular"),
+      periodArgs([perf(isoAtDaysAgo(400), 5.9), perf(isoAtDaysAgo(330), 5.6), perf(isoAtDaysAgo(0), 5.3)], "irregular"),
     );
-    expect(out).toHaveLength(7);
-    expect(out.slice(0, 4).every((d) => d.value === null)).toBe(true);
-    expect(out.slice(4).map((d) => d.value)).toEqual([5.6, 5.4, 5.3]);
-    expect(new Set(out.map((d) => d.date)).size).toBe(7);
+    expect(out.map((d) => d.date)).toEqual([313, 261, 209, 156, 104, 52, 0].map(isoAtDaysAgo));
+    expect(out.map((d) => d.value)).toEqual([5.6, null, null, null, null, null, 5.3]);
   });
 
-  it("irregular: keeps only the 7 most recent of more entries", () => {
-    const entries = Array.from({ length: 9 }, (_, i) => perf(`2026-0${i + 1}-01`, i));
-    const out = buildPeriodSeries(periodArgs(entries, "irregular"));
-    expect(out.map((d) => d.value)).toEqual([2, 3, 4, 5, 6, 7, 8]);
-  });
-
-  it("daily: delegates to the 7-day aligned series", () => {
-    const out = buildPeriodSeries(periodArgs([], "daily"));
-    expect(out).toHaveLength(7);
-    expect(out.every((d) => d.value === null)).toBe(true);
+  it("daily: the 7 days ending today", () => {
+    const out = buildPeriodSeries(periodArgs([perf("2026-11-25", 5.0)], "daily"));
+    expect(out.map((d) => d.date)).toEqual([6, 5, 4, 3, 2, 1, 0].map(isoAtDaysAgo));
+    expect(out[6].value).toBe(5.0);
   });
 
   it("no data: 7 null slots for every period", () => {
-    for (const p of ["weekly", "monthly", "yearly", "irregular"] as const) {
+    for (const p of ["daily", "weekly", "monthly", "yearly", "irregular"] as const) {
       const out = buildPeriodSeries(periodArgs([], p));
       expect(out).toHaveLength(7);
       expect(out.every((d) => d.value === null)).toBe(true);

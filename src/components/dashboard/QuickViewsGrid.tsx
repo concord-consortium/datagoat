@@ -30,7 +30,7 @@ const CADENCE_LABEL: Partial<Record<SchedulePeriod, string>> = {
   weekly: "Weekly · 7 wks",
   monthly: "Monthly · 7 mo",
   yearly: "Yearly · 7 yrs",
-  irregular: "As needed · last 7",
+  irregular: "As needed · 1 yr",
 };
 
 const SPAN_PHRASE: Record<SchedulePeriod, string> = {
@@ -38,7 +38,7 @@ const SPAN_PHRASE: Record<SchedulePeriod, string> = {
   weekly: "the last 7 weeks",
   monthly: "the last 7 months",
   yearly: "the last 7 years",
-  irregular: "the last 7 entries",
+  irregular: "the last year",
 };
 
 export function buildQuickViewItems(
@@ -55,21 +55,15 @@ export function buildQuickViewItems(
       name: m.name,
       Icon: m.builtInDef?.Icon,
       period,
-      series: demoMode ? demoSeries(m.id, period, real) : real,
+      series: demoMode ? demoSeries(m.id, real) : real,
       goalRaw: lookupGoalLine(m.id, profileKey),
     };
   });
 }
 
-// Demo values in the real series' period slots. Irregular slots can be
-// "pad-N" placeholders rather than dates, so irregular keeps the demo dates.
-function demoSeries(
-  metricId: string,
-  period: SchedulePeriod,
-  real: QuickViewItem["series"],
-): QuickViewItem["series"] {
+// Demo values in the real series' period slots.
+function demoSeries(metricId: string, real: QuickViewItem["series"]): QuickViewItem["series"] {
   const demo = generateDemoSeries(metricId, real.length);
-  if (period === "daily" || period === "irregular") return demo;
   return real.map((slot, i) => ({ date: slot.date, value: demo[i].value }));
 }
 

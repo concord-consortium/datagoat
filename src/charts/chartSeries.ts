@@ -3,7 +3,8 @@ import type {
   HealthEntry,
   PerformanceEntry,
 } from "../types/data";
-import { daysAgoFromISO, isoAtDaysAgo, toISO } from "../utils/dates";
+import { HISTORY, dateAtOffset, daysAgoFromISO, isoAtDaysAgo, toISO } from "../utils/dates";
+import { TIME_RANGE_DAYS } from "../components/dashboard/TimeRangePicker";
 import type { SchedulePeriod } from "../types/metricSchedule";
 import { PROFILE_CHART_GOALS } from "../data/profileVariants";
 import {
@@ -257,54 +258,39 @@ const QUICK_VIEW_SLOTS = 7;
 
 interface PeriodSeriesArgs extends Omit<BuildSeriesArgs, "rangeDays"> {
   period: SchedulePeriod;
-  // Used for non-daily periods; daily uses buildAlignedSeries's own clock.
-  today?: Date;
 }
 
-// Start of the period containing `d`: Sunday-start weeks (matching the
-// activity calendar), calendar months and years.
-function periodStart(period: "weekly" | "monthly" | "yearly", d: Date): Date {
-  if (period === "weekly") return new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
-  if (period === "monthly") return new Date(d.getFullYear(), d.getMonth(), 1);
-  return new Date(d.getFullYear(), 0, 1);
+// Last day of the period `k` periods back from the one ending today. A month
+// or year back clamps to a shorter month's last day. As-needed metrics split
+// the main chart's one-year range into equal periods.
+function periodEnd(period: Exclude<SchedulePeriod, "daily">, today: Date, k: number): Date {
+  const [y, m, d] = [today.getFullYear(), today.getMonth(), today.getDate()];
+  const clamped = (year: number, month: number) =>
+    new Date(year, month, Math.min(d, new Date(year, month + 1, 0).getDate()));
+  if (period === "weekly") return new Date(y, m, d - 7 * k);
+  if (period === "monthly") return clamped(y, m - k);
+  if (period === "yearly") return clamped(y - k, m);
+  return new Date(y, m, d - Math.round((k * TIME_RANGE_DAYS["1y"]) / QUICK_VIEW_SLOTS));
 }
 
-function shiftPeriod(period: "weekly" | "monthly" | "yearly", start: Date, n: number): Date {
-  if (period === "weekly") return new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7 * n);
-  if (period === "monthly") return new Date(start.getFullYear(), start.getMonth() + n, 1);
-  return new Date(start.getFullYear() + n, 0, 1);
-}
-
-// Seven slots for a Quick View card: the last 7 periods of the metric's
-// cadence, each holding that period's latest entry. Irregular metrics have
-// no calendar, so they get their last 7 entries instead.
+// Seven slots for a Quick View card, oldest first, ending today like the
+// main chart: one period of the metric's cadence each, holding that
+// period's latest entry and keyed by the period's last day.
 export function buildPeriodSeries(
   args: PeriodSeriesArgs,
 ): Array<{ date: string; value: number | null }> {
-  const { period, today = new Date() } = args;
+  const { period } = args;
   if (period === "daily") return buildAlignedSeries({ ...args, rangeDays: QUICK_VIEW_SLOTS });
 
   const valueByDate = metricValuesByDate(args);
   const dates = [...valueByDate.keys()].sort();
-
-  if (period === "irregular") {
-    const last = dates.slice(-QUICK_VIEW_SLOTS);
-    const padding = Array.from({ length: QUICK_VIEW_SLOTS - last.length }, (_, i) => ({
-      date: `pad-${i}`,
-      value: null,
-    }));
-    return [...padding, ...last.map((date) => ({ date, value: valueByDate.get(date)! }))];
-  }
-
-  const current = periodStart(period, today);
-  const starts = Array.from({ length: QUICK_VIEW_SLOTS }, (_, i) =>
-    toISO(shiftPeriod(period, current, i - (QUICK_VIEW_SLOTS - 1))),
-  );
-  return starts.map((start, i) => {
-    const end = i + 1 < starts.length ? starts[i + 1] : toISO(shiftPeriod(period, current, 1));
-    const inPeriod = dates.filter((d) => d >= start && d < end);
-    const latest = inPeriod[inPeriod.length - 1];
-    return { date: start, value: latest === undefined ? null : valueByDate.get(latest)! };
+  const today = dateAtOffset(HISTORY);
+  return Array.from({ length: QUICK_VIEW_SLOTS }, (_, i) => {
+    const k = QUICK_VIEW_SLOTS - 1 - i;
+    const end = toISO(periodEnd(period, today, k));
+    const after = toISO(periodEnd(period, today, k + 1));
+    const latest = dates.filter((d) => d > after && d <= end).at(-1);
+    return { date: end, value: latest === undefined ? null : valueByDate.get(latest)! };
   });
 }
 

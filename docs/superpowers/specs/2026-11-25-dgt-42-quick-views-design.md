@@ -56,20 +56,20 @@ The calendar, the "Log N metrics" header, and the log page chip all use the head
 
 ### 3. Quick View card
 
-**Data.** New `buildPeriodSeries` in `src/charts/chartSeries.ts`: given a metric's type, id, entries, and schedule period, returns 7 slots `{ date, value | null }`, oldest first, where `date` is the period start and `value` is the latest entry in that period.
+**Data.** New `buildPeriodSeries` in `src/charts/chartSeries.ts`: given a metric's type, id, entries, and schedule period, returns 7 slots `{ date, value | null }`, oldest first, where `date` is the period's last day and `value` is the latest entry in that period. Like the main chart, the last slot ends today, whatever the day, so cards and the main chart are comparable.
 - daily: the existing 7-day aligned series.
-- weekly: Sunday-Saturday weeks (matches the calendar).
-- monthly, yearly: calendar periods.
-- irregular: the last 7 entries by date; leading slots `null` when there are fewer.
+- weekly: 7-day periods ending today.
+- monthly, yearly: month- and year-long periods ending on today's date (clamped to a shorter month's last day).
+- irregular: the main chart's one-year range ("All"), ending today, split into 7 equal periods.
 
-**Demo mode.** When demo mode is on (`useDemoMode()`), cards show generated sample data like the main chart. Daily: `generateDemoSeries(id, 7)`. Weekly, monthly, yearly: the 7 period-start dates from `buildPeriodSeries`, with values from `generateDemoSeries(id, 7)` in order. Irregular: the demo series' own dates, since `buildPeriodSeries` pads irregular slots with non-date keys.
+**Demo mode.** When demo mode is on (`useDemoMode()`), cards show generated sample data like the main chart. Daily: `generateDemoSeries(id, 7)`. Other cadences: the 7 period dates from `buildPeriodSeries`, with values from `generateDemoSeries(id, 7)` in order.
 
 **Card contents** (prototype `_qvCard`):
 - Icon (metric `Icon`, or `custom-metric.svg` fallback, as `DashboardChartCard` does) and name, clamped to 2 lines with the 2-line height always reserved.
 - Value pill: `computeAverage` over the 7 slots, formatted with `formatMetricValue`; "—" when fewer than 2 slots have data.
 - Sparkline: `MetricSparkline` at 150x30 (reuses `Bars`, so met-goal / below-goal coloring matches the charts).
 - Trend pill: average of the first half of the data points vs the second half (prototype `_qvTrendChip`). Arrow = raw direction (▲/▼). Color class = improving (`up`) or worsening (`down`), where improving accounts for `config.lowerIsBetter` (Hydration: lower is better). `→ steady` when the change is under 1% of the axis span (`yTopRaw - yBottomRaw`). Magnitude = percent change in raw units, rounded. When the first-half average is 0 there is no meaningful percent change, so the pill shows only the arrow (▲ or ▼) and the summary omits the percent ("up over the last 7 days, improving"). Fewer than 2 points: "No data yet".
-- Cadence label (`.qv-cad` style), non-daily only: "Weekly · 7 wks", "Monthly · 7 mo", "Yearly · 7 yrs", "As needed · last 7". Left of the trend pill in the footer.
+- Cadence label (`.qv-cad` style), non-daily only: "Weekly · 7 wks", "Monthly · 7 mo", "Yearly · 7 yrs", "As needed · 1 yr". Left of the trend pill in the footer.
 
 **Grid.** `QuickViewsGrid` renders tracked metrics that render a row (`metricRendersRow`, which excludes nominal customs) minus the main chart's selected metric, in tracked order. Empty: "Track metrics to see their trends here." (`.qv-empty`).
 
@@ -92,7 +92,7 @@ Lives in `tools/style-parity/`; run with `npm run parity -- <map>` (first map: `
 ## Testing
 
 **Unit**
-- `buildPeriodSeries`: each cadence, Sunday week boundaries, irregular last-7, fewer than 7 entries, no data.
+- `buildPeriodSeries`: each cadence, periods ending today, period boundaries, shorter-month clamping, no data.
 - Trend: up, down, steady, lower-is-better metric, zero first-half average (arrow, no percent), fewer than 2 points.
 - Cadence-to-range mapping.
 - Shared completeness function: the log page's existing chip cases move with it and pass; new cases with performance and competition metrics due; a weekly metric logged earlier in its week reads "all" on its later due day.

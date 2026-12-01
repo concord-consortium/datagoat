@@ -67,7 +67,7 @@ Every PR to `main` from a branch in this repo gets its own test link. The "PR pr
 - The link runs a staging build. It uses staging test accounts and data, never production.
 - The link expires 14 days after the last push. To bring it back, re-run the "PR preview" workflow on the PR's Actions tab.
 - Only the web app is per-PR. Cloud Functions, Firestore rules and indexes, Auth settings, and data are shared with staging. A PR that changes functions, rules, or indexes isn't reflected on its link until someone deploys just that part to staging (for functions: `npm run deploy:staging:functions`). Don't use `npm run deploy:staging` for this: it also releases the PR branch's web app to the main staging site.
-- Fork PRs don't get a link, and neither do PRs that target a branch other than `main`.
+- Fork PRs don't get a link, and neither do PRs that target a branch other than `main`. If you change a PR's base to `main`, push a commit (or close and reopen the PR) to get a link.
 - Sign-in: email and Google work. Facebook isn't set up on staging, so it fails there (preview links included) with "Something went wrong". Use email or Google.
 
 The workflow needs a repo secret and repo variables, set up once by a staging owner and a repo admin. See "CI workflows" in [CLAUDE.md](CLAUDE.md#ci-workflows).

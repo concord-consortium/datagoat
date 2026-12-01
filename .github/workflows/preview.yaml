@@ -8,10 +8,10 @@ name: PR preview
 on:
   pull_request:
     branches: [main]
-    # `edited` covers a PR whose base is changed to main (for example, a
-    # stacked PR that GitHub retargets after its parent merges). Other
-    # edits (title, description) are skipped by the job's `if`.
-    types: [opened, synchronize, reopened, edited]
+    # Default types only (opened, synchronize, reopened). Not `edited`: bots
+    # (Jira, CodeRabbit) edit every PR description, and each edit would add
+    # a "Skipped" run that hides the real deploy in the PR's checks box. A PR
+    # whose base is changed to main needs a push or a close/reopen instead.
 
 permissions:
   checks: write
@@ -22,13 +22,9 @@ jobs:
   preview:
     name: Deploy preview channel (staging)
     # Fork PRs get no secrets/variables; skip instead of failing.
-    # For `edited`, run only when the base branch changed.
-    if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.event.action != 'edited' || github.event.changes.base != null)
+    if: github.event.pull_request.head.repo.full_name == github.repository
     # A new push to the same PR cancels an in-flight deploy for that PR.
-    # Job-level, so skipped runs (title/description edits) don't cancel
-    # an in-flight deploy.
+    # Job-level, so a skipped run never cancels a deploy.
     concurrency:
       group: pr-preview-${{ github.event.pull_request.number }}
       cancel-in-progress: true

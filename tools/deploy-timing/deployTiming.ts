@@ -62,6 +62,11 @@ export interface IDeployTiming {
 
 const kAlertStart = /^>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$/i;
 const kHeading = /^>\s*\*\*Deploy timing\*\*\s*$/i;
+/**
+ * At most 3 leading spaces before the callout's first `>`, as in GitHub. A line indented 4 spaces
+ * (or a tab) is shown as code or nested in a list, and either way not as an alert.
+ */
+const kAlertIndent = /^ {0,3}>/;
 const kEntry = /^>\s*[-*]\s+\*\*([^:*]+):\s*([^*]+)\*\*\s*(?:[—–:-]\s*)?(.*)$/;
 /**
  * A list item opening with bold text: meant as an entry, whether or not kEntry can read it. Any
@@ -88,7 +93,9 @@ export function parseDeployTiming(body: string): IDeployTiming {
   const result: IDeployTiming = { found: false, entries: [], invalid: [] };
   const lines = renderedLines(body);
   for (let i = 0; i < lines.length - 1; i++) {
-    if (!kAlertStart.test(lines[i].trim()) || !kHeading.test(lines[i + 1].trim())) continue;
+    if (!kAlertIndent.test(lines[i]) || !kAlertStart.test(lines[i].trim()) || !kHeading.test(lines[i + 1].trim())) {
+      continue;
+    }
     if (result.found) {
       result.invalid.push(`a second Deploy timing callout: ${lines[i + 1].trim()}`);
       continue;

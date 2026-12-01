@@ -101,6 +101,13 @@ describe("parseDeployTiming", () => {
     const body = "> [!IMPORTANT]\n> Some other note\n> **Deploy timing**\n> - **functions: with** — why";
     expect(parseDeployTiming(body).found).toBe(false);
   });
+  it("ignores a callout indented 4 or more spaces, which GitHub shows as code", () => {
+    const callout = "> [!IMPORTANT]\n> **Deploy timing**\n> - **rules: before** — why";
+    const indented = (prefix: string) => callout.split("\n").map(line => prefix + line).join("\n");
+    expect(parseDeployTiming(`Example:\n\n${indented("    ")}`).found).toBe(false);
+    expect(parseDeployTiming(`Example:\n\n${indented("\t")}`).found).toBe(false);
+    expect(parseDeployTiming(indented("   ")).found).toBe(true);
+  });
   it("stops at the end of the callout", () => {
     const body = "> [!NOTE]\n> **Deploy timing**\n> - **rules: before** — why\n\n> - **functions: with** — later quote";
     expect(parseDeployTiming(body).entries.map(entry => entry.deployable)).toEqual(["rules"]);

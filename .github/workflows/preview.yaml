@@ -1,0 +1,79 @@
+name: PR preview
+
+# Builds the PR with --mode staging and deploys it to a Firebase Hosting
+# preview channel on datagoat-staging. Hosting only: Cloud Functions,
+# Firestore rules/indexes, Auth and data are shared with staging.
+# Never deploys to production.
+
+on:
+  pull_request:
+    branches: [main]
+    # `edited` covers a PR whose base is changed to main (for example, a
+    # stacked PR that GitHub retargets after its parent merges). Other
+    # edits (title, description) are skipped by the job's `if`.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  checks: write
+  contents: read
+  pull-requests: write
+
+jobs:
+  preview:
+    name: Deploy preview channel (staging)
+    # Fork PRs get no secrets/variables; skip instead of failing.
+    # For `edited`, run only when the base branch changed.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action != 'edited' || github.event.changes.base != null)
+    # A new push to the same PR cancels an in-flight deploy for that PR.
+    # Job-level, so skipped runs (title/description edits) don't cancel
+    # an in-flight deploy.
+    concurrency:
+      group: pr-preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    env:
+      FIREBASE_STAGING_API_KEY: ${{ vars.FIREBASE_STAGING_API_KEY }}
+      FIREBASE_STAGING_AUTH_DOMAIN: ${{ vars.FIREBASE_STAGING_AUTH_DOMAIN }}
+      FIREBASE_STAGING_PROJECT_ID: ${{ vars.FIREBASE_STAGING_PROJECT_ID }}
+      FIREBASE_STAGING_STORAGE_BUCKET: ${{ vars.FIREBASE_STAGING_STORAGE_BUCKET }}
+      FIREBASE_STAGING_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_STAGING_MESSAGING_SENDER_ID }}
+      FIREBASE_STAGING_APP_ID: ${{ vars.FIREBASE_STAGING_APP_ID }}
+      FIREBASE_STAGING_MEASUREMENT_ID: ${{ vars.FIREBASE_STAGING_MEASUREMENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # .env.staging expands ${FIREBASE_STAGING_*}; a missing value silently
+      # becomes "" and ships a config-less bundle. Fail loudly instead.
+      # MEASUREMENT_ID is optional (Analytics), matching ci.yaml.
+      - name: Check staging Firebase config is set
+        run: |
+          missing=0
+          for v in FIREBASE_STAGING_API_KEY FIREBASE_STAGING_AUTH_DOMAIN \
+                   FIREBASE_STAGING_PROJECT_ID FIREBASE_STAGING_STORAGE_BUCKET \
+                   FIREBASE_STAGING_MESSAGING_SENDER_ID FIREBASE_STAGING_APP_ID; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Repo variable $v is not set"
+              missing=1
+            fi
+          done
+          if [ "$FIREBASE_STAGING_PROJECT_ID" != "datagoat-staging" ] && [ -n "$FIREBASE_STAGING_PROJECT_ID" ]; then
+            echo "::error::FIREBASE_STAGING_PROJECT_ID is '$FIREBASE_STAGING_PROJECT_ID', expected datagoat-staging"
+            missing=1
+          fi
+          exit $missing
+      - run: npm run build:staging
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        id: deploy
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DATAGOAT_STAGING }}
+          projectId: datagoat-staging
+          # Timer resets on each deploy. Re-run this workflow to revive an
+          # expired link.
+          expires: 14d

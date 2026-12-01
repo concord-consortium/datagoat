@@ -26,3 +26,5 @@ service cloud.firestore {
     }
   }
 }
+
+// Throwaway: tests the Deploy timing check. Do not merge.

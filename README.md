@@ -64,8 +64,9 @@ Firebase Hosting preview channels publish a temporary URL pointing at a build of
 Every PR to `main` from a branch in this repo gets its own test link. The "PR preview" GitHub Actions workflow (`.github/workflows/preview.yaml`) makes it.
 
 - A bot comment on the PR shows the link within a few minutes. Each new push updates the same comment and the same link. If the page is already open, reload it once to see the new build.
+- The link includes the PR number and the start of the branch name (for example, `datagoat-staging--pr52-dgt-97-pr-preview-li-<hash>.web.app`). The PR number keeps two branches with similar names from sharing a link. If you rename the branch, the next push makes a new link (the bot comment shows it), and the old link keeps the old build until it expires.
 - The link runs a staging build. It uses staging test accounts and data, never production.
-- The link expires 14 days after the last push. To bring it back, re-run the "PR preview" workflow on the PR's Actions tab.
+- The link expires 14 days after the last push. To bring it back, open the PR's **Checks** tab, select the "PR preview" run for the latest commit, and choose "Re-run all jobs". Don't re-run an older run: it would put an older build on the link. Pushing a new commit also brings the link back.
 - Only the web app is per-PR. Cloud Functions, Firestore rules and indexes, Auth settings, and data are shared with staging. A PR that changes functions, rules, or indexes isn't reflected on its link until someone deploys just that part to staging (for functions: `npm run deploy:staging:functions`). Don't use `npm run deploy:staging` for this: it also releases the PR branch's web app to the main staging site.
 - Fork PRs don't get a link, and neither do PRs that target a branch other than `main`. If you change a PR's base to `main`, push a commit (or close and reopen the PR) to get a link.
 - Sign-in: email and Google work. Facebook isn't set up on staging, so it fails there (preview links included) with "Something went wrong". Use email or Google.

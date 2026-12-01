@@ -131,6 +131,14 @@ describe("parseDeployTiming", () => {
     expect(parseDeployTiming(`~~~\n${callout}\n~~~\n\n${callout.replace("example", "real")}`).entries)
       .toEqual([{ deployable: "rules", timing: "before", rationale: "real" }]);
   });
+  it("only ends a code fence at a line with nothing but the fence marker", () => {
+    const callout = "> [!IMPORTANT]\n> **Deploy timing**\n> - **rules: before** — example";
+    // GitHub keeps rendering code at "```bash": a closing fence can't have text after it.
+    const body = `\`\`\`markdown\n\`\`\`bash\n${callout}\n\`\`\`  \n\n${callout.replace("example", "real")}`;
+    expect(parseDeployTiming(body)).toEqual({
+      found: true, entries: [{ deployable: "rules", timing: "before", rationale: "real" }], invalid: []
+    });
+  });
   it("reports a second callout instead of skipping it", () => {
     const callout = "> [!IMPORTANT]\n> **Deploy timing**\n> - **rules: before** — why";
     const timing = parseDeployTiming(`${callout}\n\n${callout.replace("before", "after")}`);

@@ -42,7 +42,11 @@ function git(...args: string[]) {
 function main() {
   const options = parseArgs(process.argv.slice(2));
   const body = options.bodyFile ? fs.readFileSync(options.bodyFile, "utf8") : (process.env.PR_BODY ?? "");
-  const changedFiles = git("diff", "--name-only", `${options.base}...HEAD`).split("\n").filter(Boolean);
+  // --no-renames lists a rename as the old path (removed) plus the new path (added). Without it,
+  // git lists only the new path, so moving a deployed file somewhere that doesn't count (e.g. from
+  // functions/src/ to functions/scripts/) would hide the change.
+  const changedFiles = git("diff", "--name-only", "--no-renames", `${options.base}...HEAD`)
+    .split("\n").filter(Boolean);
 
   const touched = deployablesTouched(changedFiles);
   const timing = parseDeployTiming(body);

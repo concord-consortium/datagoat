@@ -24,12 +24,14 @@ jobs:
     # Fork PRs get no secrets/variables; skip instead of failing.
     if: github.event.pull_request.head.repo.full_name == github.repository
     # A new push to the same PR cancels an in-flight deploy for that PR.
-    # Job-level, so a skipped run never cancels a deploy.
     concurrency:
       group: pr-preview-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
     env:
+      # The only project this workflow deploys to. The guard and the deploy
+      # step both read it, so they can't drift apart.
+      STAGING_PROJECT_ID: datagoat-staging
       FIREBASE_STAGING_API_KEY: ${{ vars.FIREBASE_STAGING_API_KEY }}
       FIREBASE_STAGING_AUTH_DOMAIN: ${{ vars.FIREBASE_STAGING_AUTH_DOMAIN }}
       FIREBASE_STAGING_PROJECT_ID: ${{ vars.FIREBASE_STAGING_PROJECT_ID }}
@@ -39,6 +41,11 @@ jobs:
       FIREBASE_STAGING_MEASUREMENT_ID: ${{ vars.FIREBASE_STAGING_MEASUREMENT_ID }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # No later step needs git credentials (the deploy action comments
+          # through repoToken), so don't leave the token in .git/config
+          # while npm install scripts and the build run.
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -58,8 +65,8 @@ jobs:
               missing=1
             fi
           done
-          if [ "$FIREBASE_STAGING_PROJECT_ID" != "datagoat-staging" ] && [ -n "$FIREBASE_STAGING_PROJECT_ID" ]; then
-            echo "::error::FIREBASE_STAGING_PROJECT_ID is '$FIREBASE_STAGING_PROJECT_ID', expected datagoat-staging"
+          if [ "$FIREBASE_STAGING_PROJECT_ID" != "$STAGING_PROJECT_ID" ] && [ -n "$FIREBASE_STAGING_PROJECT_ID" ]; then
+            echo "::error::FIREBASE_STAGING_PROJECT_ID is '$FIREBASE_STAGING_PROJECT_ID', expected $STAGING_PROJECT_ID"
             missing=1
           fi
           exit $missing
@@ -69,7 +76,6 @@ jobs:
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DATAGOAT_STAGING }}
-          projectId: datagoat-staging
-          # Timer resets on each deploy. Re-run this workflow to revive an
-          # expired link.
+          projectId: ${{ env.STAGING_PROJECT_ID }}
+          # Timer resets on each deploy.
           expires: 14d

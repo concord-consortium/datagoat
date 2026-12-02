@@ -29,7 +29,7 @@ Past attempts to match the prototype's styling, working from its URL or from scr
 
 The Jira criteria, plus the decisions below:
 - Below the main chart, one card per tracked chartable metric, excluding the metric the main chart shows.
-- Each card shows icon, name, average, sparkline, and a trend colored by direction of improvement; "No data yet" when there is too little data.
+- Each card shows icon, name, average, sparkline, and a trend colored by direction of improvement; "No data yet" with no data, and the value with "No trend" when only one bar has data.
 - Each card covers the last 7 periods of its metric's cadence, ending today, and is labeled with what its bars span (Days, Weeks, Months, Years, or Year for as-needed). The story and prototype say "last 7 days" for every card; that leaves a weekly metric one bar and a yearly metric usually none, so cards follow the metric's cadence instead (decided with Leslie).
 - The dashboard calendar, the "Log N metrics" message, and the log page's "Data entered" chip all count every tracked metric due that day, in any category, so they always agree.
 - Styling matches the prototype per the parity tool (clean run, or every remaining difference listed with a reason and approved).
@@ -69,9 +69,9 @@ The calendar, the "Log N metrics" header, and the log page chip all use the head
 
 **Card contents** (prototype `_qvCard`):
 - Icon (metric `Icon`, or `custom-metric.svg` fallback, as `DashboardChartCard` does) and name, clamped to 2 lines with the 2-line height always reserved.
-- Value pill: `computeAverage` over the 7 slots, formatted with `formatMetricValue`; "—" when fewer than 2 slots have data. A yearly card shows its value from a single year of data, with no trend pill, since a second year takes a year to arrive.
+- Value pill: `computeAverage` over the 7 slots, formatted with `formatMetricValue`; "—" when no slot has data. With one slot, the card shows that value and a "No trend" pill.
 - Sparkline: `MetricSparkline` at 150x30 (reuses `Bars`, so met-goal / below-goal coloring matches the charts).
-- Trend pill: average of the first half of the data points vs the second half (prototype `_qvTrendChip`). Arrow = raw direction (▲/▼). Color class = improving (`up`) or worsening (`down`), where improving accounts for `config.lowerIsBetter` (Hydration: lower is better). `→ steady` when the change is under 1% of the axis span (`yTopRaw - yBottomRaw`). Magnitude = percent change in raw units, rounded. When the first-half average is 0 there is no meaningful percent change, so the pill shows only the arrow (▲ or ▼) and the summary omits the percent ("up over the last 7 days, improving"). Fewer than 2 points: "No data yet".
+- Trend pill: average of the first half of the data points vs the second half (prototype `_qvTrendChip`). Arrow = raw direction (▲/▼). Color class = improving (`up`) or worsening (`down`), where improving accounts for `config.lowerIsBetter` (Hydration: lower is better). `→ steady` when the change is under 1% of the axis span (`yTopRaw - yBottomRaw`). Magnitude = percent change in raw units, rounded. When the first-half average is 0 there is no meaningful percent change, so the pill shows only the arrow (▲ or ▼) and the summary omits the percent ("up over the last 7 days, improving"). No points: "No data yet" and a dash for the value. One point: that point's value and "No trend", on every cadence.
 - Scale label (`.qv-cad` style) on every card, naming what each bar spans, since a card's scale can differ from its neighbors' and the main chart's: "Days", "Weeks", "Months", "Years", and "Year" for as-needed (the whole card spans one year). Left of the trend pill in the footer.
 
 **Grid.** `QuickViewsGrid` renders tracked metrics that render a row (`metricRendersRow`, which excludes nominal customs) minus the main chart's selected metric, in tracked order. Empty: "Track metrics to see their trends here." (`.qv-empty`).
@@ -103,7 +103,7 @@ Lives in `tools/style-parity/`; run with `npm run parity -- <map>` (first map: `
 - Shared completeness function: the log page's existing chip cases move with it and pass; new cases with performance and competition metrics due; a weekly metric logged earlier in its week reads "all" on its later due day.
 
 **Component**
-- `QuickViewsGrid`: excludes the selected metric, "No data yet", scale label on every card, yearly value from one year, visually-hidden summary, empty state, demo-mode series for each cadence.
+- `QuickViewsGrid`: excludes the selected metric, "No data yet", "No trend" with one point, scale label on every card, visually-hidden summary, empty state, demo-mode series for each cadence.
 - Dashboard: one chart card, no Performance/Competition sections; header counts due metrics from all categories; a day with health and performance due and filled reads "all" on the calendar; saved metric falls back `main` -> `health` and writes only `main.metric`; the range follows the shown metric (a saved range is ignored, a manual pick is dropped on a metric change); a yearly card uses entries from before the one-year window.
 - Existing tests updated where their subject changes: `ActivityCalendar` (new inputs), `DashboardChartCard` (no `type`), and the DGT-92 `Dashboard.test.tsx` case, which must keep passing after the switch to `useTrackedMetrics`.
 

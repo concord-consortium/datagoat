@@ -28,8 +28,8 @@ describe("QuickViewsGrid", () => {
     expect(screen.getByText(/▲ \d+%/)).toBeTruthy();
   });
 
-  it("shows 'No data yet' and a dash with fewer than 2 points", () => {
-    render(<QuickViewsGrid items={[item({ series: series(null, null, null, null, null, null, 80) })]} />);
+  it("shows 'No data yet' and a dash with no points", () => {
+    render(<QuickViewsGrid items={[item({ series: series(null, null, null, null, null, null, null) })]} />);
     expect(screen.getByText("No data yet")).toBeTruthy();
     expect(screen.getByText("—")).toBeTruthy();
   });
@@ -43,11 +43,11 @@ describe("QuickViewsGrid", () => {
     expect(screen.getByText("Year")).toBeTruthy();
   });
 
-  it("shows a yearly card's value from a single year, without a trend", () => {
-    render(<QuickViewsGrid items={[item({ period: "yearly", series: series(null, null, null, null, null, null, 80) })]} />);
+  it.each<SchedulePeriod>(["daily", "yearly"])("shows a %s card's value from a single point, with no trend", (period) => {
+    render(<QuickViewsGrid items={[item({ period, series: series(null, null, null, null, null, null, 80) })]} />);
     expect(screen.getByText("80%")).toBeTruthy();
-    expect(screen.queryByText("No data yet")).toBeNull();
-    expect(screen.getByText("Sleep Efficiency: average 80%, no trend yet")).toBeTruthy();
+    expect(screen.getByText("No trend")).toBeTruthy();
+    expect(screen.getByText("Sleep Efficiency: average 80%, no trend")).toBeTruthy();
   });
 
   it("gives each card a visually-hidden summary", () => {

@@ -73,9 +73,7 @@ function demoSeries(metricId: string, real: QuickViewItem["series"]): QuickViewI
 function QuickViewCard({ item }: { item: QuickViewItem }) {
   const config = getMetricChartConfig(item.id);
   const points = item.series.filter((d) => d.value !== null).length;
-  // A yearly card takes years to reach two bars, so one is enough for a value.
-  const onlyValue = item.period === "yearly" && points === 1;
-  const average = points >= 2 || onlyValue ? computeAverage(item.series, { nullsCountAsZero: config.nullsCountAsZero }) : undefined;
+  const average = points > 0 ? computeAverage(item.series, { nullsCountAsZero: config.nullsCountAsZero }) : undefined;
   const value = average === undefined ? "—" : formatMetricValue(item.id, average);
   const trend = computeTrend(item.series, config);
   const Icon = item.Icon ?? CustomMetricIcon;
@@ -83,10 +81,10 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
   const pct = trend.kind === "better" || trend.kind === "worse" ? trend.pct : undefined;
   const withPct = (word: string) => (pct === undefined ? word : `${word} ${pct}%`);
   const trendText =
-    trend.kind === "none" ? "No data yet" : trend.kind === "steady" ? "→ steady" : withPct(trend.arrow);
+    trend.kind === "none" ? (points > 0 ? "No trend" : "No data yet") : trend.kind === "steady" ? "→ steady" : withPct(trend.arrow);
   const trendSummary =
     trend.kind === "none"
-      ? (onlyValue ? "no trend yet" : "no data yet")
+      ? (points > 0 ? "no trend" : "no data yet")
       : trend.kind === "steady"
         ? `steady over ${SPAN_PHRASE[item.period]}`
         : `${withPct(trend.arrow === "▲" ? "up" : "down")} over ${SPAN_PHRASE[item.period]}, ${trend.kind === "better" ? "improving" : "worsening"}`;
@@ -108,18 +106,16 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
       </span>
       <span className={css.qvFoot} aria-hidden="true">
         <span className={css.qvCad}>{SCALE_LABEL[item.period]}</span>
-        {!onlyValue && (
-          <span
-            className={clsx(
-              css.qvTrend,
-              trend.kind === "better" && css.up,
-              trend.kind === "worse" && css.down,
-              (trend.kind === "steady" || trend.kind === "none") && css.flat,
-            )}
-          >
-            {trendText}
-          </span>
-        )}
+        <span
+          className={clsx(
+            css.qvTrend,
+            trend.kind === "better" && css.up,
+            trend.kind === "worse" && css.down,
+            (trend.kind === "steady" || trend.kind === "none") && css.flat,
+          )}
+        >
+          {trendText}
+        </span>
       </span>
     </div>
   );

@@ -1,0 +1,27 @@
+.trendPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 20px;
+  white-space: nowrap;
+  flex: none;
+}
+
+.trendPill.up {
+  color: #36C58E;
+  background: rgba(54,197,142,0.12);
+}
+
+.trendPill.down {
+  color: #E5736B;
+  background: rgba(229,115,107,0.12);
+}
+
+.trendPill.flat {
+  color: var(--subtext);
+  background: rgba(155,175,196,0.12);
+}

@@ -19,6 +19,7 @@ Past attempts to match the prototype's styling, working from its URL or from scr
 - Main chart's time range jumps to fit the selected metric's cadence.
 - One per-day completeness model shared by the log page chip, the dashboard calendar, and the dashboard header, spanning all categories.
 - A reusable style-parity tool, first applied to the Quick Views grid and the merged chart card.
+- The main chart shows the same trend pill as the cards (added by Leslie after review).
 
 **Out of scope**
 - Changes to the main chart's rendering beyond the card merge and range jump.
@@ -32,6 +33,7 @@ The Jira criteria, plus the decisions below:
 - Each card shows icon, name, average, sparkline, and a trend colored by direction of improvement; "No data yet" with no data, and the value with "No trend" when only one bar has data.
 - Each card covers the last 7 periods of its metric's cadence, ending today, and is labeled with what its bars span (Days, Weeks, Months, Years, or Year for as-needed). The story and prototype say "last 7 days" for every card; that leaves a weekly metric one bar and a yearly metric usually none, so cards follow the metric's cadence instead (decided with Leslie).
 - The dashboard calendar, the "Log N metrics" message, and the log page's "Data entered" chip all count every tracked metric due that day, in any category, so they always agree.
+- The main chart shows a trend pill beside the metric picker, measured over the range shown and updated when the range changes.
 - Styling matches the prototype per the parity tool (clean run, or every remaining difference listed with a reason and approved).
 
 ## Design

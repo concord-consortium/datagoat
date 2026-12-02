@@ -3,6 +3,7 @@ import CustomMetricIcon from "@/icons/custom-metric.svg?react";
 import { MetricChart } from "../../charts/MetricChart";
 import { SelectField } from "../form/SelectField";
 import { TimeRangePicker, rangeDescriptionPhrase } from "./TimeRangePicker";
+import { TrendPill, describeTrend } from "./TrendPill";
 import { TIME_RANGE_DAYS, rangeForPeriod, type TimeRangeKey } from "../../charts/timeRanges";
 import type {
   CompetitionEntry,
@@ -26,6 +27,8 @@ import { useChartSeries } from "../../charts/useChartSeries";
 import { useDemoMode } from "../../contexts/DemoModeContext";
 import type { TrackedMetric } from "../logs/useTrackedMetrics";
 import css from "./DashboardChartCard.module.css";
+
+const NO_TREND_SIZER = { kind: "none", text: "No trend", summary: "" } as const;
 
 interface DashboardChartCardProps {
   tracked: TrackedMetric[];
@@ -101,6 +104,7 @@ export function DashboardChartCard({
     nullsCountAsZero: config.nullsCountAsZero,
   });
   const goalLine = lookupGoalLine(metric.id, profileKey);
+  const trend = describeTrend(series, config, rangeDescriptionPhrase(range));
 
   // Compose the chart description for SR users — includes goal and
   // average context that the visual chart conveys.
@@ -114,6 +118,7 @@ export function DashboardChartCard({
         average !== undefined
           ? `Recent average: ${formatMetricValue(metric.id, average)}.`
           : null,
+        `Trend: ${trend.summary}.`,
       ]
         .filter(Boolean)
         .join(" ");
@@ -145,6 +150,12 @@ export function DashboardChartCard({
             }}
           />
         </div>
+        <span className={css.trendSlot}>
+          <span className={css.trendSizer} aria-hidden="true">
+            <TrendPill trend={NO_TREND_SIZER} className={css.trend} />
+          </span>
+          {!loading && <TrendPill trend={trend} className={css.trend} />}
+        </span>
       </div>
       <MetricChart
         type={config.chartType}

@@ -315,7 +315,7 @@ export function computeAverage(
   return filled.reduce((s, v) => s + v, 0) / filled.length;
 }
 
-type Trend =
+export type Trend =
   | { kind: "none" }
   | { kind: "steady" }
   | { kind: "better" | "worse"; arrow: "▲" | "▼"; pct?: number };

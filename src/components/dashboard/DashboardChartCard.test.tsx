@@ -4,6 +4,7 @@ import { render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { ProfileLoadState, UserProfile } from "../../types/profile";
+import { isoAtDaysAgo } from "../../utils/dates";
 
 const ctx = vi.hoisted(() => ({
   loadState: {
@@ -353,6 +354,26 @@ describe("DashboardChartCard - metric pick and range", () => {
     expect(ctx.updateProfile).toHaveBeenCalledWith({
       dashboardCharts: { main: { metric: "sleepTime" } },
     });
+  });
+
+  it("shows the trend over the chart's range next to the metric picker", () => {
+    const healthEntries = [6, 6, 6, 7, 8, 8, 8].map((sleepTime, i) => ({
+      version: 1,
+      date: isoAtDaysAgo(6 - i),
+      sleepTime,
+      availability: {},
+    }));
+    const { container } = render(
+      <Card
+        tracked={trackedOf("health", ["sleepTime"])}
+        healthEntries={healthEntries}
+        performanceEntries={[]}
+        competitionEntries={[]}
+      />,
+    );
+    const controls = getSelect(container).closest("[class*='chartCardControls']") as HTMLElement;
+    expect(within(controls).getByText(/^▲ \d+%$/)).toBeTruthy();
+    expect(getSvgDesc(container)).toMatch(/Trend: up \d+% over the last 7 days, improving\.$/);
   });
 
   it("does not save a range pick, and drops it when the metric changes", async () => {

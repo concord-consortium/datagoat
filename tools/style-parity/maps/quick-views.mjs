@@ -60,6 +60,12 @@ export default {
       allow: [FONT_STACK, COLUMN_WIDTH],
     },
     { name: "foot", ...card(1, "foot"), allow: [FONT_STACK, COLUMN_WIDTH, ...ARROW_GLYPH] },
-    { name: "trend", ...card(1, "trend"), allow: [FONT_STACK, "width", ...ARROW_GLYPH], widthDiffersAtFrame: true },
+    {
+      name: "trend",
+      prototype: "#quick-views-grid .qv-card:nth-child(1) .qv-trend",
+      app: '[class*="qvGrid"] > [class*="qvCard"]:nth-child(1) [class*="trendPill"]',
+      allow: [FONT_STACK, "width", ...ARROW_GLYPH],
+      widthDiffersAtFrame: true,
+    },
   ],
 };

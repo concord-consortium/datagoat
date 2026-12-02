@@ -1,10 +1,8 @@
-import clsx from "clsx";
 import CustomMetricIcon from "@/icons/custom-metric.svg?react";
 import { MetricSparkline } from "../../charts/MetricSparkline";
 import {
   buildPeriodSeries,
   computeAverage,
-  computeTrend,
   formatMetricValue,
   lookupGoalLine,
   type BuildSeriesArgs,
@@ -14,6 +12,7 @@ import { generateDemoSeries } from "../../charts/useChartSeries";
 import type { MetricDefinition } from "../../metrics/types";
 import type { SchedulePeriod } from "../../types/metricSchedule";
 import type { TrackedMetric } from "../logs/useTrackedMetrics";
+import { TrendPill, describeTrend } from "./TrendPill";
 import common from "../common.module.css";
 import css from "./QuickViewsGrid.module.css";
 
@@ -37,11 +36,11 @@ const SCALE_LABEL: Record<SchedulePeriod, string> = {
 };
 
 const SPAN_PHRASE: Record<SchedulePeriod, string> = {
-  daily: "the last 7 days",
-  weekly: "the last 7 weeks",
-  monthly: "the last 7 months",
-  yearly: "the last 7 years",
-  irregular: "the last year",
+  daily: "over the last 7 days",
+  weekly: "over the last 7 weeks",
+  monthly: "over the last 7 months",
+  yearly: "over the last 7 years",
+  irregular: "over the last year",
 };
 
 export function buildQuickViewItems(
@@ -72,27 +71,16 @@ function demoSeries(metricId: string, real: QuickViewItem["series"]): QuickViewI
 
 function QuickViewCard({ item }: { item: QuickViewItem }) {
   const config = getMetricChartConfig(item.id);
-  const points = item.series.filter((d) => d.value !== null).length;
-  const average = points > 0 ? computeAverage(item.series, { nullsCountAsZero: config.nullsCountAsZero }) : undefined;
+  const hasData = item.series.some((d) => d.value !== null);
+  const average = hasData ? computeAverage(item.series, { nullsCountAsZero: config.nullsCountAsZero }) : undefined;
   const value = average === undefined ? "—" : formatMetricValue(item.id, average);
-  const trend = computeTrend(item.series, config);
+  const trend = describeTrend(item.series, config, SPAN_PHRASE[item.period]);
   const Icon = item.Icon ?? CustomMetricIcon;
-
-  const pct = trend.kind === "better" || trend.kind === "worse" ? trend.pct : undefined;
-  const withPct = (word: string) => (pct === undefined ? word : `${word} ${pct}%`);
-  const trendText =
-    trend.kind === "none" ? (points > 0 ? "No trend" : "No data yet") : trend.kind === "steady" ? "→ steady" : withPct(trend.arrow);
-  const trendSummary =
-    trend.kind === "none"
-      ? (points > 0 ? "no trend" : "no data yet")
-      : trend.kind === "steady"
-        ? `steady over ${SPAN_PHRASE[item.period]}`
-        : `${withPct(trend.arrow === "▲" ? "up" : "down")} over ${SPAN_PHRASE[item.period]}, ${trend.kind === "better" ? "improving" : "worsening"}`;
 
   return (
     <div className={css.qvCard}>
       <span className={common.visuallyHidden}>
-        {average === undefined ? `${item.name}: ${trendSummary}` : `${item.name}: average ${value}, ${trendSummary}`}
+        {`${item.name}: ${average === undefined ? "" : `average ${value}, `}${trend.summary}`}
       </span>
       <span className={css.qvTop} aria-hidden="true">
         <span className={css.qvIc}>
@@ -106,16 +94,7 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
       </span>
       <span className={css.qvFoot} aria-hidden="true">
         <span className={css.qvCad}>{SCALE_LABEL[item.period]}</span>
-        <span
-          className={clsx(
-            css.qvTrend,
-            trend.kind === "better" && css.up,
-            trend.kind === "worse" && css.down,
-            (trend.kind === "steady" || trend.kind === "none") && css.flat,
-          )}
-        >
-          {trendText}
-        </span>
+        <TrendPill trend={trend} />
       </span>
     </div>
   );

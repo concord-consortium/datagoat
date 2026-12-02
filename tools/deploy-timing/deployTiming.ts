@@ -159,13 +159,21 @@ export interface IDeployTimingCheck {
   found: boolean;
   /** Touched parts with no entry. */
   missing: Deployable[];
-  /** Touched parts with an entry but no rationale. */
+  /** Touched parts with an entry but no rationale (or only a placeholder such as `<why>`). */
   noRationale: Deployable[];
   /** Parts with more than one entry. */
   duplicated: Deployable[];
   invalid: string[];
   /** Entries for parts the change doesn't touch; harmless but probably stale. */
   unneeded: Deployable[];
+}
+
+// The template's `<why>`, left unfilled. GitHub hides it as an HTML tag, so the
+// rendered description would show an empty reason.
+const kPlaceholderRationale = /^<[^>]*>$/;
+
+function hasRationale(entry: IDeployTimingEntry) {
+  return !!entry.rationale && !kPlaceholderRationale.test(entry.rationale);
 }
 
 export function checkDeployTiming(touched: Deployable[], timing: IDeployTiming): IDeployTimingCheck {
@@ -180,7 +188,7 @@ export function checkDeployTiming(touched: Deployable[], timing: IDeployTiming):
     }
     if (entries.length === 0) result.missing.push(deployable);
     if (entries.length > 1) result.duplicated.push(deployable);
-    if (entries.some(entry => !entry.rationale)) result.noRationale.push(deployable);
+    if (entries.some(entry => !hasRationale(entry))) result.noRationale.push(deployable);
   }
   return result;
 }

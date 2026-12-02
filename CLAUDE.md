@@ -176,6 +176,7 @@ How to deploy one part on its own:
 - Never add `--force` to an indexes deploy. It deletes deployed indexes that aren't in `firestore.indexes.json`, without asking. Without `--force`, the CLI asks first.
 - Deploying a part from a PR branch puts unmerged code on staging's shared backend. If that PR is dropped or changed, deploy that part again from `main`.
 - A PR's preview link uses staging's backend, so it shows a backend change only after that part is deployed to staging. See [Preview channels](#preview-channels).
+
 ### Preview channels
 
 **Automatic (every PR).** Every PR to `main` from a branch in this repo gets its own test link:
@@ -202,6 +203,7 @@ GitHub Actions workflows live in `.github/workflows/`:
   The workflow fails before building if a required variable is empty, or if `FIREBASE_STAGING_PROJECT_ID` isn't `datagoat-staging`. Setting up the secret and variables needs a `datagoat-staging` owner and a repo admin.
 
   Each preview deploy shows two checks on the PR: "PR preview / Deploy preview channel (staging)" (the job) and "CI / Deploy Preview (push)". The second one comes from the Firebase deploy action in `preview.yaml`, not from `ci.yaml`. GitHub files it under another workflow run on the same commit, so the "CI" label is misleading.
+- `deploy-timing.yaml` - checks that a PR changing Cloud Functions, Firestore rules, or Firestore indexes has a Deploy timing callout in its description. Runs on every PR, and again when the description is edited. Needs no secrets. See [Deploy timing](#deploy-timing).
 
 ## Styling guide
 

@@ -164,7 +164,7 @@ describe("checkDeployTiming", () => {
     expect(check).toMatchObject({ missing: [], noRationale: [], duplicated: [], invalid: [], unneeded: [] });
     expect(deployTimingPasses(check)).toBe(true);
   });
-  it("passes a change that touches nothing, with or without a callout", () => {
+  it("passes a change that touches nothing and has no callout", () => {
     expect(deployTimingPasses(checkDeployTiming([], parseDeployTiming("")))).toBe(true);
   });
   it("fails without a callout", () => {
@@ -179,6 +179,12 @@ describe("checkDeployTiming", () => {
   });
   it("reports a missing rationale", () => {
     const body = "> [!NOTE]\n> **Deploy timing**\n> - **rules: with**";
+    const check = checkDeployTiming(["rules"], parseDeployTiming(body));
+    expect(check.noRationale).toEqual(["rules"]);
+    expect(deployTimingPasses(check)).toBe(false);
+  });
+  it("treats the template's <why> placeholder as a missing rationale", () => {
+    const body = "> [!IMPORTANT]\n> **Deploy timing**\n> - **rules: before** — <why>";
     const check = checkDeployTiming(["rules"], parseDeployTiming(body));
     expect(check.noRationale).toEqual(["rules"]);
     expect(deployTimingPasses(check)).toBe(false);

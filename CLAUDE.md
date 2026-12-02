@@ -175,6 +175,7 @@ How to deploy one part on its own:
 - Use `deploy:<env>:functions`, `deploy:<env>:rules`, or `deploy:<env>:indexes`. Don't use `deploy:<env>`: it also releases the app.
 - Never add `--force` to an indexes deploy. It deletes deployed indexes that aren't in `firestore.indexes.json`, without asking. Without `--force`, the CLI asks first.
 - Deploying a part from a PR branch puts unmerged code on staging's shared backend. If that PR is dropped or changed, deploy that part again from `main`.
+- A PR's preview link uses staging's backend, so it shows a backend change only after that part is deployed to staging. See [Preview channels](#preview-channels).
 ### Preview channels
 
 **Automatic (every PR).** Every PR to `main` from a branch in this repo gets its own test link:
@@ -183,7 +184,7 @@ How to deploy one part on its own:
 - The link includes the PR number and the start of the branch name (for example, `datagoat-staging--pr52-dgt-97-pr-preview-li-<hash>.web.app`). The PR number keeps two branches with similar names from sharing a link. If you rename the branch, the next push makes a new link (the bot comment shows it), and the old link keeps the old build until it expires.
 - The link runs a staging build. It uses staging test accounts and data, never production.
 - The link expires 14 days after the last push. To bring it back, open the PR's **Checks** tab, select the "PR preview" run for the latest commit, and choose "Re-run all jobs". Don't re-run an older run: it would put an older build on the link. Pushing a new commit also brings the link back.
-- Only the web app is per-PR. Cloud Functions, Firestore rules and indexes, Auth settings, and data are shared with staging. A PR that changes functions, rules, or indexes isn't reflected on its link until someone deploys just that part to staging (for functions: `npm run deploy:staging:functions`). Don't use `npm run deploy:staging` for this: it also releases the PR branch's web app to the main staging site.
+- Only the web app is per-PR. Cloud Functions, Firestore rules and indexes, Auth settings, and data are shared with staging. A PR that changes functions, rules, or indexes isn't reflected on its link until someone deploys just that part to staging (`npm run deploy:staging:functions`, `deploy:staging:rules`, or `deploy:staging:indexes`). Don't use `npm run deploy:staging` for this: it also releases the PR branch's web app to the main staging site. A part marked `before` in the PR's [Deploy timing](#deploy-timing) callout can be deployed to staging during review, so the link works against it.
 - Fork PRs don't get a link, and neither do PRs that target a branch other than `main`. If you change a PR's base to `main`, push a commit (or close and reopen the PR) to get a link.
 - Sign-in: email and Google work. Facebook isn't set up on staging (testers don't need it), so it fails everywhere on staging, preview links included, with "Something went wrong". Use email or Google.
 

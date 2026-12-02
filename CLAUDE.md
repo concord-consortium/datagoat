@@ -22,7 +22,7 @@ For a high-level architectural tour (provider tree, routing, data model, optimis
 - `npm run deploy:production:functions` - Redeploy only the Cloud Functions on production
 - `npm run deploy:staging:rules` / `npm run deploy:production:rules` - Deploy only the Firestore rules
 - `npm run deploy:staging:indexes` / `npm run deploy:production:indexes` - Deploy only the Firestore indexes (never add `--force`; see [Deploy timing](#deploy-timing))
-- `npm run deploy:preview -- <channel-name>` - Build (staging) and publish a Firebase Hosting preview channel on the staging project (30-day expiry; share the printed URL with stakeholders)
+- `npm run deploy:preview -- <channel-name>` - Build (staging) and publish a Firebase Hosting preview channel on the staging project by hand (30-day expiry). Pull requests get a preview link automatically; use this only for one-off links (see [Preview channels](#preview-channels))
 
 Default local dev uses two terminals: `npm run emulators` and `npm run dev`. The `dev` script runs `vite --mode emulators`, which loads `.env.emulators` (committed; sets `VITE_USE_EMULATORS=true` plus dummy `VITE_FIREBASE_*` values), so no per-developer config is needed for emulator work. The functions emulator runs the `beforeUserCreated` blocking trigger locally so the auth flows can exercise it without deploying.
 
@@ -93,7 +93,7 @@ DataGOAT has two Firebase projects:
 | Project ID | `datagoat-staging` | `datagoat-b07dd` |
 | Default URL | `datagoat-staging.web.app` | `datagoat-b07dd.web.app` |
 | Firestore data | Test data only; safe to drop/reset | Real user data |
-| Preview channels | Live here | Not used |
+| Preview channels | Live here (one per PR, made by CI) | Not used |
 
 Both projects deploy the same Firestore rules, schema, and Cloud Functions code. Staging exists for pre-release QA, stakeholder demos, and destructive testing against real Firebase cloud (not emulators). There is no separate cloud "dev" project — developers use the emulators for day-to-day work and staging when they need real cloud.
 
@@ -175,10 +175,32 @@ How to deploy one part on its own:
 - Use `deploy:<env>:functions`, `deploy:<env>:rules`, or `deploy:<env>:indexes`. Don't use `deploy:<env>`: it also releases the app.
 - Never add `--force` to an indexes deploy. It deletes deployed indexes that aren't in `firestore.indexes.json`, without asking. Without `--force`, the CLI asks first.
 - Deploying a part from a PR branch puts unmerged code on staging's shared backend. If that PR is dropped or changed, deploy that part again from `main`.
-
 ### Preview channels
 
-`npm run deploy:preview -- <channel-name>` builds with `--mode staging` and publishes to the **staging** project, so preview channels share staging's auth and Firestore — safe to share with stakeholders without touching production users.
+**Automatic (every PR).** Every PR to `main` from a branch in this repo gets its own test link:
+
+- A bot comment on the PR shows the link within a few minutes. Each new push updates the same comment and the same link. If the page is already open, reload it once to see the new build.
+- The link includes the PR number and the start of the branch name (for example, `datagoat-staging--pr52-dgt-97-pr-preview-li-<hash>.web.app`). The PR number keeps two branches with similar names from sharing a link. If you rename the branch, the next push makes a new link (the bot comment shows it), and the old link keeps the old build until it expires.
+- The link runs a staging build. It uses staging test accounts and data, never production.
+- The link expires 14 days after the last push. To bring it back, open the PR's **Checks** tab, select the "PR preview" run for the latest commit, and choose "Re-run all jobs". Don't re-run an older run: it would put an older build on the link. Pushing a new commit also brings the link back.
+- Only the web app is per-PR. Cloud Functions, Firestore rules and indexes, Auth settings, and data are shared with staging. A PR that changes functions, rules, or indexes isn't reflected on its link until someone deploys just that part to staging (for functions: `npm run deploy:staging:functions`). Don't use `npm run deploy:staging` for this: it also releases the PR branch's web app to the main staging site.
+- Fork PRs don't get a link, and neither do PRs that target a branch other than `main`. If you change a PR's base to `main`, push a commit (or close and reopen the PR) to get a link.
+- Sign-in: email and Google work. Facebook isn't set up on staging (testers don't need it), so it fails everywhere on staging, preview links included, with "Something went wrong". Use email or Google.
+
+**By hand (one-off links).** For a link that isn't tied to a PR (for example, a branch with no PR), run `npm run deploy:preview -- <channel-name>`. It builds with `--mode staging` and publishes to the **staging** project, with a 30-day expiry. Like PR links, it shares staging's Auth and Firestore and never touches production users.
+
+### CI workflows
+
+GitHub Actions workflows live in `.github/workflows/`:
+
+- `ci.yaml` - builds the app (production and staging modes, with dummy Firebase config) and the functions, and runs both test suites. Runs on every push and on PRs to `main`. Needs no secrets.
+- `preview.yaml` - builds the PR with `--mode staging` and deploys it to a Firebase Hosting preview channel on `datagoat-staging` (hosting only, never production). Posts the link as a PR comment. Kept separate from `ci.yaml` so a missing secret or a Firebase outage can't turn the main CI check red. It needs:
+  - repo secret `FIREBASE_SERVICE_ACCOUNT_DATAGOAT_STAGING` - a service account key with Firebase Hosting Admin on `datagoat-staging`;
+  - repo variables (Settings -> Secrets and variables -> Actions -> Variables) `FIREBASE_STAGING_API_KEY`, `FIREBASE_STAGING_AUTH_DOMAIN`, `FIREBASE_STAGING_PROJECT_ID`, `FIREBASE_STAGING_STORAGE_BUCKET`, `FIREBASE_STAGING_MESSAGING_SENDER_ID`, `FIREBASE_STAGING_APP_ID`, and optionally `FIREBASE_STAGING_MEASUREMENT_ID`. These are the staging web config values (the same ones as in `.env.local`). They end up in the public JS bundle anyway, so they are variables, not secrets.
+
+  The workflow fails before building if a required variable is empty, or if `FIREBASE_STAGING_PROJECT_ID` isn't `datagoat-staging`. Setting up the secret and variables needs a `datagoat-staging` owner and a repo admin.
+
+  Each preview deploy shows two checks on the PR: "PR preview / Deploy preview channel (staging)" (the job) and "CI / Deploy Preview (push)". The second one comes from the Firebase deploy action in `preview.yaml`, not from `ci.yaml`. GitHub files it under another workflow run on the same commit, so the "CI" label is misleading.
 
 ## Styling guide
 

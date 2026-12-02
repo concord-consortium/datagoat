@@ -20,6 +20,8 @@ For a high-level architectural tour (provider tree, routing, data model, optimis
 - `npm run deploy:production:hosting` - Build and deploy only Firebase Hosting to production
 - `npm run deploy:staging:functions` - Redeploy only the Cloud Functions on staging (e.g., to flip a kill-switch param)
 - `npm run deploy:production:functions` - Redeploy only the Cloud Functions on production
+- `npm run deploy:staging:rules` / `npm run deploy:production:rules` - Deploy only the Firestore rules
+- `npm run deploy:staging:indexes` / `npm run deploy:production:indexes` - Deploy only the Firestore indexes (never add `--force`; see [Deploy timing](#deploy-timing))
 - `npm run deploy:preview -- <channel-name>` - Build (staging) and publish a Firebase Hosting preview channel on the staging project by hand (30-day expiry). Pull requests get a preview link automatically; use this only for one-off links (see [Preview channels](#preview-channels))
 
 Default local dev uses two terminals: `npm run emulators` and `npm run dev`. The `dev` script runs `vite --mode emulators`, which loads `.env.emulators` (committed; sets `VITE_USE_EMULATORS=true` plus dummy `VITE_FIREBASE_*` values), so no per-developer config is needed for emulator work. The functions emulator runs the `beforeUserCreated` blocking trigger locally so the auth flows can exercise it without deploying.
@@ -119,8 +121,61 @@ Deploy scripts are **suffixed by environment** — there is no unsuffixed `deplo
 - `deploy:staging` / `deploy:production` — hosting + functions + Firestore (rules + indexes)
 - `deploy:staging:hosting` / `deploy:production:hosting` — hosting only
 - `deploy:staging:functions` / `deploy:production:functions` — functions only
+- `deploy:staging:rules` / `deploy:production:rules` — Firestore rules only
+- `deploy:staging:indexes` / `deploy:production:indexes` — Firestore indexes only
 
 `.firebaserc` maps `staging` → `datagoat-staging` and `production` → `datagoat-b07dd`; its `default` alias points at staging so a stray `firebase deploy` with no `-P` flag resolves to staging, not production.
+
+### Deploy timing
+
+Cloud Functions, Firestore rules, and Firestore indexes are deployed separately from the app (hosting), and usually not at the same moment. Staging and production are both updated by hand (`deploy:staging*` / `deploy:production*`). So every PR that changes one of these parts says in its description when each part can be deployed, and why, in a callout like this:
+
+```markdown
+> [!IMPORTANT]
+> **Deploy timing**
+> - **rules: before** — allows an optional `notes` field on health entries. This only widens what
+>   a user may write, and the released app never writes the field.
+> - **functions: with** — the sign-in trigger now rejects a case the released app has no error
+>   message for, so those users would see "Something went wrong" until the new app ships.
+```
+
+| Part | Files that count | Files that don't count |
+|---|---|---|
+| functions | Everything under `functions/`, including `package.json`, `package-lock.json`, `tsconfig.json`, and `.env.datagoat-*` | Tests (`*.test.ts`, `test/`, `__tests__/`, `__snapshots__/`), Markdown files, `functions/scripts/` (local admin scripts), `functions/vitest.config.*`, `functions/.gitignore`, `functions/.env.demo-*` (emulator only) |
+| rules | `firestore.rules` | |
+| indexes | `firestore.indexes.json` | |
+
+The timings mean:
+
+- **before**: safe to deploy as soon as it merges. The currently released app keeps working with it.
+- **with**: deploy just before or just after the app release, but not long before it.
+- **after**: needs the new app released first.
+
+The reason is required. It is what the person deploying reads when they plan the deploys. Judge both directions:
+
+1. The new app running against the currently deployed part.
+2. The **currently released app running against the new part**. This one is easy to miss. A change can break nothing and still look broken to users of the released app.
+
+Parts can differ. For example, the rules can go out early so the PR is easier to test, while the functions wait for the app release. Put other deploy details (order, secrets, index build time) elsewhere in the description.
+
+Format rules:
+
+- The callout must be a GitHub alert (`[!IMPORTANT]` is the usual choice; `[!WARNING]` suits an `after`) whose first line is `**Deploy timing**`.
+- Entries anywhere else in the description are not read. Neither is a callout inside an HTML comment or a code block.
+- Give one callout. A second one fails the check.
+
+The `Deploy Timing` check (`.github/workflows/deploy-timing.yaml`) fails until each part the PR touches has exactly one entry with a reason, and no entry in the callout is unreadable (an unknown part or timing, or a bold list item it can't read). It runs again when the description is edited. A manual re-run of an old run uses the description as it was then, so edit the description or push instead. To run it locally:
+
+```bash
+npx -y tsx@4.23.15 tools/deploy-timing/checkDeployTiming.ts --base origin/main --body-file <description.md>
+```
+
+How to deploy one part on its own:
+
+- Use `deploy:<env>:functions`, `deploy:<env>:rules`, or `deploy:<env>:indexes`. Don't use `deploy:<env>`: it also releases the app.
+- Never add `--force` to an indexes deploy. It deletes deployed indexes that aren't in `firestore.indexes.json`, without asking. Without `--force`, the CLI asks first.
+- Deploying a part from a PR branch puts unmerged code on staging's shared backend. If that PR is dropped or changed, deploy that part again from `main`.
+- A PR's preview link uses staging's backend, so it shows a backend change only after that part is deployed to staging. See [Preview channels](#preview-channels).
 
 ### Preview channels
 
@@ -130,7 +185,7 @@ Deploy scripts are **suffixed by environment** — there is no unsuffixed `deplo
 - The link includes the PR number and the start of the branch name (for example, `datagoat-staging--pr52-dgt-97-pr-preview-li-<hash>.web.app`). The PR number keeps two branches with similar names from sharing a link. If you rename the branch, the next push makes a new link (the bot comment shows it), and the old link keeps the old build until it expires.
 - The link runs a staging build. It uses staging test accounts and data, never production.
 - The link expires 14 days after the last push. To bring it back, open the PR's **Checks** tab, select the "PR preview" run for the latest commit, and choose "Re-run all jobs". Don't re-run an older run: it would put an older build on the link. Pushing a new commit also brings the link back.
-- Only the web app is per-PR. Cloud Functions, Firestore rules and indexes, Auth settings, and data are shared with staging. A PR that changes functions, rules, or indexes isn't reflected on its link until someone deploys just that part to staging (for functions: `npm run deploy:staging:functions`). Don't use `npm run deploy:staging` for this: it also releases the PR branch's web app to the main staging site.
+- Only the web app is per-PR. Cloud Functions, Firestore rules and indexes, Auth settings, and data are shared with staging. A PR that changes functions, rules, or indexes isn't reflected on its link until someone deploys just that part to staging (`npm run deploy:staging:functions`, `deploy:staging:rules`, or `deploy:staging:indexes`). Don't use `npm run deploy:staging` for this: it also releases the PR branch's web app to the main staging site. A part marked `before` in the PR's [Deploy timing](#deploy-timing) callout can be deployed to staging during review, so the link works against it.
 - Fork PRs don't get a link, and neither do PRs that target a branch other than `main`. If you change a PR's base to `main`, push a commit (or close and reopen the PR) to get a link.
 - Sign-in: email and Google work. Facebook isn't set up on staging (testers don't need it), so it fails everywhere on staging, preview links included, with "Something went wrong". Use email or Google.
 
@@ -148,6 +203,7 @@ GitHub Actions workflows live in `.github/workflows/`:
   The workflow fails before building if a required variable is empty, or if `FIREBASE_STAGING_PROJECT_ID` isn't `datagoat-staging`. Setting up the secret and variables needs a `datagoat-staging` owner and a repo admin.
 
   Each preview deploy shows two checks on the PR: "PR preview / Deploy preview channel (staging)" (the job) and "CI / Deploy Preview (push)". The second one comes from the Firebase deploy action in `preview.yaml`, not from `ci.yaml`. GitHub files it under another workflow run on the same commit, so the "CI" label is misleading.
+- `deploy-timing.yaml` - checks that a PR changing Cloud Functions, Firestore rules, or Firestore indexes has a Deploy timing callout in its description. Runs on every PR, and again when the description is edited. Needs no secrets. See [Deploy timing](#deploy-timing).
 
 ## Styling guide
 
@@ -229,4 +285,5 @@ The app column width and height are controlled by media queries in `src/index.cs
 
 - **Multi-line commit messages and PR bodies: write the text to a temp file and pass it with `-F`** (`git commit -F <file>`, `gh pr create --body-file <file>`). Do NOT use heredocs (`$(cat <<'EOF' ... )`) - they fail to parse in this environment, especially when chained with `&&` or when the body contains apostrophes/`<...>`. Going straight to a file avoids the retry every time.
 - Commit subjects follow Conventional Commits with the Jira key suffixed in brackets: `fix(profile): start required selects unselected [DGT-39]`.
+- **Deploy timing callout on backend PRs.** A PR that changes Cloud Functions (`functions/`), Firestore rules (`firestore.rules`), or Firestore indexes (`firestore.indexes.json`) needs a Deploy timing callout in its description: for each part it touches, `before`, `with`, or `after` the app release, and why. The `Deploy Timing` check enforces it; the format and the list of files that count are in [Deploy timing](#deploy-timing). **Never decide the timing yourself - ask the developer.** Whether a deploy is safe ahead of the app often depends on things the diff doesn't show. Recommend a timing for each part, with your reasoning for both directions: the new app against the currently deployed part, and the currently released app against the new part (for example, rules that now reject a write the released app still makes). Then write the callout with the timing and reasoning the developer picks.
 

@@ -149,7 +149,13 @@ A user counts as **active** in a bucket if they logged at least one entry dated 
 | `npm run deploy:production:hosting` | Build + deploy only Firebase Hosting to production                   |
 | `npm run deploy:staging:functions` | Redeploy only the Cloud Functions on staging                          |
 | `npm run deploy:production:functions` | Redeploy only the Cloud Functions on production                    |
+| `npm run deploy:staging:rules`     | Deploy only the Firestore rules to staging                             |
+| `npm run deploy:production:rules`  | Deploy only the Firestore rules to production                          |
+| `npm run deploy:staging:indexes`   | Deploy only the Firestore indexes to staging                           |
+| `npm run deploy:production:indexes` | Deploy only the Firestore indexes to production                       |
 | `npm run deploy:preview`           | Build (staging) + publish a preview channel (`-- <channel-name>`)     |
+
+A PR that changes Cloud Functions, Firestore rules, or Firestore indexes must say in its description when each part can be deployed relative to the app, and why. A CI check enforces this. See "Deploy timing" in [CLAUDE.md](CLAUDE.md#deploy-timing).
 
 ## Tech Stack
 

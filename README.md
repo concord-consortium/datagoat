@@ -57,15 +57,25 @@ npm run dev
 
 ## Preview channels
 
-Firebase Hosting preview channels publish a temporary URL pointing at a build of the app, useful for sharing in-progress changes with stakeholders. They are published to the **staging** project (the script builds with `--mode staging`), so they never touch production users.
+Firebase Hosting preview channels publish a temporary URL pointing at a build of the app, useful for sharing in-progress changes with stakeholders. They are published to the **staging** project (builds use `--mode staging`), so they never touch production users.
+
+Only the web app is separate for each link. Cloud Functions, Firestore data, and Auth are shared with the rest of staging, so sign-ins and writes from a preview link go to the staging backend.
+
+### Automatic links for pull requests
+
+Every PR to `main` from a branch in this repo gets its own test link. The "PR preview" GitHub Actions workflow (`.github/workflows/preview.yaml`) makes it. A bot comment on the PR shows the link within a few minutes, and each new push updates the same link. For details (link names, expiry and re-runs, backend changes, sign-in), see "Preview channels" in [CLAUDE.md](CLAUDE.md#preview-channels).
+
+The workflow needs a repo secret and repo variables, set up once by a staging owner and a repo admin. See "CI workflows" in [CLAUDE.md](CLAUDE.md#ci-workflows).
+
+### One-off links by hand
+
+For a link that isn't tied to a PR (for example, a branch with no PR):
 
 ```bash
 npm run deploy:preview -- <channel-name>
 ```
 
 (The `--` separates npm's args from the script's args; the channel name is forwarded to `firebase hosting:channel:deploy`.) The CLI prints a URL like `https://datagoat-staging--<channel-name>-<hash>.web.app`. The script sets a 30-day expiry (the maximum); without that, channels auto-expire after 7 days.
-
-Only **hosting** is channel-isolated. **Cloud Functions, Firestore data, and Auth state** are project-level and shared with the rest of staging — sign-ins and writes from the preview URL hit the staging backend.
 
 To list or delete channels:
 

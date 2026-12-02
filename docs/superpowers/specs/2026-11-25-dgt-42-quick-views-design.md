@@ -30,7 +30,7 @@ Past attempts to match the prototype's styling, working from its URL or from scr
 The Jira criteria, plus the decisions below:
 - Below the main chart, one card per tracked chartable metric, excluding the metric the main chart shows.
 - Each card shows icon, name, average, sparkline, and a trend colored by direction of improvement; "No data yet" when there is too little data.
-- Daily metrics cover the last 7 days; less frequent metrics cover their last 7 periods and are labeled with their cadence.
+- Each card covers the last 7 periods of its metric's cadence, ending today, and is labeled with what its bars span (Days, Weeks, Months, Years, or Year for as-needed). The story and prototype say "last 7 days" for every card; that leaves a weekly metric one bar and a yearly metric usually none, so cards follow the metric's cadence instead (decided with Leslie).
 - The dashboard calendar, the "Log N metrics" message, and the log page's "Data entered" chip all count every tracked metric due that day, in any category, so they always agree.
 - Styling matches the prototype per the parity tool (clean run, or every remaining difference listed with a reason and approved).
 
@@ -38,38 +38,41 @@ The Jira criteria, plus the decisions below:
 
 ### 1. Dashboard layout and saved settings
 
-Top to bottom: coach card, activity calendar, health log header (now all-category, see section 2), **one main chart card**, time-range picker, **Quick Views grid**, CODAP button. The Performance and Competition sections and their "logged today" headers are removed.
+Top to bottom: coach card, activity calendar, log header (now all-category, see section 2; the "Health Data" label above it is removed), **one main chart card**, time-range picker, **Quick Views grid**, CODAP button. The Performance and Competition sections and their "logged today" headers are removed.
 
 - The main chart's dropdown lists every tracked chartable metric across health, performance, and competition, built-in and custom: the union of what the three cards offer today. `DashboardChartCard` drops its `type` prop; it receives the tracked metrics (each carrying its type) and all three entry arrays.
-- **Saved choice.** The card reads `profile.dashboardCharts.main`, falling back to `dashboardCharts.health`. It writes only `main`. The old per-section keys are left untouched; no migration. `UserProfile.dashboardCharts` gains `main?: DashboardChartSettings`.
-- **Cadence range jump.** Selecting a metric sets the range from its effective schedule (built-in or custom schedule, with user override applied): weekly -> `3mo`; monthly -> `6mo`; yearly or irregular ("as needed") -> `1y` (labeled "All"). There is no quarterly period in `SchedulePeriod`. Daily leaves the current range alone. The jumped range is saved like a manual change.
+- **Saved metric.** The dashboard reads `profile.dashboardCharts.main.metric`, falling back to `dashboardCharts.health.metric`, and writes only `main.metric`. The old per-section keys are left untouched; no migration. `UserProfile.dashboardCharts` gains `main?: DashboardChartSettings`.
+- **Range follows the metric.** The range is exploratory and never saved. Whenever a metric is shown (on load, on a pick, or when the dashboard falls back to another metric) the range is set from its effective schedule (built-in or custom schedule, with user override applied): daily -> `7d`; weekly -> `3mo`; monthly -> `6mo`; yearly or irregular ("as needed") -> `1y`. A manual range pick lasts until the metric changes. There is no quarterly period in `SchedulePeriod`.
 
 ### 2. One completeness model
 
-The calendar, the "Log N metrics" header, and the log page chip all use the header's on-pace rule (`src/metrics/dueToday.ts`), so they always agree.
+The calendar, the "Log N metrics" header, and the log page chip all use the header's on-pace rule (`src/metrics/dueToday.ts`), so they always agree. The rule counts entries in the 7 days ending on the due day, the same window as a weekly Quick View bar: a weekly metric is on pace when it has at least as many entries in that window as it has scheduled weekdays.
 
 - `buildWasLogged` in `src/utils/healthCompleteness.ts` is the one definition of "logged": given the tracked metrics and the three entry arrays, `wasLogged(id, day)` checks that day's entry of the metric's own type with `isMetricFilled`. The Dashboard header, `ActivityCalendar`, and the log page all build it this way.
 - `dayChipState(metrics, date, wasLogged)`: the metrics due on `date` are `metricsDueOn(metrics, date)`; a due metric is satisfied when it is not in `remainingToLog(metrics, date, wasLogged)`. Nothing due: "all"; none satisfied: "none"; all satisfied: "all"; otherwise "some".
-- Consequence: a weekly metric logged earlier in its week satisfies its later due day, on the calendar and the log page chip as well as in the header.
+- Consequence: a weekly metric logged in the 7 days before a due day satisfies that day, on the calendar and the log page chip as well as in the header.
+- A day with nothing due reads "all" (green), by Leslie's decision.
 - `ActivityCalendar` computes each day cell with `dayChipState`, receiving all three entry arrays. Its health-only `getChipState(entry, trackedMetricIds)` path and its competition-only branch go away if nothing else uses them.
 - The Dashboard gets its tracked metrics from `useTrackedMetrics` (the log page's hook; spans all three categories and skips ids that no longer resolve), replacing its own `HEALTH_DEFS` resolution.
 
 ### 3. Quick View card
 
-**Data.** New `buildPeriodSeries` in `src/charts/chartSeries.ts`: given a metric's type, id, entries, and schedule period, returns 7 slots `{ date, value | null }`, oldest first, where `date` is the period's last day and `value` is the latest entry in that period. Like the main chart, the last slot ends today, whatever the day, so cards and the main chart are comparable.
+**Data.** New `buildPeriodSeries` in `src/charts/chartSeries.ts`: given a metric's type, id, entries, and schedule period, returns 7 slots `{ date, value | null }`, oldest first, where `date` is the period's last day and `value` is the average of every entry in that period. Like the main chart, the last slot ends today, whatever the day, so cards and the main chart are comparable.
 - daily: the existing 7-day aligned series.
 - weekly: 7-day periods ending today.
 - monthly, yearly: month- and year-long periods ending on today's date (clamped to a shorter month's last day).
-- irregular: the main chart's one-year range ("All"), ending today, split into 7 equal periods.
+- irregular: the main chart's one-year range (`1y`), ending today, split into 7 equal periods.
+
+**Older entries for yearly cards.** `DataContext`'s live listeners hold the last 365 days, so a yearly card's six older bars would always be empty. `useOlderEntries` (in `DataContext.tsx`) reads, once per set of tracked yearly metrics, the docs from before that window that hold a value for one of them (`where(<metric field>, "!=", null)`, with the date checked in the client). Built-in health metrics are top-level fields; custom health metrics are under `customMetrics`, performance and competition under `metrics`. A single-field inequality uses Firestore's automatic index, so no index is added. The dashboard merges these entries into the Quick View inputs only; the main chart keeps the 365-day window.
 
 **Demo mode.** When demo mode is on (`useDemoMode()`), cards show generated sample data like the main chart. Daily: `generateDemoSeries(id, 7)`. Other cadences: the 7 period dates from `buildPeriodSeries`, with values from `generateDemoSeries(id, 7)` in order.
 
 **Card contents** (prototype `_qvCard`):
 - Icon (metric `Icon`, or `custom-metric.svg` fallback, as `DashboardChartCard` does) and name, clamped to 2 lines with the 2-line height always reserved.
-- Value pill: `computeAverage` over the 7 slots, formatted with `formatMetricValue`; "—" when fewer than 2 slots have data.
+- Value pill: `computeAverage` over the 7 slots, formatted with `formatMetricValue`; "—" when fewer than 2 slots have data. A yearly card shows its value from a single year of data, with no trend pill, since a second year takes a year to arrive.
 - Sparkline: `MetricSparkline` at 150x30 (reuses `Bars`, so met-goal / below-goal coloring matches the charts).
 - Trend pill: average of the first half of the data points vs the second half (prototype `_qvTrendChip`). Arrow = raw direction (▲/▼). Color class = improving (`up`) or worsening (`down`), where improving accounts for `config.lowerIsBetter` (Hydration: lower is better). `→ steady` when the change is under 1% of the axis span (`yTopRaw - yBottomRaw`). Magnitude = percent change in raw units, rounded. When the first-half average is 0 there is no meaningful percent change, so the pill shows only the arrow (▲ or ▼) and the summary omits the percent ("up over the last 7 days, improving"). Fewer than 2 points: "No data yet".
-- Cadence label (`.qv-cad` style), non-daily only: "Weekly · 7 wks", "Monthly · 7 mo", "Yearly · 7 yrs", "As needed · 1 yr". Left of the trend pill in the footer.
+- Scale label (`.qv-cad` style) on every card, naming what each bar spans, since a card's scale can differ from its neighbors' and the main chart's: "Days", "Weeks", "Months", "Years", and "Year" for as-needed (the whole card spans one year). Left of the trend pill in the footer.
 
 **Grid.** `QuickViewsGrid` renders tracked metrics that render a row (`metricRendersRow`, which excludes nominal customs) minus the main chart's selected metric, in tracked order. Empty: "Track metrics to see their trends here." (`.qv-empty`).
 
@@ -85,21 +88,23 @@ Lives in `tools/style-parity/`; run with `npm run parity -- <map>` (first map: `
 - **App.** A dev-only page, `parity.html` (a second Vite entry served by `npm run dev`, not part of the production build, which only bundles `index.html`), renders the real `QuickViewsGrid` with fixture data shaped like the prototype's demo values (so text lengths and widths are comparable), inside a `<main>` column with the app's global CSS. It loads no Firebase, auth, or contexts. The main chart card is not included: it requires a signed-in profile context, and its styles were ported in the original conversion; this story's parity scope is the Quick Views grid.
 - **Browser.** `playwright-core` (dev dependency) with `channel: "chrome"`, using the installed Chrome; no browser download.
 - **Maps.** `tools/style-parity/maps/<name>.mjs` lists element pairs: prototype selector, app selector (matching CSS-module class names, e.g. `[class*="qvName"]`, so no test-only attributes in shipped components), and an optional list of intentional differences, each with a reason.
-- **Checks.** For each pair, `getComputedStyle` on: font-family, font-size, font-weight, font-style, line-height, letter-spacing, text-transform, text-align, white-space, color, background-color, border widths/styles/colors, border-radius, padding, margin, gap, display, flex-direction, align-items, justify-content, align-self, overflow, -webkit-line-clamp, opacity, box-shadow; width and height within ±1px. Run at viewport widths 375 and 440.
+- **Checks.** For each pair, `getComputedStyle` on: font-family, font-size, font-weight, font-style, line-height, letter-spacing, text-transform, text-align, white-space, color, background-color, border widths/styles/colors, border-radius, padding, margin, gap, display, flex-direction, align-items, justify-content, align-self, overflow, -webkit-line-clamp, opacity, box-shadow; width and height within ±1px. Run at viewport widths 360 (the prototype's phone width, where widths are also checked), 375 and 440.
 - **Output.** A mismatch table in the terminal; side-by-side PNGs of each pair and of the whole grid in git-ignored `tools/style-parity/out/<name>/`. Non-zero exit on any mismatch not listed as intentional.
 - **Gate.** No styling task is done until the run is clean or every remaining difference is listed as intentional and approved by Leslie. Results and screenshots accompany the PR. The tool is run by hand, not in CI.
 
 ## Testing
 
 **Unit**
-- `buildPeriodSeries`: each cadence, periods ending today, period boundaries, shorter-month clamping, no data.
+- `buildPeriodSeries`: each cadence, periods ending today, period boundaries, shorter-month clamping, averaging within a period, no data.
+- `useOlderEntries`: per-metric field paths, keeps only entries before the listeners' window, no reads without yearly metrics.
 - Trend: up, down, steady, lower-is-better metric, zero first-half average (arrow, no percent), fewer than 2 points.
-- Cadence-to-range mapping.
+- Cadence-to-range mapping, including daily -> `7d`.
+- On-pace rule: entries in the 7 days ending on the due day, including one from the day before.
 - Shared completeness function: the log page's existing chip cases move with it and pass; new cases with performance and competition metrics due; a weekly metric logged earlier in its week reads "all" on its later due day.
 
 **Component**
-- `QuickViewsGrid`: excludes the selected metric, "No data yet", cadence label only on non-daily metrics, visually-hidden summary, empty state, demo-mode series for each cadence.
-- Dashboard: one chart card, no Performance/Competition sections; header counts due metrics from all categories; a day with health and performance due and filled reads "all" on the calendar; saved setting falls back `main` -> `health` and writes only `main`; selecting a monthly metric jumps the range to `6mo`.
+- `QuickViewsGrid`: excludes the selected metric, "No data yet", scale label on every card, yearly value from one year, visually-hidden summary, empty state, demo-mode series for each cadence.
+- Dashboard: one chart card, no Performance/Competition sections; header counts due metrics from all categories; a day with health and performance due and filled reads "all" on the calendar; saved metric falls back `main` -> `health` and writes only `main.metric`; the range follows the shown metric (a saved range is ignored, a manual pick is dropped on a metric change); a yearly card uses entries from before the one-year window.
 - Existing tests updated where their subject changes: `ActivityCalendar` (new inputs), `DashboardChartCard` (no `type`), and the DGT-92 `Dashboard.test.tsx` case, which must keep passing after the switch to `useTrackedMetrics`.
 
 **Style parity:** manual, results posted on the PR.

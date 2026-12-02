@@ -5,7 +5,7 @@ import { DashboardChartCard } from "./DashboardChartCard";
 import { CodapButton } from "./CodapButton";
 import { QuickViewsGrid, buildQuickViewItems } from "./QuickViewsGrid";
 import { useUser } from "../../contexts/UserContext";
-import { useData } from "../../contexts/DataContext";
+import { useData, useOlderEntries } from "../../contexts/DataContext";
 import { useDemoMode } from "../../contexts/DemoModeContext";
 import { metricRendersRow, useTrackedMetrics } from "../logs/useTrackedMetrics";
 import { metricsDueOn, remainingToLog } from "../../metrics/dueToday";
@@ -13,7 +13,7 @@ import { buildWasLogged } from "../../utils/healthCompleteness";
 import { capitalizeAthleteType, capitalizeGender } from "../../charts/chartSeries";
 import { useChartConfigSync } from "../../charts/metricChartConfig";
 import { DEFAULT_PROFILE_KEY } from "../../data/profileVariants";
-import { HISTORY, dateAtOffset } from "../../utils/dates";
+import { todayMidnight } from "../../utils/dates";
 import css from "./Dashboard.module.css";
 
 // Dashboard: activity calendar, today's log CTA, one main chart over every
@@ -54,24 +54,30 @@ export function Dashboard() {
 
   // Schedule-aware CTA over every category: the "Log N remaining" count
   // reflects only the metrics whose schedule makes them due today, and drops
-  // those already logged enough to keep pace this week (see metrics/dueToday).
-  // Because an entry on any day of the week counts toward pace, wasLogged is
-  // asked per day across the current week, not just today.
-  const today = dateAtOffset(HISTORY);
+  // those logged enough in the 7 days ending today (see metrics/dueToday).
+  const today = todayMidnight();
   const wasLogged = buildWasLogged(tracked, { healthEntries, performanceEntries, competitionEntries });
   const dueCount = metricsDueOn(tracked, today).length;
   const remainingCount = remainingToLog(tracked, today, wasLogged).length;
   const loggedOfDue = dueCount - remainingCount;
 
+  // Yearly cards reach back past the listeners' one-year window. Older
+  // entries fall outside every other card's periods, so all cards can share
+  // the combined arrays.
+  const older = useOlderEntries(tracked.filter((m) => m.schedule?.period === "yearly"));
   const quickViewItems = useMemo(
     () =>
       buildQuickViewItems(
         tracked.filter((m) => m.id !== selectedId),
-        { healthEntries, performanceEntries, competitionEntries },
+        {
+          healthEntries: [...older.healthEntries, ...healthEntries],
+          performanceEntries: [...older.performanceEntries, ...performanceEntries],
+          competitionEntries: [...older.competitionEntries, ...competitionEntries],
+        },
         profileKey,
         { demoMode },
       ),
-    [tracked, selectedId, healthEntries, performanceEntries, competitionEntries, profileKey, demoMode, overlayVersion],
+    [tracked, selectedId, older, healthEntries, performanceEntries, competitionEntries, profileKey, demoMode, overlayVersion],
   );
 
   // CTA copy, driven by the schedule-aware counts. Three states (matches
@@ -127,9 +133,6 @@ export function Dashboard() {
             competitionEntries={competitionEntries}
           />
           <hr className={css.sectionRule} aria-hidden="true" />
-          <div className={css.dashLogLabelRow}>
-            <span className={css.sectionCalToday}>Health Data</span>
-          </div>
           <DashLogHeader
             status={healthStatus}
             pre={healthPre}

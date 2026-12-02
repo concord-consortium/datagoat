@@ -34,11 +34,20 @@ describe("QuickViewsGrid", () => {
     expect(screen.getByText("—")).toBeTruthy();
   });
 
-  it("labels cadence only for non-daily metrics", () => {
+  it("labels each card with what its bars span", () => {
     const { rerender } = render(<QuickViewsGrid items={[item()]} />);
-    expect(screen.queryByText(/·/)).toBeNull();
+    expect(screen.getByText("Days")).toBeTruthy();
     rerender(<QuickViewsGrid items={[item({ period: "weekly" })]} />);
-    expect(screen.getByText("Weekly · 7 wks")).toBeTruthy();
+    expect(screen.getByText("Weeks")).toBeTruthy();
+    rerender(<QuickViewsGrid items={[item({ period: "irregular" })]} />);
+    expect(screen.getByText("Year")).toBeTruthy();
+  });
+
+  it("shows a yearly card's value from a single year, without a trend", () => {
+    render(<QuickViewsGrid items={[item({ period: "yearly", series: series(null, null, null, null, null, null, 80) })]} />);
+    expect(screen.getByText("80%")).toBeTruthy();
+    expect(screen.queryByText("No data yet")).toBeNull();
+    expect(screen.getByText("Sleep Efficiency: average 80%, no trend yet")).toBeTruthy();
   });
 
   it("gives each card a visually-hidden summary", () => {

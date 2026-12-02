@@ -3,7 +3,8 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { TimeRangePicker, rangeForPeriod, type TimeRangeKey } from "./TimeRangePicker";
+import { TimeRangePicker } from "./TimeRangePicker";
+import type { TimeRangeKey } from "../../charts/timeRanges";
 
 // The picker is implemented as a role="group" of aria-pressed toggle
 // buttons (NOT a radiogroup), so the keyboard contract is the default
@@ -82,15 +83,5 @@ describe("TimeRangePicker", () => {
     expect(document.activeElement).toBe(buttons[1]);
     await user.tab();
     expect(document.activeElement).toBe(buttons[2]);
-  });
-});
-
-describe("rangeForPeriod", () => {
-  it("maps each cadence to a range that shows several entries", () => {
-    expect(rangeForPeriod("daily")).toBeUndefined();
-    expect(rangeForPeriod("weekly")).toBe("3mo");
-    expect(rangeForPeriod("monthly")).toBe("6mo");
-    expect(rangeForPeriod("yearly")).toBe("1y");
-    expect(rangeForPeriod("irregular")).toBe("1y");
   });
 });

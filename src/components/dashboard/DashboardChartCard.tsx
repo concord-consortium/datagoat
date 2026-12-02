@@ -2,14 +2,8 @@ import { useState } from "react";
 import CustomMetricIcon from "@/icons/custom-metric.svg?react";
 import { MetricChart } from "../../charts/MetricChart";
 import { SelectField } from "../form/SelectField";
-import {
-  TimeRangePicker,
-  TIME_RANGE_DAYS,
-  rangeDescriptionPhrase,
-  rangeForPeriod,
-  type TimeRangeKey,
-} from "./TimeRangePicker";
-import type { DashboardChartSettings } from "../../types/profile";
+import { TimeRangePicker, rangeDescriptionPhrase } from "./TimeRangePicker";
+import { TIME_RANGE_DAYS, rangeForPeriod, type TimeRangeKey } from "../../charts/timeRanges";
 import type {
   CompetitionEntry,
   HealthEntry,
@@ -32,16 +26,6 @@ import { useChartSeries } from "../../charts/useChartSeries";
 import { useDemoMode } from "../../contexts/DemoModeContext";
 import type { TrackedMetric } from "../logs/useTrackedMetrics";
 import css from "./DashboardChartCard.module.css";
-
-// Narrow a persisted range string (stored loosely as `string` on the
-// profile doc) back to a TimeRangeKey, ignoring stale/unknown values
-// from an older build so the card falls back to the default.
-function isTimeRangeKey(value: string | undefined): value is TimeRangeKey {
-  // Own-property check, not `in`: `in` would accept inherited keys like
-  // "toString"/"constructor", and TIME_RANGE_DAYS["toString"] is a
-  // function, not a day count - which would break chart slicing.
-  return value !== undefined && Object.hasOwn(TIME_RANGE_DAYS, value);
-}
 
 interface DashboardChartCardProps {
   tracked: TrackedMetric[];
@@ -78,35 +62,21 @@ export function DashboardChartCard({
     ? `${capitalizeGender(profile.gender)}/${capitalizeAthleteType(profile.athleteType)}`
     : DEFAULT_PROFILE_KEY;
 
-  // Seed the range from the persisted profile doc so it survives
-  // reload. ProtectedRoute guarantees the profile is loaded before the
-  // dashboard mounts, so this initializer sees the saved value on first
-  // render. An unknown range string falls back to "7d".
-  const savedChart = profile?.dashboardCharts?.main ?? profile?.dashboardCharts?.health;
-  const [range, setRange] = useState<TimeRangeKey>(
-    isTimeRangeKey(savedChart?.range) ? savedChart.range : "7d",
-  );
   const demoMode = useDemoMode();
 
   // metric is undefined when nothing is tracked - handled by the
   // empty-state return below.
   const metric = tracked.find((m) => m.id === selectedMetricId);
 
-  // Persist this card's pick to the profile doc. Fire-and-forget,
-  // matching the metric-toggle writes on /setup/tracking: the pick is
-  // already applied in local and parent state, so a failed write only costs
-  // persistence across reloads, not the current interaction.
-  //
-  // Writes only `main`, built from live props and state (the profile snapshot
-  // lags a round-trip, so sourcing from it could write back a stale pick).
-  // Older per-section keys are left untouched.
-  const persistChart = (patch: DashboardChartSettings) => {
-    void updateProfile({
-      dashboardCharts: {
-        main: { metric: metric?.id, range, ...patch },
-      },
-    });
-  };
+  // The range is exploratory and never saved: each metric opens at the
+  // range that fits its cadence, and a manual pick lasts until the metric
+  // changes.
+  const [picked, setPicked] = useState<{ metricId: string; range: TimeRangeKey } | null>(null);
+  const range: TimeRangeKey =
+    picked && picked.metricId === metric?.id
+      ? picked.range
+      : rangeForPeriod(metric?.schedule?.period ?? "daily");
+
 
   const series = useChartSeries({
     type: metric?.type ?? "health",
@@ -168,11 +138,10 @@ export function DashboardChartCard({
             value={metric.id}
             onChange={(e) => {
               const nextId = e.target.value;
-              const next = tracked.find((m) => m.id === nextId);
-              const jump = next?.schedule ? rangeForPeriod(next.schedule.period) : undefined;
               onSelect(nextId);
-              if (jump) setRange(jump);
-              persistChart({ metric: nextId, ...(jump ? { range: jump } : {}) });
+              // Fire-and-forget like the /setup/tracking toggles: a failed
+              // write only loses the pick across reloads. Older keys stay.
+              void updateProfile({ dashboardCharts: { main: { metric: nextId } } });
             }}
           />
         </div>
@@ -190,10 +159,7 @@ export function DashboardChartCard({
       />
       <TimeRangePicker
         value={range}
-        onChange={(next) => {
-          setRange(next);
-          persistChart({ range: next });
-        }}
+        onChange={(next) => setPicked({ metricId: metric.id, range: next })}
         ariaLabel={`${metric.name} time range`}
       />
     </div>

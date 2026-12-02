@@ -3,11 +3,10 @@ import { Navigate, useParams } from "react-router-dom";
 import { MetricChart } from "./MetricChart";
 import {
   TimeRangePicker,
-  TIME_RANGE_DAYS,
   rangeLabel,
   rangeDescriptionPhrase,
-  type TimeRangeKey,
 } from "../components/dashboard/TimeRangePicker";
+import { TIME_RANGE_DAYS, type TimeRangeKey } from "./timeRanges";
 import { HEALTH_METRICS } from "../metrics/healthMetrics";
 import { COMPETITION_METRICS } from "../metrics/competitionMetrics";
 import { PERFORMANCE_METRICS } from "../metrics/performanceMetrics";

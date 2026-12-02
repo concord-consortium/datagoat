@@ -277,10 +277,9 @@ describe("DashboardChartCard", () => {
   });
 });
 
-// DGT-64: the dashboard should remember which graph (metric) and time
-// range the user picked per section, restoring them on reload and
-// persisting changes to the profile doc.
-describe("DashboardChartCard - persisted graph picks (DGT-64)", () => {
+// The metric pick is saved to the profile; the range is exploratory and
+// follows the shown metric's cadence.
+describe("DashboardChartCard - metric pick and range", () => {
   let resetProfile: (() => void) | null = null;
 
   beforeEach(() => {
@@ -299,98 +298,48 @@ describe("DashboardChartCard - persisted graph picks (DGT-64)", () => {
     return pressed?.textContent?.trim().split(" ")[0] ?? "";
   }
 
-  it("restores the persisted time range instead of defaulting to 7d", () => {
-    resetProfile = setProfile({
-      dashboardCharts: { health: { range: "30d" } },
-    });
-    const { container } = render(
-      <Card
-        tracked={trackedOf("health", ["hydration"])}
-        healthEntries={[]}
-        performanceEntries={[]}
-        competitionEntries={[]}
-      />,
-    );
-    expect(getActiveRange(container)).toBe("30d");
-  });
-
-  it("ignores an unknown persisted range and falls back to 7d", () => {
-    resetProfile = setProfile({
-      dashboardCharts: { health: { range: "bogus" } },
-    });
-    const { container } = render(
-      <Card
-        tracked={trackedOf("health", ["hydration"])}
-        healthEntries={[]}
-        performanceEntries={[]}
-        competitionEntries={[]}
-      />,
-    );
-    expect(getActiveRange(container)).toBe("7d");
-  });
-
-  it("rejects an Object.prototype key as a persisted range (own-property guard)", () => {
-    // "toString" is inherited on every object, so an `in` check would
-    // wrongly accept it; TIME_RANGE_DAYS["toString"] is a function, not
-    // a day count. Must fall back to 7d.
-    resetProfile = setProfile({
-      dashboardCharts: { health: { range: "toString" } },
-    });
-    const { container } = render(
-      <Card
-        tracked={trackedOf("health", ["hydration"])}
-        healthEntries={[]}
-        performanceEntries={[]}
-        competitionEntries={[]}
-      />,
-    );
-    expect(getActiveRange(container)).toBe("7d");
-  });
-
-  it("persists the metric pick to the profile when the dropdown changes", async () => {
-    const user = userEvent.setup();
-    const { container } = render(
-      <Card
-        tracked={trackedOf("health", ["hydration", "sleepTime"])}
-        healthEntries={[]}
-        performanceEntries={[]}
-        competitionEntries={[]}
-      />,
-    );
-    await user.selectOptions(getSelect(container), "sleepTime");
-    // The write carries the full section (both picks from live local
-    // state), so the sibling range "7d" rides along with the new metric.
-    expect(ctx.updateProfile).toHaveBeenCalledWith({
-      dashboardCharts: { main: { metric: "sleepTime", range: "7d" } },
-    });
-  });
-
-  it("persists the time-range pick to the profile when a range button is clicked", async () => {
-    const user = userEvent.setup();
-    const { container } = render(
-      <Card
-        tracked={trackedOf("health", ["hydration"])}
-        healthEntries={[]}
-        performanceEntries={[]}
-        competitionEntries={[]}
-      />,
-    );
+  function clickRange(container: HTMLElement, key: string) {
     const btn = within(container)
       .getAllByRole("button")
-      .find((b) => b.textContent?.startsWith("30d"));
-    if (!btn) throw new Error("30d range button not found");
-    await user.click(btn);
-    expect(ctx.updateProfile).toHaveBeenCalledWith({
-      dashboardCharts: { main: { metric: "hydration", range: "30d" } },
-    });
+      .find((b) => b.textContent?.startsWith(key));
+    if (!btn) throw new Error(`${key} range button not found`);
+    return userEvent.setup().click(btn);
+  }
+
+  const monthlyLeanMass = () => ({
+    ...trackedOf("health", ["leanMass"])[0],
+    schedule: { period: "monthly" as const },
   });
 
-  it("preserves the section's other pick when persisting a change", async () => {
-    // A pre-existing persisted range must survive a metric change (and
-    // vice versa) - the write merges into the section's existing pick.
+  it("ignores a saved range and opens at the metric's own range", () => {
     resetProfile = setProfile({
-      dashboardCharts: { health: { range: "30d" } },
+      dashboardCharts: { main: { metric: "hydration", range: "30d" } },
     });
+    const { container } = render(
+      <Card
+        tracked={trackedOf("health", ["hydration"])}
+        healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
+      />,
+    );
+    expect(getActiveRange(container)).toBe("7d");
+  });
+
+  it("opens a less-than-daily first metric at its cadence's range", () => {
+    const { container } = render(
+      <Card
+        initialMetric="leanMass"
+        tracked={[monthlyLeanMass()]}
+        healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
+      />,
+    );
+    expect(getActiveRange(container)).toBe("6mo");
+  });
+
+  it("saves only the metric when the dropdown changes", async () => {
     const user = userEvent.setup();
     const { container } = render(
       <Card
@@ -402,30 +351,41 @@ describe("DashboardChartCard - persisted graph picks (DGT-64)", () => {
     );
     await user.selectOptions(getSelect(container), "sleepTime");
     expect(ctx.updateProfile).toHaveBeenCalledWith({
-      dashboardCharts: { main: { range: "30d", metric: "sleepTime" } },
+      dashboardCharts: { main: { metric: "sleepTime" } },
     });
   });
 
-  it("reads the range from main before health and writes only main", async () => {
-    // Which saved metric wins is the dashboard's call, tested there.
+  it("does not save a range pick, and drops it when the metric changes", async () => {
     const user = userEvent.setup();
-    resetProfile = setProfile({
-      dashboardCharts: { main: { metric: "sleepTime", range: "2w" }, health: { metric: "hydration", range: "30d" } },
-    });
     const { container } = render(
       <Card
-        initialMetric="sleepTime"
         tracked={trackedOf("health", ["hydration", "sleepTime"])}
         healthEntries={[]}
         performanceEntries={[]}
         competitionEntries={[]}
       />,
     );
-    expect(getActiveRange(container)).toBe("2w");
+    await clickRange(container, "30d");
+    expect(getActiveRange(container)).toBe("30d");
+    expect(ctx.updateProfile).not.toHaveBeenCalled();
+    await user.selectOptions(getSelect(container), "sleepTime");
+    expect(getActiveRange(container)).toBe("7d");
+  });
+
+  it("moves to each metric's range when switching between cadences", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <Card
+        tracked={[...trackedOf("health", ["hydration"]), monthlyLeanMass()]}
+        healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
+      />,
+    );
+    await user.selectOptions(getSelect(container), "leanMass");
+    expect(getActiveRange(container)).toBe("6mo");
     await user.selectOptions(getSelect(container), "hydration");
-    expect(ctx.updateProfile).toHaveBeenLastCalledWith({
-      dashboardCharts: { main: { metric: "hydration", range: "2w" } },
-    });
+    expect(getActiveRange(container)).toBe("7d");
   });
 
   it("lists metrics from every category in one dropdown", () => {
@@ -435,42 +395,6 @@ describe("DashboardChartCard - persisted graph picks (DGT-64)", () => {
     );
     const labels = Array.from(getSelect(container).options).map((o) => o.textContent);
     expect(labels).toEqual(["Urine Color", expect.stringMatching(/Goals/)]);
-  });
-
-  it("jumps the range when a monthly metric is picked, and saves it", async () => {
-    const user = userEvent.setup();
-    const monthly = { ...trackedOf("health", ["leanMass"])[0], schedule: { period: "monthly" as const } };
-    const { container } = render(
-      <Card
-        tracked={[...trackedOf("health", ["hydration"]), monthly]}
-        healthEntries={[]}
-        performanceEntries={[]}
-        competitionEntries={[]}
-      />,
-    );
-    await user.selectOptions(getSelect(container), "leanMass");
-    expect(getActiveRange(container)).toBe("6mo");
-    expect(ctx.updateProfile).toHaveBeenLastCalledWith({
-      dashboardCharts: { main: { metric: "leanMass", range: "6mo" } },
-    });
-  });
-
-  it("leaves the range alone when a daily metric is picked", async () => {
-    resetProfile = setProfile({ dashboardCharts: { main: { range: "30d" } } });
-    const user = userEvent.setup();
-    const { container } = render(
-      <Card
-        tracked={trackedOf("health", ["hydration", "sleepTime"])}
-        healthEntries={[]}
-        performanceEntries={[]}
-        competitionEntries={[]}
-      />,
-    );
-    await user.selectOptions(getSelect(container), "sleepTime");
-    expect(getActiveRange(container)).toBe("30d");
-    expect(ctx.updateProfile).toHaveBeenLastCalledWith({
-      dashboardCharts: { main: { metric: "sleepTime", range: "30d" } },
-    });
   });
 
   it("reports a pick to the parent through onSelect", async () => {
@@ -488,34 +412,5 @@ describe("DashboardChartCard - persisted graph picks (DGT-64)", () => {
     );
     await user.selectOptions(getSelect(container), "sleepTime");
     expect(onSelect).toHaveBeenCalledWith("sleepTime");
-  });
-
-  it("sources the sibling pick from live local state, not the stale snapshot", async () => {
-    // Regression for the metric-then-range race: updateProfile does not
-    // optimistically update loadState.profile, so a second change before
-    // the snapshot lands must still carry the first change. Because the
-    // mock never feeds the write back into ctx.loadState, `savedChart`
-    // stays empty across both changes - so if the range write sourced
-    // its sibling from savedChart it would omit/clobber the metric. It
-    // must instead come from live local state (the just-picked metric).
-    const user = userEvent.setup();
-    const { container } = render(
-      <Card
-        tracked={trackedOf("health", ["hydration", "sleepTime"])}
-        healthEntries={[]}
-        performanceEntries={[]}
-        competitionEntries={[]}
-      />,
-    );
-    await user.selectOptions(getSelect(container), "sleepTime");
-    const btn = within(container)
-      .getAllByRole("button")
-      .find((b) => b.textContent?.startsWith("30d"));
-    if (!btn) throw new Error("30d range button not found");
-    await user.click(btn);
-    // The range write must preserve the just-picked metric "sleepTime".
-    expect(ctx.updateProfile).toHaveBeenLastCalledWith({
-      dashboardCharts: { main: { metric: "sleepTime", range: "30d" } },
-    });
   });
 });

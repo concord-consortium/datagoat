@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import type { ProfileLoadState, UserProfile } from "../../types/profile";
 import type { DataLoadState, HealthEntry, PerformanceEntry } from "../../types/data";
 import type { MetricSchedule } from "../../types/metricSchedule";
-import { HISTORY, dateAtOffset, toISO } from "../../utils/dates";
+import { HISTORY, dateAtOffset, isoAtDaysAgo, toISO } from "../../utils/dates";
 
 const PROFILE: UserProfile = {
   version: 1,
@@ -33,6 +33,8 @@ const ctx = vi.hoisted(() => ({
   chartCards: [] as ChartCardProps[],
   gridRenders: [] as string[][],
   getOverride: (() => undefined) as (id: string) => { schedule?: MetricSchedule } | undefined,
+  olderHealth: [] as HealthEntry[],
+  olderRequests: [] as string[][],
 }));
 
 vi.mock("../../contexts/UserContext", () => ({ useUser: () => ({ loadState: ctx.loadState }) }));
@@ -42,6 +44,10 @@ vi.mock("../../contexts/DataContext", () => ({
     performance: ctx.performance,
     competition: { status: "loaded", entries: [] },
   }),
+  useOlderEntries: (metrics: Array<{ id: string }>) => {
+    ctx.olderRequests.push(metrics.map((m) => m.id));
+    return { healthEntries: ctx.olderHealth, performanceEntries: [], competitionEntries: [] };
+  },
 }));
 vi.mock("../../contexts/CustomMetricsContext", () => ({
   useCustomMetrics: () => ({ metrics: [] }),
@@ -84,6 +90,8 @@ beforeEach(() => {
   ctx.chartCards = [];
   ctx.gridRenders = [];
   ctx.getOverride = () => undefined;
+  ctx.olderHealth = [];
+  ctx.olderRequests = [];
 });
 
 describe("Dashboard", () => {
@@ -206,5 +214,21 @@ describe("Dashboard", () => {
     ctx.getOverride = (id: string) => overrides[id as keyof typeof overrides];
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
     expect(screen.getByText("2 metrics")).toBeTruthy();
+  });
+
+  it("gives yearly cards the entries from before the one-year window", () => {
+    ctx.loadState = {
+      status: "loaded",
+      profile: { ...PROFILE, trackedHealthMetrics: ["hydration", "leanMass"] },
+    } as ProfileLoadState;
+    const overrides = { leanMass: { schedule: { period: "yearly" as const } } };
+    ctx.getOverride = (id: string) => overrides[id as keyof typeof overrides];
+    ctx.olderHealth = [
+      { version: 1, date: isoAtDaysAgo(800), leanMass: 140, availability: {} },
+      { version: 1, date: isoAtDaysAgo(400), leanMass: 150, availability: {} },
+    ] as HealthEntry[];
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(ctx.olderRequests.at(-1)).toEqual(["leanMass"]);
+    expect(screen.getByText(/^Lean Mass: average 145/)).toBeTruthy();
   });
 });

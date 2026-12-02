@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { ChartDataTable } from "./ChartDataTable";
 import { MetricBarChart } from "./MetricBarChart";
-import type { TimeRangeKey } from "../components/dashboard/TimeRangePicker";
+import type { TimeRangeKey } from "./timeRanges";
 import css from "./MetricChart.module.css";
 
 // Final prop API for the chart. The `description` prop is composed by the

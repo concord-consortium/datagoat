@@ -159,7 +159,7 @@ describe("ActivityCalendar", () => {
     expect(container.textContent).toMatch(/\(today\): all metrics logged/);
   });
 
-  it("a weekly metric logged early in its week reads 'all' on its later due day", () => {
+  it("a weekly metric logged in the days before a due day reads 'all' on it", () => {
     // A Wednesday 7-13 days back, so its Monday is in the window too.
     const wed = Array.from({ length: 7 }, (_, i) => dateAtOffset(HISTORY - 7 - i)).find((d) => d.getDay() === 3)!;
     const mon = new Date(wed.getFullYear(), wed.getMonth(), wed.getDate() - 2);

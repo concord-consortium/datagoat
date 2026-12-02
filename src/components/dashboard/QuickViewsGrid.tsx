@@ -26,11 +26,14 @@ export interface QuickViewItem {
   goalRaw?: number;
 }
 
-const CADENCE_LABEL: Partial<Record<SchedulePeriod, string>> = {
-  weekly: "Weekly · 7 wks",
-  monthly: "Monthly · 7 mo",
-  yearly: "Yearly · 7 yrs",
-  irregular: "As needed · 1 yr",
+// What each bar spans, since a card's scale can differ from its neighbors'
+// and the main chart's. An as-needed card spans one year in all.
+const SCALE_LABEL: Record<SchedulePeriod, string> = {
+  daily: "Days",
+  weekly: "Weeks",
+  monthly: "Months",
+  yearly: "Years",
+  irregular: "Year",
 };
 
 const SPAN_PHRASE: Record<SchedulePeriod, string> = {
@@ -70,7 +73,9 @@ function demoSeries(metricId: string, real: QuickViewItem["series"]): QuickViewI
 function QuickViewCard({ item }: { item: QuickViewItem }) {
   const config = getMetricChartConfig(item.id);
   const points = item.series.filter((d) => d.value !== null).length;
-  const average = points >= 2 ? computeAverage(item.series, { nullsCountAsZero: config.nullsCountAsZero }) : undefined;
+  // A yearly card takes years to reach two bars, so one is enough for a value.
+  const onlyValue = item.period === "yearly" && points === 1;
+  const average = points >= 2 || onlyValue ? computeAverage(item.series, { nullsCountAsZero: config.nullsCountAsZero }) : undefined;
   const value = average === undefined ? "—" : formatMetricValue(item.id, average);
   const trend = computeTrend(item.series, config);
   const Icon = item.Icon ?? CustomMetricIcon;
@@ -81,11 +86,10 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
     trend.kind === "none" ? "No data yet" : trend.kind === "steady" ? "→ steady" : withPct(trend.arrow);
   const trendSummary =
     trend.kind === "none"
-      ? "no data yet"
+      ? (onlyValue ? "no trend yet" : "no data yet")
       : trend.kind === "steady"
         ? `steady over ${SPAN_PHRASE[item.period]}`
         : `${withPct(trend.arrow === "▲" ? "up" : "down")} over ${SPAN_PHRASE[item.period]}, ${trend.kind === "better" ? "improving" : "worsening"}`;
-  const cadence = CADENCE_LABEL[item.period];
 
   return (
     <div className={css.qvCard}>
@@ -103,17 +107,19 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
         <MetricSparkline metricId={item.id} data={item.series} goalRaw={item.goalRaw} width={150} height={30} stretch />
       </span>
       <span className={css.qvFoot} aria-hidden="true">
-        {cadence && <span className={css.qvCad}>{cadence}</span>}
-        <span
-          className={clsx(
-            css.qvTrend,
-            trend.kind === "better" && css.up,
-            trend.kind === "worse" && css.down,
-            (trend.kind === "steady" || trend.kind === "none") && css.flat,
-          )}
-        >
-          {trendText}
-        </span>
+        <span className={css.qvCad}>{SCALE_LABEL[item.period]}</span>
+        {!onlyValue && (
+          <span
+            className={clsx(
+              css.qvTrend,
+              trend.kind === "better" && css.up,
+              trend.kind === "worse" && css.down,
+              (trend.kind === "steady" || trend.kind === "none") && css.flat,
+            )}
+          >
+            {trendText}
+          </span>
+        )}
       </span>
     </div>
   );

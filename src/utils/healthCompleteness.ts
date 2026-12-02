@@ -35,8 +35,8 @@ export function buildWasLogged(metrics: DayMetric[], entries: LoggedEntries): Wa
 
 // Completeness for one date across every category, by the same on-pace rule
 // as the dashboard's "Log N metrics" header: a due metric is satisfied when
-// it is not still remaining that day, so a weekly metric logged earlier in
-// its week satisfies a later due day. "all" when every due metric is
+// it is not still remaining that day, so a weekly metric logged in the 7 days
+// before a due day satisfies it. "all" when every due metric is
 // satisfied (or nothing is due), "some" when at least one is, else "none".
 export function dayChipState(metrics: DayMetric[], date: Date, wasLogged: WasLogged): ChipState {
   const due = metricsDueOn(metrics, date).length;

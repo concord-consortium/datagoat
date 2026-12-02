@@ -282,14 +282,14 @@ describe("buildPeriodSeries", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("weekly: 7 seven-day periods ending today, oldest first, latest entry per period", () => {
+  it("weekly: 7 seven-day periods ending today, oldest first, average of each period", () => {
     const out = buildPeriodSeries(
       periodArgs([perf("2026-11-23", 5.1), perf("2026-11-24", 5.0), perf("2026-11-10", 5.4)], "weekly"),
     );
     expect(out.map((d) => d.date)).toEqual([
       "2026-10-14", "2026-10-21", "2026-10-28", "2026-11-04", "2026-11-11", "2026-11-18", "2026-11-25",
     ]);
-    expect(out.map((d) => d.value)).toEqual([null, null, null, null, 5.4, null, 5.0]);
+    expect(out.map((d) => d.value)).toEqual([null, null, null, null, 5.4, null, 5.05]);
   });
 
   it("weekly: a period's last day is in it, the next day starts the next period", () => {
@@ -327,6 +327,13 @@ describe("buildPeriodSeries", () => {
     );
     expect(out.map((d) => d.date)).toEqual([313, 261, 209, 156, 104, 52, 0].map(isoAtDaysAgo));
     expect(out.map((d) => d.value)).toEqual([5.6, null, null, null, null, null, 5.3]);
+  });
+
+  it("irregular: a bar averages every entry in its period", () => {
+    const out = buildPeriodSeries(
+      periodArgs([perf(isoAtDaysAgo(14), 4), perf(isoAtDaysAgo(7), 6), perf(isoAtDaysAgo(0), 5)], "irregular"),
+    );
+    expect(out[6].value).toBe(5);
   });
 
   it("daily: the 7 days ending today", () => {

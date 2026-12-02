@@ -3,8 +3,8 @@ import type {
   HealthEntry,
   PerformanceEntry,
 } from "../types/data";
-import { HISTORY, dateAtOffset, daysAgoFromISO, isoAtDaysAgo, toISO } from "../utils/dates";
-import { TIME_RANGE_DAYS } from "../components/dashboard/TimeRangePicker";
+import { daysAgoFromISO, isoAtDaysAgo, toISO, todayMidnight } from "../utils/dates";
+import { TIME_RANGE_DAYS } from "./timeRanges";
 import type { SchedulePeriod } from "../types/metricSchedule";
 import { PROFILE_CHART_GOALS } from "../data/profileVariants";
 import {
@@ -274,8 +274,8 @@ function periodEnd(period: Exclude<SchedulePeriod, "daily">, today: Date, k: num
 }
 
 // Seven slots for a Quick View card, oldest first, ending today like the
-// main chart: one period of the metric's cadence each, holding that
-// period's latest entry and keyed by the period's last day.
+// main chart: one period of the metric's cadence each, holding the average
+// of that period's entries and keyed by the period's last day.
 export function buildPeriodSeries(
   args: PeriodSeriesArgs,
 ): Array<{ date: string; value: number | null }> {
@@ -284,13 +284,13 @@ export function buildPeriodSeries(
 
   const valueByDate = metricValuesByDate(args);
   const dates = [...valueByDate.keys()].sort();
-  const today = dateAtOffset(HISTORY);
+  const today = todayMidnight();
   return Array.from({ length: QUICK_VIEW_SLOTS }, (_, i) => {
     const k = QUICK_VIEW_SLOTS - 1 - i;
     const end = toISO(periodEnd(period, today, k));
     const after = toISO(periodEnd(period, today, k + 1));
-    const latest = dates.filter((d) => d > after && d <= end).at(-1);
-    return { date: end, value: latest === undefined ? null : valueByDate.get(latest)! };
+    const values = dates.filter((d) => d > after && d <= end).map((d) => valueByDate.get(d)!);
+    return { date: end, value: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null };
   });
 }
 

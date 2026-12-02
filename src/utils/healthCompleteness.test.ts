@@ -57,7 +57,7 @@ describe("dayChipState", () => {
     expect(chip([weeklyWed], WED, none)).toBe("none");
   });
 
-  it("a weekly metric logged earlier in its week satisfies its later due day", () => {
+  it("a weekly metric logged in the days before a due day satisfies it", () => {
     const monday = perf({ verticalJump: 20 });
     monday.date = "2026-11-23";
     expect(chip([weeklyWed], WED, { ...none, performance: monday })).toBe("all");

@@ -195,7 +195,7 @@ The `type: "line" | "bar"` prop on `MetricChart` already exists; `type === "line
 
 Like the main chart, Quick View cards end today. Each covers the last 7 periods of the metric's cadence counted back from today, not calendar weeks or months; an as-needed metric's card splits the main chart's one-year range into 7 periods. Each bar is the average of the entries in its period (`buildPeriodSeries`), and the trend's color follows the metric's goal direction (`computeTrend`). Yearly cards reach back past the live listeners' 365-day window through `useOlderEntries` in [DataContext](src/contexts/DataContext.tsx), a one-time query for the docs that hold each tracked yearly metric.
 
-The activity calendar, the "Log N metrics" header and the log page's "Data entered" chip share one completeness rule in [healthCompleteness.ts](src/utils/healthCompleteness.ts): `buildWasLogged` defines "logged" across all categories, and `dayChipState` applies the schedule-aware on-pace rule from [dueToday.ts](src/metrics/dueToday.ts), which counts a weekly metric's entries in the 7 days ending on each due day.
+The activity calendar, the "Log N metrics" header and the log page's "Data entered" chip share one completeness rule in [healthCompleteness.ts](src/utils/healthCompleteness.ts): `buildWasLogged` defines "logged" across all categories, and `dayChipState` applies the schedule-aware on-pace rule from [dueToday.ts](src/metrics/dueToday.ts), under which a due day is done by an entry on it or since the previous due day, or, for a weekly metric, by a full week's entries in the 7 days ending then.
 
 ## PWA / service worker
 

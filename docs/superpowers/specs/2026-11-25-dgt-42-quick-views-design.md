@@ -48,7 +48,7 @@ Top to bottom: coach card, activity calendar, log header (now all-category, see 
 
 ### 2. One completeness model
 
-The calendar, the "Log N metrics" header, and the log page chip all use the header's on-pace rule (`src/metrics/dueToday.ts`), so they always agree. The rule counts entries in the 7 days ending on the due day, the same window as a weekly Quick View bar: a weekly metric is on pace when it has at least as many entries in that window as it has scheduled weekdays.
+The calendar, the "Log N metrics" header, and the log page chip all use the header's on-pace rule (`src/metrics/dueToday.ts`), so they always agree. A due day is done by an entry on it or on any day since the previous due day, so logging on a due day always counts and a missed day never carries forward. A weekly metric is also done once the 7 days ending on the due day hold a full week's entries, so logging ahead counts (decided with Leslie after review).
 
 - `buildWasLogged` in `src/utils/healthCompleteness.ts` is the one definition of "logged": given the tracked metrics and the three entry arrays, `wasLogged(id, day)` checks that day's entry of the metric's own type with `isMetricFilled`. The Dashboard header, `ActivityCalendar`, and the log page all build it this way.
 - `dayChipState(metrics, date, wasLogged)`: the metrics due on `date` are `metricsDueOn(metrics, date)`; a due metric is satisfied when it is not in `remainingToLog(metrics, date, wasLogged)`. Nothing due: "all"; none satisfied: "none"; all satisfied: "all"; otherwise "some".
@@ -101,7 +101,7 @@ Lives in `tools/style-parity/`; run with `npm run parity -- <map>` (first map: `
 - `useOlderEntries`: per-metric field paths, keeps only entries before the listeners' window, no reads without yearly metrics.
 - Trend: up, down, steady, lower-is-better metric, zero first-half average (arrow, no percent), fewer than 2 points.
 - Cadence-to-range mapping, including daily -> `7d`.
-- On-pace rule: entries in the 7 days ending on the due day, including one from the day before.
+- On-pace rule: an entry since the previous due day (including the day before), a user's first week, a missed day not carrying forward, and a full week logged ahead.
 - Shared completeness function: the log page's existing chip cases move with it and pass; new cases with performance and competition metrics due; a weekly metric logged earlier in its week reads "all" on its later due day.
 
 **Component**

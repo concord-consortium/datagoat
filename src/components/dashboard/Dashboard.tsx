@@ -54,7 +54,7 @@ export function Dashboard() {
 
   // Schedule-aware CTA over every category: the "Log N remaining" count
   // reflects only the metrics whose schedule makes them due today, and drops
-  // those logged enough in the 7 days ending today (see metrics/dueToday).
+  // those already logged (see metrics/dueToday).
   const today = todayMidnight();
   const wasLogged = buildWasLogged(tracked, { healthEntries, performanceEntries, competitionEntries });
   const dueCount = metricsDueOn(tracked, today).length;

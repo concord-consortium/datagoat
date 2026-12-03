@@ -164,8 +164,9 @@ describe("metricsDueOn", () => {
   });
 });
 
-// remainingToLog is history-aware: on a scheduled day, a weekly metric only
-// remains if it has fewer entries than scheduled days in the 7 days ending then.
+// remainingToLog is history-aware: a scheduled day is done by an entry since
+// the previous scheduled day, or, for weekly, a full week's entries in the 7
+// days ending then.
 describe("remainingToLog", () => {
   it("counts a daily metric as remaining until it is logged that day", () => {
     const metrics = [
@@ -217,18 +218,28 @@ describe("remainingToLog", () => {
 
   it("does not nag on a scheduled day when entries are on pace", () => {
     const metrics = [mk("hydration", { period: "weekly", count: 3 })]; // Mon/Wed/Fri
-    // Entered the previous Friday, Monday and Tuesday: 3 entries in the 7 days
-    // ending Wednesday, which hold 3 scheduled days (Fri, Mon, Wed).
-    const wasLogged = loggedOn(
-      "hydration@2026-07-03",
-      "hydration@2026-07-06",
-      "hydration@2026-07-07",
-    );
+    // Entered Monday and Tuesday: Tuesday's entry covers Wednesday.
+    const wasLogged = loggedOn("hydration@2026-07-06", "hydration@2026-07-07");
     expect(remainingToLog(metrics, WED, wasLogged)).toEqual([]);
-    // By Friday the previous Friday has left the window: 2 of 3.
+    // Nothing since Wednesday, so Friday still needs an entry.
     expect(remainingToLog(metrics, FRI, wasLogged).map((m) => m.id)).toEqual([
       "hydration",
     ]);
+  });
+
+  it("counts each due-day entry in a user's first week", () => {
+    const metrics = [mk("hydration", { period: "weekly", count: 3 })]; // Mon/Wed/Fri
+    expect(remainingToLog(metrics, MON, loggedOn("hydration@2026-07-06"))).toEqual([]);
+    expect(remainingToLog(metrics, WED, loggedOn("hydration@2026-07-06", "hydration@2026-07-08"))).toEqual([]);
+    expect(
+      remainingToLog(metrics, FRI, loggedOn("hydration@2026-07-06", "hydration@2026-07-08", "hydration@2026-07-10")),
+    ).toEqual([]);
+  });
+
+  it("does not carry a missed due day forward", () => {
+    const metrics = [mk("hydration", { period: "weekly", count: 3 })]; // Mon/Wed/Fri
+    // Monday missed; logging on Wednesday covers Wednesday.
+    expect(remainingToLog(metrics, WED, loggedOn("hydration@2026-07-08"))).toEqual([]);
   });
 
   it("counts an entry from the day before a due day", () => {

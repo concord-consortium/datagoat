@@ -9,11 +9,11 @@
 //      (1×→Wed, 2×→Tue/Thu, 3×→Mon/Wed/Fri, ...). This ignores history and is
 //      what the UI uses to indicate which fields are scheduled.
 //   2. Remaining (remainingToLog): of the metrics scheduled today, which are
-//      behind pace over the 7 days ending today, the same window as a weekly
-//      Quick View bar. A weekly metric nags on a scheduled day only when it
-//      has fewer entries in those 7 days than it has scheduled days, so an
-//      entry on any recent day (scheduled or not) counts. A Mon/Wed/Fri
-//      metric needs 3 entries in the 7 days ending on each due day.
+//      still unlogged. A scheduled day is done by an entry on it or on any day
+//      since the previous scheduled day, so a Mon/Wed/Fri metric is done on
+//      Wednesday with a Tuesday or Wednesday entry and a missed day never
+//      carries forward. A weekly metric is also done once the 7 days ending
+//      today hold a full week's entries, so logging ahead counts.
 //
 // Only `daily` and `weekly` drive the reminder. `monthly` / `yearly` /
 // `irregular` are never counted as due today: infrequent metrics (e.g. a
@@ -103,9 +103,10 @@ export function metricsDueOn<T extends ScheduledMetric>(
   );
 }
 
-// The metrics scheduled on `date` that are behind pace - the set behind the "Log <n> remaining metrics." message (its
-// length is n). `wasLogged(id, day)` keeps the engine pure; the caller supplies
-// the real per-day logged state.
+// The metrics scheduled on `date` that are still unlogged (see above) - the
+// set behind the "Log <n> remaining metrics." message (its length is n).
+// `wasLogged(id, day)` keeps the engine pure; the caller supplies the real
+// per-day logged state.
 export function remainingToLog<T extends ScheduledMetric>(
   metrics: T[],
   date: Date,
@@ -113,45 +114,33 @@ export function remainingToLog<T extends ScheduledMetric>(
 ): T[] {
   return metricsDueOn(metrics, date).filter((m) => {
     const schedule = resolveSchedule(m.schedule);
-    return (
-      loggedInWindow(m.id, schedule, date, wasLogged) <
-      expectedInWindow(schedule)
+    const loggedSince = (start: Date) => {
+      let count = 0;
+      for (let day = start; day <= date; day = addDays(day, 1)) {
+        if (wasLogged(m.id, day)) count += 1;
+      }
+      return count;
+    };
+    if (loggedSince(slotStart(schedule, date)) > 0) return false;
+    return !(
+      schedule.period === "weekly" &&
+      loggedSince(addDays(date, -6)) >= dueWeekdays(schedule).size
     );
   });
 }
 
-// How many entries a schedule expects in its window: weekly, one per
-// scheduled weekday (each occurs once in any 7 days); everything else, one.
-// A metric is logged at most once per day, so even a "3× daily" schedule can
-// be satisfied only once per day - daily deliberately expects 1, not its count.
-function expectedInWindow(schedule: MetricSchedule): number {
-  return schedule.period === "weekly" ? dueWeekdays(schedule).size : 1;
+// The day after the previous scheduled day: `date` itself for daily, 6 days
+// back for a once-a-week metric.
+function slotStart(schedule: MetricSchedule, date: Date): Date {
+  for (let k = 1; k < 7; k++) {
+    if (isScheduleDueOn(schedule, addDays(date, -k))) return addDays(date, 1 - k);
+  }
+  return addDays(date, -6);
 }
 
 // Position of a weekday in the Monday-first display order.
 function weekPos(weekday: number): number {
   return (weekday - WEEK_STARTS_ON + 7) % 7;
-}
-
-// How many distinct days in the window ending on `date` have a logged entry
-// for `metricId`. One entry per metric per day, so a day counts at most once.
-// Daily → just `date`; weekly → the 7 days ending on `date`.
-function loggedInWindow(
-  metricId: string,
-  schedule: MetricSchedule,
-  date: Date,
-  wasLogged: (metricId: string, day: Date) => boolean,
-): number {
-  const start = addDays(atMidnight(date), schedule.period === "weekly" ? -6 : 0);
-  let count = 0;
-  for (let day = start; day <= date; day = addDays(day, 1)) {
-    if (wasLogged(metricId, day)) count += 1;
-  }
-  return count;
-}
-
-function atMidnight(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
 // Add whole days via the y/m/d constructor so results land on local midnight

@@ -156,6 +156,48 @@
   font-size: 1rem;
 }
 
+/* Category radio group plus its "locked" hint. The wrapper gives the space
+   below the group. */
+.categoryField {
+  margin-bottom: 18px;
+}
+
+.categoryField > .typeChooser {
+  margin-bottom: 0;
+}
+
+/* Not the shared .fieldHint: its 194px max-width would wrap this hint in
+   the left part of the form. Same text style as ScheduleField's .dueDays. */
+.categoryHint {
+  font-family: var(--font-body);
+  font-size: 16px;
+  color: var(--subtext);
+  margin: 4px 0 0;
+}
+
+/* On edit the category is locked: show a not-allowed cursor, and keep the
+   shared radio hover color off the unchecked radios (they keep the disabled
+   border below, as .fieldInput:disabled:hover does). */
+.categoryLocked .typeOption,
+.categoryLocked input:disabled {
+  cursor: not-allowed;
+}
+
+.categoryLocked input:disabled:not(:checked):hover {
+  border-color: rgba(84, 104, 136, 0.45);
+}
+
+/* A locked option the metric doesn't use. Matches a disabled text field
+   (fields.module.css .fieldInput:disabled). */
+.typeOptionLocked {
+  color: var(--subtext);
+}
+
+.typeOptionLocked input {
+  background: rgba(0, 0, 0, 0.18);
+  border-color: rgba(84, 104, 136, 0.45);
+}
+
 .levelsBlock {
   display: flex;
   flex-direction: column;

@@ -1268,3 +1268,182 @@ describe("CustomMetricForm (performance)", () => {
     ).toBe("250");
   });
 });
+
+describe("CustomMetricForm (category)", () => {
+  function categoryRadio(label: string): HTMLInputElement {
+    return screen.getByRole("radio", { name: label }) as HTMLInputElement;
+  }
+  function scheduleSelect(): HTMLSelectElement {
+    return screen.getByLabelText("Schedule") as HTMLSelectElement;
+  }
+
+  it.each([
+    ["health", "Wellness"],
+    ["performance", "Performance"],
+    ["competition", "Competition"],
+  ])("pre-selects the route's category on /add-metric/%s/new", (type, label) => {
+    renderAt(`/add-metric/${type}/new`);
+    expect(
+      screen.getByRole("group", { name: "Category" }),
+    ).toBeInTheDocument();
+    for (const other of ["Wellness", "Performance", "Competition"]) {
+      expect(categoryRadio(other).checked).toBe(other === label);
+    }
+  });
+
+  it("saves the picked category and tracks the metric under it", async () => {
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    userMock.setTrackedMetrics.mockClear();
+    const existingCompetitionIds = ["winningPercentage", "scores"];
+    const savedLoadState = userMock.loadState;
+    // A loaded profile sends the auto-track through setTrackedMetrics.
+    (userMock as { loadState: unknown }).loadState = {
+      status: "loaded",
+      profile: {
+        trackedHealthMetrics: ["sleepTime"],
+        trackedPerformanceMetrics: [],
+        trackedCompetitionMetrics: existingCompetitionIds,
+      },
+    };
+    try {
+      const user = userEvent.setup();
+      renderAt("/add-metric/health/new");
+
+      await user.type(screen.getByLabelText(/name/i), "Rebound Drill");
+      await user.click(categoryRadio("Competition"));
+      await user.click(screen.getByRole("button", { name: /save/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText("back to tracking setup")).toBeInTheDocument();
+      });
+      expect(mockedSetDoc).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          name: "Rebound Drill",
+          metricType: "competition",
+        }),
+      );
+      expect(userMock.setTrackedMetrics).toHaveBeenCalledTimes(1);
+      const [type, ids] = userMock.setTrackedMetrics.mock.calls[0];
+      expect(type).toBe("competition");
+      expect(ids.slice(0, -1)).toEqual(existingCompetitionIds);
+      expect(ids.at(-1)).toMatch(/^c_/);
+    } finally {
+      userMock.loadState = savedLoadState;
+    }
+  });
+
+  it("moves the schedule default with the category until the user changes it", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    expect(scheduleSelect().value).toBe("daily");
+
+    await user.click(categoryRadio("Competition"));
+    expect(scheduleSelect().value).toBe("irregular");
+
+    await user.click(categoryRadio("Wellness"));
+    expect(scheduleSelect().value).toBe("daily");
+  });
+
+  it("keeps the count box mounted and focused on the first schedule edit", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    const count = screen.getByLabelText("Times per day") as HTMLInputElement;
+
+    await user.clear(count);
+    // The same element, still focused, still empty: a remount would put a
+    // new input in its place showing "1".
+    expect(screen.getByLabelText("Times per day")).toBe(count);
+    expect(count).toHaveFocus();
+    expect(count.value).toBe("");
+
+    await user.type(count, "3");
+    expect(count.value).toBe("3");
+  });
+
+  it("keeps the user's schedule when the category changes after that", async () => {
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+
+    await user.selectOptions(scheduleSelect(), "weekly");
+    await user.click(categoryRadio("Competition"));
+    expect(scheduleSelect().value).toBe("weekly");
+
+    await user.type(screen.getByLabelText(/name/i), "Film Review");
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(mockedSetDoc).toHaveBeenCalled());
+    expect(mockedSetDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        metricType: "competition",
+        schedule: { period: "weekly", count: 1 },
+      }),
+    );
+  });
+
+  const COMPETITION_METRIC: CustomMetricDef = {
+    id: "c_c",
+    ownerId: "u1",
+    name: "Rebound Drill",
+    metricType: "competition",
+    primitive: "numeric",
+    inputType: "numeric",
+    unit: "",
+    goalRaw: 5,
+    yTopRaw: 10,
+    yBottomRaw: 0,
+    avgDecimals: 1,
+    referenceUrl: "",
+    createdAt: 0,
+    updatedAt: 0,
+  };
+
+  it("shows the category locked, with a hint, on edit", () => {
+    renderEditForm("competition", COMPETITION_METRIC);
+    for (const label of ["Wellness", "Performance", "Competition"]) {
+      expect(categoryRadio(label).disabled).toBe(true);
+    }
+    expect(categoryRadio("Competition").checked).toBe(true);
+    const hint = screen.getByText(
+      "Can't be changed after the metric is created.",
+    );
+    expect(screen.getByRole("group", { name: "Category" })).toHaveAttribute(
+      "aria-describedby",
+      hint.id,
+    );
+  });
+
+  it("marks only the unpicked options as locked on edit", () => {
+    renderEditForm("competition", COMPETITION_METRIC);
+    const label = (name: string) => categoryRadio(name).closest("label")!;
+    expect(label("Wellness").className).toMatch(/typeOptionLocked/);
+    expect(label("Performance").className).toMatch(/typeOptionLocked/);
+    expect(label("Competition").className).not.toMatch(/typeOptionLocked/);
+  });
+
+  it("does not mark any option as locked on create", () => {
+    renderAt("/add-metric/health/new");
+    for (const name of ["Wellness", "Performance", "Competition"]) {
+      expect(categoryRadio(name).closest("label")!.className).not.toMatch(
+        /typeOptionLocked/,
+      );
+    }
+  });
+
+  it("keeps the category unchanged when an edit is saved", async () => {
+    (mockedUpdateDoc as ReturnType<typeof vi.fn>).mockClear();
+    const user = userEvent.setup();
+    renderEditForm("competition", COMPETITION_METRIC);
+
+    await user.clear(screen.getByLabelText(/^metric name$/i));
+    await user.type(screen.getByLabelText(/^metric name$/i), "Rebound Drills");
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => expect(mockedUpdateDoc).toHaveBeenCalled());
+    const patch = (mockedUpdateDoc as ReturnType<typeof vi.fn>).mock.calls.at(
+      -1,
+    )![1];
+    expect(patch.metricType).toBe("competition");
+  });
+});

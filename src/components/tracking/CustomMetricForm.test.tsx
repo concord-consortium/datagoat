@@ -96,6 +96,7 @@ import {
 import { CustomMetricsProvider } from "../../contexts/CustomMetricsContext";
 import { MetricOverridesProvider } from "../../contexts/MetricOverridesContext";
 import type { CustomMetricDef } from "../../types/customMetrics";
+import { PERFORMANCE_METRICS } from "../../metrics/performanceMetrics";
 import { CustomMetricForm } from "./CustomMetricForm";
 
 // Probe the current route's pathname into the DOM so a redirect can be
@@ -1327,6 +1328,39 @@ describe("CustomMetricForm (category)", () => {
       const [type, ids] = userMock.setTrackedMetrics.mock.calls[0];
       expect(type).toBe("competition");
       expect(ids.slice(0, -1)).toEqual(existingCompetitionIds);
+      expect(ids.at(-1)).toMatch(/^c_/);
+    } finally {
+      userMock.loadState = savedLoadState;
+    }
+  });
+
+  it("starts a missing tracked list from the picked category's built-ins", async () => {
+    userMock.setTrackedMetrics.mockClear();
+    const savedLoadState = userMock.loadState;
+    // trackedPerformanceMetrics is optional on a profile. Without it, the
+    // new metric's list starts from the built-in Performance ids.
+    (userMock as { loadState: unknown }).loadState = {
+      status: "loaded",
+      profile: {
+        trackedHealthMetrics: ["sleepTime"],
+        trackedCompetitionMetrics: [],
+      },
+    };
+    try {
+      const user = userEvent.setup();
+      renderAt("/add-metric/health/new");
+
+      await user.type(screen.getByLabelText(/name/i), "Ladder Drill");
+      await user.click(categoryRadio("Performance"));
+      await user.click(screen.getByRole("button", { name: /save/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText("back to tracking setup")).toBeInTheDocument();
+      });
+      expect(userMock.setTrackedMetrics).toHaveBeenCalledTimes(1);
+      const [type, ids] = userMock.setTrackedMetrics.mock.calls[0];
+      expect(type).toBe("performance");
+      expect(ids.slice(0, -1)).toEqual(PERFORMANCE_METRICS.map((m) => m.id));
       expect(ids.at(-1)).toMatch(/^c_/);
     } finally {
       userMock.loadState = savedLoadState;

@@ -48,3 +48,59 @@
   font-weight: 900;
   line-height: 1;
 }
+
+/* The one "Add Personal Metric" button above the first section. */
+.addMeasurementBtn {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px 24px;
+  background: transparent;
+  border: 1.5px dashed var(--muted);
+  border-radius: 6px;
+  color: var(--subtext);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background var(--dur-base) var(--ease-default),
+              border-color var(--dur-base) var(--ease-default),
+              color var(--dur-base) var(--ease-default);
+}
+.addMeasurementBtn svg {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.addMeasurementBtn:hover {
+  background: rgba(0, 179, 192, 0.12);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.addMeasurementBtn:active {
+  transform: scale(0.98);
+}
+.addMeasurementBtn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Applied to the "Add Personal Metric" button when no intro/welcome block
+   precedes it (return users), so its top margin doesn't stack on
+   .screenContent's top padding and leave an empty gap. */
+.tightTop {
+  margin-top: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .addMeasurementBtn {
+    transition: none;
+  }
+}

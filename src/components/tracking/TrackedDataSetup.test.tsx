@@ -39,7 +39,7 @@ import type { CustomMetricDef } from "../../types/customMetrics";
 import { TrackedDataSetup } from "./TrackedDataSetup";
 import { HEALTH_METRICS } from "../../metrics/healthMetrics";
 import { ADDABLE_HEALTH } from "../../metrics/addableMetrics";
-import tableCss from "./TrackedMetricsTable.module.css";
+import screenCss from "./TrackedDataSetup.module.css";
 import commonCss from "../common.module.css";
 
 function customDef(
@@ -133,37 +133,27 @@ describe("TrackedDataSetup — custom-metric integration", () => {
     userMock.loadState = { status: "missing" };
   });
 
-  it("renders the health CTA at /add-metric/health/new with the create-form label", () => {
+  it("renders one Add Personal Metric link to /add-metric/new, above the first section", () => {
     renderWith();
-    const cta = screen.getByRole("link", {
-      name: /add health metric/i,
+    const cta = screen.getByRole("link", { name: /^add personal metric$/i });
+    expect(cta).toHaveAttribute("href", "/add-metric/new");
+    const firstHeader = screen.getByRole("heading", {
+      name: /wellness metrics/i,
     });
-    expect(cta).toHaveAttribute("href", "/add-metric/health/new");
+    expect(
+      cta.compareDocumentPosition(firstHeader) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
-  it("renders the competition CTA at /add-metric/competition/new", () => {
-    renderWith();
-    const cta = screen.getByRole("link", {
-      name: /add competition metric/i,
-    });
-    expect(cta).toHaveAttribute("href", "/add-metric/competition/new");
-  });
-
-  it("renders the performance CTA at /add-metric/performance/new as a live link", () => {
-    renderWith();
-    const cta = screen.getByRole("link", {
-      name: /^add performance metric$/i,
-    });
-    expect(cta).toHaveAttribute("href", "/add-metric/performance/new");
-    // Sanity: the 🚧 emoji and 'coming soon' affordance are gone.
-    expect(cta.textContent).not.toMatch(/🚧/);
-  });
-
-  it("does not render a disabled 'coming soon' performance button", () => {
+  it("does not render the old per-section add links", () => {
     renderWith();
     expect(
-      screen.queryByRole("button", { name: /add performance metric/i }),
+      screen.queryByRole("link", {
+        name: /add (health|performance|competition) metric/i,
+      }),
     ).toBeNull();
+    expect(screen.queryAllByRole("link", { name: /^add /i })).toHaveLength(1);
   });
 
   it("renders seeded health customs in the health table", () => {
@@ -218,33 +208,27 @@ describe("TrackedDataSetup — custom-metric integration", () => {
   });
 });
 
-describe("TrackedDataSetup — first section header top margin", () => {
+describe("TrackedDataSetup — Add Personal Metric top margin", () => {
   afterEach(() => {
     userMock.loadState = { status: "missing" };
   });
 
-  it("tightens the first section header's top margin for a return user (no welcome block)", () => {
+  function addButton() {
+    return screen.getByRole("link", { name: /^add personal metric$/i });
+  }
+
+  it("tightens the button's top margin for a return user (no welcome block)", () => {
     userMock.loadState = loadedProfileTracking([]); // trackingSetupComplete: true
     renderWith();
     expect(screen.queryByText(/choose what to track/i)).toBeNull();
-    const heading = screen.getByRole("heading", { name: /wellness metrics/i });
-    expect(heading).toHaveClass(tableCss.tightTop);
+    expect(addButton()).toHaveClass(screenCss.tightTop);
   });
 
-  it("keeps the first section header's top margin for a first-timer (welcome block shown)", () => {
+  it("keeps the button's top margin for a first-timer (welcome block shown)", () => {
     userMock.loadState = loadedProfileFirstTimer(); // trackingSetupComplete: false
     renderWith();
     expect(screen.getByText(/choose what to track/i)).toBeInTheDocument();
-    const heading = screen.getByRole("heading", { name: /wellness metrics/i });
-    expect(heading).not.toHaveClass(tableCss.tightTop);
-  });
-
-  it("does not tighten the later section headers", () => {
-    userMock.loadState = loadedProfileTracking([]);
-    renderWith();
-    expect(
-      screen.getByRole("heading", { name: /performance metrics/i }),
-    ).not.toHaveClass(tableCss.tightTop);
+    expect(addButton()).not.toHaveClass(screenCss.tightTop);
   });
 });
 
@@ -285,7 +269,6 @@ describe("TrackedDataSetup — section accordions", () => {
 
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("checkbox", { name: "Track Lean Mass" })).toBeNull();
-    expect(screen.queryByRole("link", { name: /add health metric/i })).toBeNull();
     expect(document.getElementById(regionId!)).toBeInTheDocument();
     // The competition section is untouched.
     expect(

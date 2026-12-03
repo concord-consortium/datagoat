@@ -197,3 +197,11 @@ describe("resolveRouteMeta — setup page", () => {
     );
   });
 });
+
+describe("resolveRouteMeta — Add Personal Metric", () => {
+  it("titles /add-metric/new as New Personal Metric, back to setup", () => {
+    const meta = resolveRouteMeta("/add-metric/new", []);
+    expect(meta?.title).toBe("New Personal Metric");
+    expect(meta?.backTo).toBe("/setup/tracking");
+  });
+});

@@ -1,6 +1,5 @@
 /* Shared accordion header styles, used by the Metrics Data Entry Log
-   (LogSection) and Tracked Metrics Setup (TrackedMetricsTable). The
-   prototype uses one class (.log-sched-toggle) for both.
+   (LogSection) and Tracked Metrics Setup (TrackedMetricsTable).
 
    Each component adds its own class next to these (with clsx) for what
    differs: letter spacing, chevron direction, and the heading margins.

@@ -1,5 +1,4 @@
 import { useId, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import clsx from "clsx";
 import {
   DndContext,
@@ -17,7 +16,6 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import PlusCircleIcon from "@/icons/plus-circle.svg?react";
 import { If } from "../common/If";
 import { SortableMetricRow } from "./SortableMetricRow";
 import { makeAnnouncements } from "./announcements";
@@ -51,12 +49,6 @@ interface TrackedMetricsTableProps {
   // The metric's effective schedule (a user override wins over the
   // metric's own). A function, so this table needs no context of its own.
   scheduleFor: (def: MetricDefinition) => MetricSchedule;
-  addToHref: string;
-  addToLabel: string;
-  // Trim the section header's top margin when no intro/welcome block
-  // precedes this table (return users), so it doesn't leave an empty gap
-  // above the header. Only the first table on a screen sets this.
-  tightTop?: boolean;
 }
 
 export function TrackedMetricsTable({
@@ -68,9 +60,6 @@ export function TrackedMetricsTable({
   onChangeOrder,
   onToggleCheck,
   scheduleFor,
-  addToHref,
-  addToLabel,
-  tightTop = false,
 }: TrackedMetricsTableProps) {
   // Display order: any metric in trackedIds first (in user-chosen order),
   // followed by registry metrics not yet in the tracked list (so the user
@@ -106,8 +95,7 @@ export function TrackedMetricsTable({
   }, [orderedRows, trackedIds]);
   const totalCount = orderedRows.length;
 
-  // Every section starts open, as in the prototype. Not remembered
-  // between visits.
+  // Every section starts open. Not remembered between visits.
   const [open, setOpen] = useState(true);
   const regionId = useId();
 
@@ -157,7 +145,7 @@ export function TrackedMetricsTable({
       {/* Accordion header, same pattern as LogSection: the toggle button
           sits inside a heading (WAI-ARIA accordion pattern), so each
           section shows in the page's heading outline. */}
-      <h2 className={clsx(css.sectionHeading, tightTop && css.tightTop)}>
+      <h2 className={css.sectionHeading}>
         <button
           type="button"
           className={clsx(accordion.toggle, css.sectionToggle)}
@@ -247,10 +235,6 @@ export function TrackedMetricsTable({
               </table>
             </SortableContext>
           </DndContext>
-          <Link to={addToHref} className={css.addMeasurementBtn}>
-            <PlusCircleIcon />
-            {addToLabel}
-          </Link>
         </If>
       </div>
     </section>

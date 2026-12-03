@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import clsx from "clsx";
 import { useUser } from "../../contexts/UserContext";
 import { useCustomMetrics } from "../../contexts/CustomMetricsContext";
 import { useMetricOverrides } from "../../contexts/MetricOverridesContext";
@@ -16,6 +17,7 @@ import type { MetricDefinition } from "../../metrics/types";
 import { resolveSchedule } from "../../types/metricSchedule";
 import { TrackedMetricsTable } from "./TrackedMetricsTable";
 import DashboardIcon from "@/icons/dashboard.svg?react";
+import PlusCircleIcon from "@/icons/plus-circle.svg?react";
 import buttons from "../form/buttons.module.css";
 import screenCss from "./TrackedDataSetup.module.css";
 
@@ -161,8 +163,8 @@ export function TrackedDataSetup() {
   }
 
   // The intro/welcome block renders only before tracking setup is
-  // complete. When it's absent (return users), tighten the first
-  // section header's top margin so it doesn't leave an empty gap.
+  // complete. When it's absent (return users), tighten the "Add Personal
+  // Metric" button's top margin so it doesn't leave an empty gap.
   const showWelcome = !!profile && !profile.trackingSetupComplete;
 
   return (
@@ -177,10 +179,22 @@ export function TrackedDataSetup() {
         </div>
       )}
 
+      {/* One add button for all three sections. The form asks which
+          category the new metric belongs to (Wellness by default). */}
+      <Link
+        to="/add-metric/new"
+        className={clsx(
+          screenCss.addMeasurementBtn,
+          !showWelcome && screenCss.tightTop,
+        )}
+      >
+        <PlusCircleIcon />
+        Add Personal Metric
+      </Link>
+
       <TrackedMetricsTable
         type="health"
         heading="Wellness Metrics"
-        tightTop={!showWelcome}
         registry={healthRegistry}
         customIds={customHealthIds}
         trackedIds={healthIds}
@@ -189,8 +203,6 @@ export function TrackedDataSetup() {
           void handleToggleCheck("health", id, checked)
         }
         scheduleFor={scheduleFor}
-        addToHref="/add-metric/health/new"
-        addToLabel="Add Health Metric"
       />
 
       <TrackedMetricsTable
@@ -204,8 +216,6 @@ export function TrackedDataSetup() {
           void handleToggleCheck("performance", id, checked)
         }
         scheduleFor={scheduleFor}
-        addToHref="/add-metric/performance/new"
-        addToLabel="Add Performance Metric"
       />
 
       <TrackedMetricsTable
@@ -219,8 +229,6 @@ export function TrackedDataSetup() {
           void handleToggleCheck("competition", id, checked)
         }
         scheduleFor={scheduleFor}
-        addToHref="/add-metric/competition/new"
-        addToLabel="Add Competition Metric"
       />
 
       <div className={screenCss.dashboardBtnWrap}>

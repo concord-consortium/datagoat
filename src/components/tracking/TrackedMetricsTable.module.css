@@ -5,32 +5,22 @@
 
    Tracked Metrics Setup deviates from the prototype HTML: the prototype's
    per-table edit toggle (which revealed a delete column + hid checkboxes)
-   is dropped. The user's pinned design has no edit affordance — rows
-   stay in their read shape, and unchecking a row is the un-track action. */
+   is dropped. Unchecking a row is the un-track action. */
 
-/* Section accordion header - prototype .setup-section / .log-sched-toggle
-   (lines ~3631-3664). The <h2> only carries the spacing; the button inside
-   it owns the look. No bottom border, as in the mock. */
+/* Section accordion header. The <h2> only carries the spacing; the button
+   inside it owns the look. No bottom border, as in the mock. */
 .sectionHeading {
   font: inherit;
   margin: 12px 0 4px;
 }
 
-/* Applied to the first section heading when no intro/welcome block
-   precedes it (return users), so its top margin doesn't stack on
-   .screenContent's top padding and leave an empty gap. */
-.tightTop {
-  margin-top: 4px;
-}
-
-/* Shared toggle styles are in ../accordion.module.css. Letter spacing
-   from the prototype's .info-section-heading. */
+/* Shared toggle styles are in ../accordion.module.css. */
 .sectionToggle {
   letter-spacing: 0.08em;
 }
 
-/* "( [x] 7 of 14 )" beside the section title - prototype .setup-count.
-   text-transform: none keeps "of" in lower case. */
+/* "( [x] 7 of 14 )" beside the section title. text-transform: none keeps
+   "of" in lower case. */
 .trackedCount {
   align-items: center;
   color: var(--subtext);
@@ -43,7 +33,7 @@
 }
 
 /* The checked-box glyph in the count: a 16px copy of a checked
-   .trackCheck (prototype .setup-count-check). */
+   .trackCheck. */
 .trackedCountCheck {
   background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23080A0E' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center / 11px 11px no-repeat;
   border-radius: 3px;
@@ -53,8 +43,7 @@
   width: 16px;
 }
 
-/* The chevron points down when open, right when closed (prototype rotates
-   -90deg). */
+/* The chevron points down when open, right when closed. */
 .chevronClosed {
   transform: rotate(-90deg);
 }
@@ -124,10 +113,10 @@
    destination as the info icon. Kept visually identical to the plain
    label (inherits the white text + font-weight 600) so it doesn't read
    as a styled link; only a subtle underline on hover signals it's
-   clickable. Long names wrap (as in the mock and the prototype) instead
-   of being cut off. The ::after layer stretches the click area over the
-   whole name cell (name plus "Log: ..." line), so the touch target stays
-   at least 44px tall now that the link itself is only one text line. */
+   clickable. Long names wrap (as in the mock) instead of being cut off.
+   The ::after layer stretches the click area over the whole name cell
+   (name plus "Log: ..." line), so the touch target stays at least 44px
+   tall now that the link itself is only one text line. */
 .definitionLink {
   display: block;
   color: inherit;
@@ -149,8 +138,7 @@
   outline-offset: 2px;
 }
 
-/* "Log: Daily" line under the metric name - prototype
-   `.metric-name .metric-schedule`. */
+/* "Log: Daily" line under the metric name. */
 .metricSchedule {
   color: var(--subtext);
   display: block;
@@ -248,49 +236,6 @@
   outline-offset: 2px;
 }
 
-/* add-measurement-btn - prototype lines 1536-1566 */
-.addMeasurementBtn {
-  width: 100%;
-  min-height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 16px;
-  padding: 12px 24px;
-  background: transparent;
-  border: 1.5px dashed var(--muted);
-  border-radius: 6px;
-  color: var(--subtext);
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-  text-decoration: none;
-  transition: background var(--dur-base) var(--ease-default),
-              border-color var(--dur-base) var(--ease-default),
-              color var(--dur-base) var(--ease-default);
-}
-.addMeasurementBtn svg {
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-}
-.addMeasurementBtn:hover {
-  background: rgba(0, 179, 192, 0.12);
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.addMeasurementBtn:active {
-  transform: scale(0.98);
-}
-.addMeasurementBtn:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
 /* Drag handle column - prototype lines 1569-1570 */
 .dataTable thead th.colDrag,
 .dataTable tbody td.colDrag {
@@ -340,7 +285,6 @@
 @media (prefers-reduced-motion: reduce) {
   .metricInfoBtn,
   .trackCheck,
-  .addMeasurementBtn,
   .dragHandle,
   .dataTable thead th,
   .dataTable tbody td {

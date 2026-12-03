@@ -1,0 +1,81 @@
+name: PR preview
+
+# Builds the PR with --mode staging and deploys it to a Firebase Hosting
+# preview channel on datagoat-staging. Hosting only: Cloud Functions,
+# Firestore rules/indexes, Auth and data are shared with staging.
+# Never deploys to production.
+
+on:
+  pull_request:
+    branches: [main]
+    # Default types only (opened, synchronize, reopened). Not `edited`: bots
+    # (Jira, CodeRabbit) edit every PR description, and each edit would add
+    # a "Skipped" run that hides the real deploy in the PR's checks box. A PR
+    # whose base is changed to main needs a push or a close/reopen instead.
+
+permissions:
+  checks: write
+  contents: read
+  pull-requests: write
+
+jobs:
+  preview:
+    name: Deploy preview channel (staging)
+    # Fork PRs get no secrets/variables; skip instead of failing.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    # A new push to the same PR cancels an in-flight deploy for that PR.
+    concurrency:
+      group: pr-preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    env:
+      # The only project this workflow deploys to. The guard and the deploy
+      # step both read it, so they can't drift apart.
+      STAGING_PROJECT_ID: datagoat-staging
+      FIREBASE_STAGING_API_KEY: ${{ vars.FIREBASE_STAGING_API_KEY }}
+      FIREBASE_STAGING_AUTH_DOMAIN: ${{ vars.FIREBASE_STAGING_AUTH_DOMAIN }}
+      FIREBASE_STAGING_PROJECT_ID: ${{ vars.FIREBASE_STAGING_PROJECT_ID }}
+      FIREBASE_STAGING_STORAGE_BUCKET: ${{ vars.FIREBASE_STAGING_STORAGE_BUCKET }}
+      FIREBASE_STAGING_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_STAGING_MESSAGING_SENDER_ID }}
+      FIREBASE_STAGING_APP_ID: ${{ vars.FIREBASE_STAGING_APP_ID }}
+      FIREBASE_STAGING_MEASUREMENT_ID: ${{ vars.FIREBASE_STAGING_MEASUREMENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # No later step needs git credentials (the deploy action comments
+          # through repoToken), so don't leave the token in .git/config
+          # while npm install scripts and the build run.
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # .env.staging expands ${FIREBASE_STAGING_*}; a missing value silently
+      # becomes "" and ships a config-less bundle. Fail loudly instead.
+      # MEASUREMENT_ID is optional (Analytics), matching ci.yaml.
+      - name: Check staging Firebase config is set
+        run: |
+          missing=0
+          for v in FIREBASE_STAGING_API_KEY FIREBASE_STAGING_AUTH_DOMAIN \
+                   FIREBASE_STAGING_PROJECT_ID FIREBASE_STAGING_STORAGE_BUCKET \
+                   FIREBASE_STAGING_MESSAGING_SENDER_ID FIREBASE_STAGING_APP_ID; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Repo variable $v is not set"
+              missing=1
+            fi
+          done
+          if [ "$FIREBASE_STAGING_PROJECT_ID" != "$STAGING_PROJECT_ID" ] && [ -n "$FIREBASE_STAGING_PROJECT_ID" ]; then
+            echo "::error::FIREBASE_STAGING_PROJECT_ID is '$FIREBASE_STAGING_PROJECT_ID', expected $STAGING_PROJECT_ID"
+            missing=1
+          fi
+          exit $missing
+      - run: npm run build:staging
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        id: deploy
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DATAGOAT_STAGING }}
+          projectId: ${{ env.STAGING_PROJECT_ID }}
+          # Timer resets on each deploy.
+          expires: 14d

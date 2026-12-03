@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { ProfileLoadState, UserProfile } from "../../types/profile";
 
@@ -19,13 +19,15 @@ vi.mock("../../contexts/AuthContext", () => ({
 
 // UserContext is mocked at module scope so each test can mutate
 // `userMock.loadState` (e.g. to swap between missing-profile and
-// loaded-profile flows). The handlers are noop because TrackedDataSetup
-// doesn't dispatch from this test surface — we only assert what
-// renders.
+// loaded-profile flows). The handlers do nothing by default. A test that
+// needs a write to show on screen (the tracked count) gives
+// setTrackedMetrics an implementation that updates `loadState`.
 const userMock = vi.hoisted(() => ({
   loadState: { status: "missing" } as ProfileLoadState,
   updateProfile: vi.fn(async () => {}),
-  setTrackedMetrics: vi.fn(async () => {}),
+  setTrackedMetrics: vi.fn<(type: string, ids: string[]) => Promise<void>>(
+    async () => {},
+  ),
 }));
 vi.mock("../../contexts/UserContext", () => ({
   useUser: () => userMock,
@@ -35,6 +37,8 @@ import { CustomMetricsProvider } from "../../contexts/CustomMetricsContext";
 import { MetricOverridesProvider } from "../../contexts/MetricOverridesContext";
 import type { CustomMetricDef } from "../../types/customMetrics";
 import { TrackedDataSetup } from "./TrackedDataSetup";
+import { HEALTH_METRICS } from "../../metrics/healthMetrics";
+import { ADDABLE_HEALTH } from "../../metrics/addableMetrics";
 import tableCss from "./TrackedMetricsTable.module.css";
 import commonCss from "../common.module.css";
 
@@ -214,25 +218,146 @@ describe("TrackedDataSetup — custom-metric integration", () => {
   });
 });
 
-describe("TrackedDataSetup — first heading top margin", () => {
+describe("TrackedDataSetup — first section header top margin", () => {
   afterEach(() => {
     userMock.loadState = { status: "missing" };
   });
 
-  it("tightens the first heading's top margin for a return user (no welcome block)", () => {
+  it("tightens the first section header's top margin for a return user (no welcome block)", () => {
     userMock.loadState = loadedProfileTracking([]); // trackingSetupComplete: true
     renderWith();
     expect(screen.queryByText(/choose what to track/i)).toBeNull();
-    const heading = screen.getByRole("heading", { name: /health log/i });
+    const heading = screen.getByRole("heading", { name: /wellness metrics/i });
     expect(heading).toHaveClass(tableCss.tightTop);
   });
 
-  it("keeps the first heading's top margin for a first-timer (welcome block shown)", () => {
+  it("keeps the first section header's top margin for a first-timer (welcome block shown)", () => {
     userMock.loadState = loadedProfileFirstTimer(); // trackingSetupComplete: false
     renderWith();
     expect(screen.getByText(/choose what to track/i)).toBeInTheDocument();
-    const heading = screen.getByRole("heading", { name: /health log/i });
+    const heading = screen.getByRole("heading", { name: /wellness metrics/i });
     expect(heading).not.toHaveClass(tableCss.tightTop);
+  });
+
+  it("does not tighten the later section headers", () => {
+    userMock.loadState = loadedProfileTracking([]);
+    renderWith();
+    expect(
+      screen.getByRole("heading", { name: /performance metrics/i }),
+    ).not.toHaveClass(tableCss.tightTop);
+  });
+});
+
+describe("TrackedDataSetup — section accordions", () => {
+  const wellnessTotal = HEALTH_METRICS.length + ADDABLE_HEALTH.length;
+
+  afterEach(() => {
+    userMock.loadState = { status: "missing" };
+    userMock.setTrackedMetrics.mockReset();
+    userMock.setTrackedMetrics.mockImplementation(async () => {});
+  });
+
+  it("renders each section header as an open toggle button", () => {
+    renderWith();
+    for (const name of [
+      /^wellness metrics, /i,
+      /^performance metrics, /i,
+      /^competition metrics, /i,
+    ]) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+    }
+  });
+
+  it("closes only its own section, and keeps the controlled region in the DOM", () => {
+    userMock.loadState = loadedProfileTracking(["leanMass"]);
+    renderWith();
+    const toggle = screen.getByRole("button", { name: /^wellness metrics, /i });
+    const regionId = toggle.getAttribute("aria-controls");
+    expect(regionId).toBeTruthy();
+    expect(
+      screen.getByRole("checkbox", { name: "Track Lean Mass" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("checkbox", { name: "Track Lean Mass" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /add health metric/i })).toBeNull();
+    expect(document.getElementById(regionId!)).toBeInTheDocument();
+    // The competition section is untouched.
+    expect(
+      screen.getByRole("button", { name: /^competition metrics, /i }),
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByRole("checkbox", { name: "Track Winning Percentage" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByRole("checkbox", { name: "Track Lean Mass" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the tracked count in the header and its accessible name", () => {
+    userMock.loadState = loadedProfileTracking(["leanMass"]);
+    renderWith();
+    const toggle = screen.getByRole("button", {
+      name: `Wellness Metrics, 1 of ${wellnessTotal} metrics tracked`,
+    });
+    expect(toggle).toHaveTextContent(`(1 of ${wellnessTotal})`);
+  });
+
+  it("updates the count when a box is checked", () => {
+    const state = loadedProfileTracking(["leanMass"]);
+    userMock.loadState = state;
+    userMock.setTrackedMetrics.mockImplementation(
+      async (_type: string, ids: string[]) => {
+        if (state.status === "loaded") {
+          state.profile = { ...state.profile, trackedHealthMetrics: ids };
+        }
+      },
+    );
+    const { rerender } = renderWith();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Track Urine Color" }));
+    rerender(
+      <CustomMetricsProvider initialMetrics={[]}>
+        <MemoryRouter>
+          <TrackedDataSetup />
+        </MemoryRouter>
+      </CustomMetricsProvider>,
+    );
+    expect(
+      screen.getByRole("button", {
+        name: `Wellness Metrics, 2 of ${wellnessTotal} metrics tracked`,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("does not count unknown or duplicate tracked ids", () => {
+    userMock.loadState = loadedProfileTracking([
+      "leanMass",
+      "notAMetric",
+      "leanMass",
+    ]);
+    renderWith();
+    expect(
+      screen.getByRole("button", {
+        name: `Wellness Metrics, 1 of ${wellnessTotal} metrics tracked`,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("counts custom metrics in the section total", () => {
+    renderWith([customDef("c_w", "Stretch Time", "health")]);
+    expect(
+      screen.getByRole("button", {
+        name: new RegExp(`^Wellness Metrics, \\d+ of ${wellnessTotal + 1} `),
+      }),
+    ).toBeInTheDocument();
   });
 });
 

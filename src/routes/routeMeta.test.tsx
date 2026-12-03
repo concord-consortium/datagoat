@@ -189,3 +189,11 @@ describe("resolveRouteMeta — location-state backTo override", () => {
     ).toBeNull();
   });
 });
+
+describe("resolveRouteMeta — setup page", () => {
+  it("titles /setup/tracking as Tracked Metrics Setup", () => {
+    expect(resolveRouteMeta("/setup/tracking", [])?.title).toBe(
+      "Tracked Metrics Setup",
+    );
+  });
+});

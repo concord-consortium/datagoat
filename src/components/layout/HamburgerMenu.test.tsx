@@ -129,14 +129,14 @@ describe("HamburgerMenu narrowed isOnboarding derivation", () => {
     expect(profileLink).not.toHaveAttribute("aria-disabled");
   });
 
-  it("Tracked Data Setup is gated in pre-profile phase (status='missing')", () => {
+  it("Tracked Metrics Setup is gated in pre-profile phase (status='missing')", () => {
     ctx.loadState = { status: "missing" };
     renderMenu();
-    const link = screen.getByRole("link", { name: /tracked data setup/i });
+    const link = screen.getByRole("link", { name: /tracked metrics setup/i });
     expect(link).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("Tracked Data Setup is gated when profileComplete=false", () => {
+  it("Tracked Metrics Setup is gated when profileComplete=false", () => {
     ctx.loadState = {
       status: "loaded",
       profile: makeProfile({
@@ -145,11 +145,11 @@ describe("HamburgerMenu narrowed isOnboarding derivation", () => {
       }),
     };
     renderMenu();
-    const link = screen.getByRole("link", { name: /tracked data setup/i });
+    const link = screen.getByRole("link", { name: /tracked metrics setup/i });
     expect(link).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("Tracked Data Setup is reachable when profileComplete=true even if trackingSetupComplete=false", () => {
+  it("Tracked Metrics Setup is reachable when profileComplete=true even if trackingSetupComplete=false", () => {
     // Bug fix: a partway-onboarded user (profile saved, tracking not yet
     // set up) needs to be able to navigate to /setup/tracking from the
     // hamburger menu to finish onboarding.
@@ -161,7 +161,7 @@ describe("HamburgerMenu narrowed isOnboarding derivation", () => {
       }),
     };
     renderMenu();
-    const link = screen.getByRole("link", { name: /tracked data setup/i });
+    const link = screen.getByRole("link", { name: /tracked metrics setup/i });
     expect(link).not.toHaveAttribute("aria-disabled");
     // Other routes (Dashboard, Health, etc.) stay gated.
     const dashLink = screen.getByRole("link", { name: /dashboard/i });

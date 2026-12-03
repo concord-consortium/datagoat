@@ -605,7 +605,7 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
         const def = await addMetric(payload);
         // Auto-track the newly created metric. Appending to the existing
         // tracked-ids list places it right after the user's last
-        // currently-tracked item — Tracked Data Setup renders trackedIds
+        // currently-tracked item — Tracked Metrics Setup renders trackedIds
         // first in their stored order, so the new metric appears at the
         // end of the checked group rather than below all the unchecked
         // built-ins. Fire-and-forget: the metric write already succeeded,

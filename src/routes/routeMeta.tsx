@@ -57,7 +57,7 @@ const STATIC: Record<string, RouteMeta> = {
     icon: <ProfilePersonIcon />,
   },
   "/setup/tracking": {
-    title: "Tracked Data Setup",
+    title: "Tracked Metrics Setup",
     icon: <GearIcon />,
   },
   "/about": {

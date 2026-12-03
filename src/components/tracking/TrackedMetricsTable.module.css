@@ -3,33 +3,60 @@
    convention they're camelCased here so JSX consumers reference them as
    `css.dataTable`, `css.colDrag`, etc.
 
-   Tracked Data Setup deviates from the prototype HTML: the prototype's
+   Tracked Metrics Setup deviates from the prototype HTML: the prototype's
    per-table edit toggle (which revealed a delete column + hid checkboxes)
    is dropped. The user's pinned design has no edit affordance — rows
    stay in their read shape, and unchecking a row is the un-track action. */
 
-/* .info-section-heading - prototype lines 683-695. Also used by InfoScreen
-   in a later step; first consumer here. */
-.infoSectionHeading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text);
-  margin: 24px 0 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
+/* Section accordion header - prototype .setup-section / .log-sched-toggle
+   (lines ~3631-3664). The <h2> only carries the spacing; the button inside
+   it owns the look. No bottom border, as in the mock. */
+.sectionHeading {
+  font: inherit;
+  margin: 12px 0 4px;
 }
 
 /* Applied to the first section heading when no intro/welcome block
-   precedes it (return users), so the heading's 24px top margin doesn't
-   stack on .screenContent's top padding and leave an empty gap. */
+   precedes it (return users), so its top margin doesn't stack on
+   .screenContent's top padding and leave an empty gap. */
 .tightTop {
-  margin-top: 0;
+  margin-top: 4px;
+}
+
+/* Shared toggle styles are in ../accordion.module.css. Letter spacing
+   from the prototype's .info-section-heading. */
+.sectionToggle {
+  letter-spacing: 0.08em;
+}
+
+/* "( [x] 7 of 14 )" beside the section title - prototype .setup-count.
+   text-transform: none keeps "of" in lower case. */
+.trackedCount {
+  align-items: center;
+  color: var(--subtext);
+  display: inline-flex;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+/* The checked-box glyph in the count: a 16px copy of a checked
+   .trackCheck (prototype .setup-count-check). */
+.trackedCountCheck {
+  background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23080A0E' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center / 11px 11px no-repeat;
+  border-radius: 3px;
+  flex: none;
+  height: 16px;
+  margin: 0 5px 0 3px;
+  width: 16px;
+}
+
+/* The chevron points down when open, right when closed (prototype rotates
+   -90deg). */
+.chevronClosed {
+  transform: rotate(-90deg);
 }
 
 /* The reorder-instructions hint is rendered visually hidden (shared
@@ -308,16 +335,6 @@
 .dragging {
   opacity: 0.4;
   background: var(--surface2);
-}
-
-/* chart-divider - prototype lines 2529-2541. Sits between the health +
-   competition tables on Tracked Data Setup. */
-.chartDivider {
-  width: 60px;
-  height: 3px;
-  background: var(--border);
-  border-radius: 2px;
-  margin: 20px auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

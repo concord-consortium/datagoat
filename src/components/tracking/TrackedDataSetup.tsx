@@ -17,7 +17,6 @@ import { resolveSchedule } from "../../types/metricSchedule";
 import { TrackedMetricsTable } from "./TrackedMetricsTable";
 import DashboardIcon from "@/icons/dashboard.svg?react";
 import buttons from "../form/buttons.module.css";
-import css from "./TrackedMetricsTable.module.css";
 import screenCss from "./TrackedDataSetup.module.css";
 
 export function TrackedDataSetup() {
@@ -163,7 +162,7 @@ export function TrackedDataSetup() {
 
   // The intro/welcome block renders only before tracking setup is
   // complete. When it's absent (return users), tighten the first
-  // heading's top margin so it doesn't leave an empty gap.
+  // section header's top margin so it doesn't leave an empty gap.
   const showWelcome = !!profile && !profile.trackingSetupComplete;
 
   return (
@@ -180,7 +179,7 @@ export function TrackedDataSetup() {
 
       <TrackedMetricsTable
         type="health"
-        heading="Health Log"
+        heading="Wellness Metrics"
         tightTop={!showWelcome}
         registry={healthRegistry}
         customIds={customHealthIds}
@@ -194,11 +193,9 @@ export function TrackedDataSetup() {
         addToLabel="Add Health Metric"
       />
 
-      <div className={css.chartDivider} aria-hidden="true" />
-
       <TrackedMetricsTable
         type="performance"
-        heading="Performance Log"
+        heading="Performance Metrics"
         registry={performanceRegistry}
         customIds={customPerformanceIds}
         trackedIds={performanceIds}
@@ -211,11 +208,9 @@ export function TrackedDataSetup() {
         addToLabel="Add Performance Metric"
       />
 
-      <div className={css.chartDivider} aria-hidden="true" />
-
       <TrackedMetricsTable
         type="competition"
-        heading="Competition Log"
+        heading="Competition Metrics"
         registry={competitionRegistry}
         customIds={customCompetitionIds}
         trackedIds={competitionIds}

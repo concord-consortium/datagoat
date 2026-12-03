@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
 import {
@@ -18,6 +18,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import PlusCircleIcon from "@/icons/plus-circle.svg?react";
+import { If } from "../common/If";
 import { SortableMetricRow } from "./SortableMetricRow";
 import { makeAnnouncements } from "./announcements";
 import type { MetricDefinition } from "../../metrics/types";
@@ -27,6 +28,7 @@ import {
 } from "../../types/metricSchedule";
 import css from "./TrackedMetricsTable.module.css";
 import common from "../common.module.css";
+import accordion from "../accordion.module.css";
 
 interface TrackedMetricsTableProps {
   type: "health" | "performance" | "competition";
@@ -51,9 +53,9 @@ interface TrackedMetricsTableProps {
   scheduleFor: (def: MetricDefinition) => MetricSchedule;
   addToHref: string;
   addToLabel: string;
-  // Drop the heading's top margin when no intro/welcome block precedes
-  // this table (return users), so it doesn't leave an empty gap above
-  // the title. Only the first table on a screen sets this.
+  // Trim the section header's top margin when no intro/welcome block
+  // precedes this table (return users), so it doesn't leave an empty gap
+  // above the header. Only the first table on a screen sets this.
   tightTop?: boolean;
 }
 
@@ -94,6 +96,20 @@ export function TrackedMetricsTable({
   }, [registry, trackedIds]);
 
   const sortableIds = useMemo(() => orderedRows.map((m) => m.id), [orderedRows]);
+
+  // "7 of 14" in the section header. Counts the displayed rows that are
+  // checked, not trackedIds itself, so a duplicate or stale id in the
+  // profile can't make the count higher than the checked boxes on screen.
+  const trackedCount = useMemo(() => {
+    const trackedSet = new Set(trackedIds);
+    return orderedRows.filter((m) => trackedSet.has(m.id)).length;
+  }, [orderedRows, trackedIds]);
+  const totalCount = orderedRows.length;
+
+  // Every section starts open, as in the prototype. Not remembered
+  // between visits.
+  const [open, setOpen] = useState(true);
+  const regionId = useId();
 
   // KeyboardSensor.keyboardCodes override is load-bearing for the
   // requirements a11y contract: Space + Enter both pick up / drop, Escape
@@ -137,65 +153,106 @@ export function TrackedMetricsTable({
   }
 
   return (
-    <>
-      <h2 className={clsx(css.infoSectionHeading, tightTop && css.tightTop)}>
-        {heading}
-      </h2>
-      {/* Reorder instructions are kept in the DOM but visually hidden:
-          the prompt was dropped from the visible UI per the design, while
-          each drag handle still aria-describedby's this so keyboard / AT
-          users hear the shortcut on focus. */}
-      <p id={reorderHintId} className={common.visuallyHidden}>
-        Drag the handle to reorder, or focus a handle and press Space, then
-        use the arrow keys to move (Escape to cancel).
-      </p>
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        accessibility={{ announcements }}
-        onDragEnd={handleDragEnd}
-      >
-        <SortableContext
-          items={sortableIds}
-          strategy={verticalListSortingStrategy}
+    <section>
+      {/* Accordion header, same pattern as LogSection: the toggle button
+          sits inside a heading (WAI-ARIA accordion pattern), so each
+          section shows in the page's heading outline. */}
+      <h2 className={clsx(css.sectionHeading, tightTop && css.tightTop)}>
+        <button
+          type="button"
+          className={clsx(accordion.toggle, css.sectionToggle)}
+          aria-expanded={open}
+          aria-controls={regionId}
+          onClick={() => setOpen((v) => !v)}
         >
-          <table className={css.dataTable}>
-            <thead>
-              <tr>
-                <th className={css.colDrag}></th>
-                <th>
-                  <span className={css.trackLabel}>Track</span>
-                </th>
-                <th>Metric</th>
-                <th>Info</th>
-                <th>Edit</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orderedRows.map((m) => (
-                <SortableMetricRow
-                  key={m.id}
-                  id={m.id}
-                  name={m.name}
-                  type={type}
-                  Icon={m.Icon}
-                  checked={trackedIds.includes(m.id)}
-                  onToggleCheck={() =>
-                    onToggleCheck(m.id, !trackedIds.includes(m.id))
-                  }
-                  reorderHintId={reorderHintId}
-                  isCustom={customIds?.has(m.id)}
-                  scheduleLabel={formatLogFrequency(scheduleFor(m))}
-                />
-              ))}
-            </tbody>
-          </table>
-        </SortableContext>
-      </DndContext>
-      <Link to={addToHref} className={css.addMeasurementBtn}>
-        <PlusCircleIcon />
-        {addToLabel}
-      </Link>
-    </>
+          <span>{heading}</span>
+          {/* The visible count is hidden from assistive tech; the
+              visually hidden text after it reads better ("7 of 14
+              metrics tracked"). */}
+          <span className={css.trackedCount} aria-hidden="true">
+            (<span className={css.trackedCountCheck} />
+            {trackedCount} of {totalCount})
+          </span>
+          <span className={common.visuallyHidden}>
+            , {trackedCount} of {totalCount} metrics tracked
+          </span>
+          <svg
+            className={clsx(accordion.chevron, !open && css.chevronClosed)}
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            aria-hidden="true"
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+      </h2>
+      {/* The region stays mounted because the button's aria-controls
+          points at it. Only its contents unmount when the section is
+          closed, which keeps hidden rows and drag handles out of the tab
+          order. */}
+      <div id={regionId}>
+        <If condition={open}>
+          {/* Reorder instructions are kept in the DOM but visually hidden:
+              the prompt was dropped from the visible UI per the design, while
+              each drag handle still aria-describedby's this so keyboard / AT
+              users hear the shortcut on focus. */}
+          <p id={reorderHintId} className={common.visuallyHidden}>
+            Drag the handle to reorder, or focus a handle and press Space, then
+            use the arrow keys to move (Escape to cancel).
+          </p>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            accessibility={{ announcements }}
+            onDragEnd={handleDragEnd}
+          >
+            <SortableContext
+              items={sortableIds}
+              strategy={verticalListSortingStrategy}
+            >
+              <table className={css.dataTable}>
+                <thead>
+                  <tr>
+                    <th className={css.colDrag}></th>
+                    <th>
+                      <span className={css.trackLabel}>Track</span>
+                    </th>
+                    <th>Metric</th>
+                    <th>Info</th>
+                    <th>Edit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orderedRows.map((m) => (
+                    <SortableMetricRow
+                      key={m.id}
+                      id={m.id}
+                      name={m.name}
+                      type={type}
+                      Icon={m.Icon}
+                      checked={trackedIds.includes(m.id)}
+                      onToggleCheck={() =>
+                        onToggleCheck(m.id, !trackedIds.includes(m.id))
+                      }
+                      reorderHintId={reorderHintId}
+                      isCustom={customIds?.has(m.id)}
+                      scheduleLabel={formatLogFrequency(scheduleFor(m))}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </SortableContext>
+          </DndContext>
+          <Link to={addToHref} className={css.addMeasurementBtn}>
+            <PlusCircleIcon />
+            {addToLabel}
+          </Link>
+        </If>
+      </div>
+    </section>
   );
 }

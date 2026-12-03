@@ -336,7 +336,7 @@ export function CustomMetricForm() {
     ) {
       return <p className={css.loading}>Loading…</p>;
     }
-    return <CustomMetricFormBody type={type} editing={editing} />;
+    return <CustomMetricFormBody initialType={type} editing={editing} />;
   }
 
   // Create path. Gate on the custom-metric snapshot the same way the edit
@@ -350,15 +350,16 @@ export function CustomMetricForm() {
   if (loading) {
     return <p className={css.loading}>Loading…</p>;
   }
-  return <CustomMetricFormBody type={type} editing={undefined} />;
+  return <CustomMetricFormBody initialType={type} editing={undefined} />;
 }
 
 interface BodyProps {
-  type: AuthorableCustomMetricType;
+  // The route's category. Only the starting value of draft.metricType.
+  initialType: AuthorableCustomMetricType;
   editing: CustomMetricDef | undefined;
 }
 
-function CustomMetricFormBody({ type, editing }: BodyProps) {
+function CustomMetricFormBody({ initialType, editing }: BodyProps) {
   const navigate = useNavigate();
   const { metrics, addMetric, updateMetric, deleteMetric } = useCustomMetrics();
   const { health, performance, competition } = useData();
@@ -374,8 +375,8 @@ function CustomMetricFormBody({ type, editing }: BodyProps) {
     if (!editing) {
       return {
         ...EMPTY_DRAFT,
-        metricType: type,
-        schedule: defaultScheduleForType(type),
+        metricType: initialType,
+        schedule: defaultScheduleForType(initialType),
       };
     }
     const topLevel = inferTopLevel(editing);
@@ -449,16 +450,12 @@ function CustomMetricFormBody({ type, editing }: BodyProps) {
     : null;
 
   function switchCategory(next: AuthorableCustomMetricType) {
-    if (scheduleTouched) {
-      update("metricType", next);
-      return;
-    }
     setDraft((prev) => ({
       ...prev,
       metricType: next,
-      schedule: defaultScheduleForType(next),
+      schedule: scheduleTouched ? prev.schedule : defaultScheduleForType(next),
     }));
-    setScheduleResetCount((n) => n + 1);
+    if (!scheduleTouched) setScheduleResetCount((n) => n + 1);
   }
 
   function switchTopLevel(next: TopLevelKind) {

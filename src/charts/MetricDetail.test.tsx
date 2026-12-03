@@ -15,6 +15,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import type { CustomMetricDef } from "../types/customMetrics";
+import type { MetricType } from "../metrics/types";
 import type { ProfileLoadState, UserProfile } from "../types/profile";
 import type {
   DataLoadState,
@@ -131,7 +132,7 @@ import { buildCodapWrappedUrl } from "../codap/codapUrl";
 function customDef(
   id: string,
   name: string,
-  metricType: "health" | "performance" | "competition",
+  metricType: MetricType,
 ): CustomMetricDef {
   return {
     id,
@@ -160,7 +161,7 @@ function LocationProbe() {
 
 function renderAt(
   path: string,
-  type: "health" | "performance" | "competition",
+  type: MetricType,
 ): ReturnType<typeof render> {
   return render(
     <MemoryRouter initialEntries={[path]}>

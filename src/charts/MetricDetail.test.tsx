@@ -131,7 +131,7 @@ import { buildCodapWrappedUrl } from "../codap/codapUrl";
 function customDef(
   id: string,
   name: string,
-  metricType: "health" | "competition",
+  metricType: "health" | "performance" | "competition",
 ): CustomMetricDef {
   return {
     id,
@@ -160,7 +160,7 @@ function LocationProbe() {
 
 function renderAt(
   path: string,
-  type: "health" | "competition",
+  type: "health" | "performance" | "competition",
 ): ReturnType<typeof render> {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -408,5 +408,35 @@ describe("MetricDetail - Estimated Range", () => {
     expect(
       estimatedRangeBody().textContent?.trim().startsWith("8 levels"),
     ).toBe(true);
+  });
+});
+
+describe("MetricDetail - Category", () => {
+  beforeEach(() => {
+    customMetricsMock.metrics = [];
+    customMetricsMock.loading = false;
+  });
+
+  function categoryBody(): HTMLElement {
+    const heading = screen.getByRole("heading", { name: "Category" });
+    return heading.nextElementSibling as HTMLElement;
+  }
+
+  it("shows Wellness for a built-in health metric", () => {
+    renderAt("/health/sleepTime", "health");
+    expect(categoryBody().textContent).toBe("Wellness");
+  });
+
+  it("shows Competition for a built-in competition metric", () => {
+    renderAt("/competition/winningPercentage", "competition");
+    expect(categoryBody().textContent).toBe("Competition");
+  });
+
+  it("shows Performance for a performance custom metric", () => {
+    customMetricsMock.metrics = [
+      customDef("c_v", "Vertical Jump", "performance"),
+    ];
+    renderAt("/performance/c_v", "performance");
+    expect(categoryBody().textContent).toBe("Performance");
   });
 });

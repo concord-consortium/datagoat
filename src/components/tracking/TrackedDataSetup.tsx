@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "../../contexts/UserContext";
 import { useCustomMetrics } from "../../contexts/CustomMetricsContext";
+import { useMetricOverrides } from "../../contexts/MetricOverridesContext";
 import { HEALTH_METRICS } from "../../metrics/healthMetrics";
 import { COMPETITION_METRICS } from "../../metrics/competitionMetrics";
 import { PERFORMANCE_METRICS } from "../../metrics/performanceMetrics";
@@ -11,6 +12,8 @@ import {
   ADDABLE_COMPETITION,
 } from "../../metrics/addableMetrics";
 import { customAsMetricDefinition } from "../../metrics/customMetricDefinition";
+import type { MetricDefinition } from "../../metrics/types";
+import { resolveSchedule } from "../../types/metricSchedule";
 import { TrackedMetricsTable } from "./TrackedMetricsTable";
 import DashboardIcon from "@/icons/dashboard.svg?react";
 import buttons from "../form/buttons.module.css";
@@ -21,6 +24,12 @@ export function TrackedDataSetup() {
   const navigate = useNavigate();
   const { loadState, updateProfile, setTrackedMetrics } = useUser();
   const { metrics: allCustom } = useCustomMetrics();
+  const { getOverride } = useMetricOverrides();
+
+  // Each row's "Log: ..." line shows the effective schedule: the user's
+  // override if they set one, else the metric's own.
+  const scheduleFor = (def: MetricDefinition) =>
+    resolveSchedule(def.schedule, getOverride(def.id)?.schedule);
 
   const profile =
     loadState.status === "loaded" ? loadState.profile : null;
@@ -66,9 +75,8 @@ export function TrackedDataSetup() {
   // Combined registries (built-ins + addables + customs) handed to
   // TrackedMetricsTable so users can browse every metric — default-on
   // entries appear pre-checked; default-off (addable) entries appear
-  // unchecked. Custom ids are tracked in a Set so each row's
-  // right-edge affordance switches from info link → edit pencil for
-  // customs.
+  // unchecked. Custom ids are tracked in a Set so custom rows show the
+  // custom-metric icon in the Info cell.
   const healthRegistry = useMemo(
     () => [...HEALTH_METRICS, ...ADDABLE_HEALTH, ...customHealth],
     [customHealth],
@@ -181,6 +189,7 @@ export function TrackedDataSetup() {
         onToggleCheck={(id, checked) =>
           void handleToggleCheck("health", id, checked)
         }
+        scheduleFor={scheduleFor}
         addToHref="/add-metric/health/new"
         addToLabel="Add Health Metric"
       />
@@ -197,6 +206,7 @@ export function TrackedDataSetup() {
         onToggleCheck={(id, checked) =>
           void handleToggleCheck("performance", id, checked)
         }
+        scheduleFor={scheduleFor}
         addToHref="/add-metric/performance/new"
         addToLabel="Add Performance Metric"
       />
@@ -213,6 +223,7 @@ export function TrackedDataSetup() {
         onToggleCheck={(id, checked) =>
           void handleToggleCheck("competition", id, checked)
         }
+        scheduleFor={scheduleFor}
         addToHref="/add-metric/competition/new"
         addToLabel="Add Competition Metric"
       />

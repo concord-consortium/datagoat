@@ -4,6 +4,7 @@ import {
   DEFAULT_SCHEDULE,
   resolveSchedule,
   formatSchedule,
+  formatLogFrequency,
   parseStoredSchedule,
   scheduleToFirestore,
   schedulesEqual,
@@ -239,5 +240,33 @@ describe("explicit weekly days", () => {
         { period: "weekly", count: 2 },
       ),
     ).toBe(false);
+  });
+});
+
+describe("formatLogFrequency", () => {
+  it("shows a once-per-period schedule as the capitalized period", () => {
+    expect(formatLogFrequency({ period: "daily" })).toBe("Daily");
+    expect(formatLogFrequency({ period: "monthly", count: 1 })).toBe("Monthly");
+  });
+
+  it("shows a count above 1 with the time period in lower case", () => {
+    expect(formatLogFrequency({ period: "yearly", count: 2 })).toBe("2× yearly");
+  });
+
+  it("shows irregular as 'As needed', ignoring any count", () => {
+    expect(formatLogFrequency({ period: "irregular" })).toBe("As needed");
+    expect(formatLogFrequency({ period: "irregular", count: 3 })).toBe(
+      "As needed",
+    );
+  });
+
+  it("uses the number of weekly days as the count", () => {
+    expect(formatLogFrequency({ period: "weekly", days: [1, 3, 5] })).toBe(
+      "3× weekly",
+    );
+  });
+
+  it("reads an invalid count as 1", () => {
+    expect(formatLogFrequency({ period: "daily", count: 2.5 })).toBe("Daily");
   });
 });

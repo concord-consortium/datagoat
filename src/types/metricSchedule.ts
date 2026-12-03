@@ -199,3 +199,21 @@ export function formatSchedule(schedule: MetricSchedule): string {
   if (count > 1) return `${count}× ${PERIOD_LABEL[schedule.period]}`;
   return PERIOD_LABEL[schedule.period];
 }
+
+// Returns a short "how often" label for the Tracked Metrics Setup rows:
+// "Daily", "2× yearly", "As needed". Differs from formatSchedule (used on
+// MetricDetail) on purpose: irregular reads "As needed", and a count above 1
+// puts the period in lower case. Returns only the label; the row adds the
+// "Log: " prefix.
+export function formatLogFrequency(schedule: MetricSchedule): string {
+  if (schedule.period === "irregular") return "As needed";
+  // Same count rule as formatSchedule: an explicit weekly day set sets the
+  // count by its length; otherwise an invalid count reads as 1.
+  const days = normalizedDays(schedule.period, schedule.days);
+  const count = days
+    ? days.length
+    : (normalizedCount(schedule.period, schedule.count) ?? 1);
+  const label = PERIOD_LABEL[schedule.period];
+  if (count > 1) return `${count}× ${label.toLowerCase()}`;
+  return label;
+}

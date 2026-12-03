@@ -2,7 +2,7 @@
 // metric goal/axis values.
 //
 // End-to-end save flow:
-//   pencil on a tracked metric row
+//   edit icon on a tracked metric row
 //   -> /add-metric/:type/:metricId
 //   -> CustomMetricForm gateway detects a built-in id -> MetricOverrideForm
 //   -> user edits Goal and / or y-axis fields

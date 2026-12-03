@@ -39,9 +39,9 @@
 
 /* .data-table - prototype lines 1401-1431.
    table-layout: fixed pairs with the explicit widths on the drag /
-   track / edit / info columns below so the metric-name column absorbs
-   the remaining space and can elide long names without pushing the
-   table past its container. */
+   track / info / edit columns below so the metric-name column absorbs
+   the remaining space and wraps long names without pushing the table
+   past its container. */
 .dataTable {
   width: 100%;
   border-collapse: collapse;
@@ -87,27 +87,31 @@
 }
 .metricName {
   font-weight: 600;
-  /* Long-name truncation lives on .definitionLink (the cell's child), not
-     here: the cell deliberately has no overflow/clip, which would clip the
-     link's focus-visible outline. The full name stays in the DOM for screen
-     readers and shows on hover via the cell's title. */
+  /* Anchors the link's ::after touch area (see .definitionLink). */
+  position: relative;
+  /* No overflow/clip on the cell: it would clip the link's focus-visible
+     outline. Long names wrap inside .definitionLink instead. */
 }
 
 /* The name links to the metric's definition (MetricDetail), same
    destination as the info icon. Kept visually identical to the plain
    label (inherits the white text + font-weight 600) so it doesn't read
    as a styled link; only a subtle underline on hover signals it's
-   clickable. Block + line-height (not inline-flex) so the existing
-   ellipsis truncation keeps working; 44px gives the touch target
-   without growing the row past the info icon's height. */
+   clickable. Long names wrap (as in the mock and the prototype) instead
+   of being cut off. The ::after layer stretches the click area over the
+   whole name cell (name plus "Log: ..." line), so the touch target stays
+   at least 44px tall now that the link itself is only one text line. */
 .definitionLink {
   display: block;
   color: inherit;
   text-decoration: none;
-  line-height: 44px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.definitionLink::after {
+  content: '';
+  inset: 0;
+  position: absolute;
 }
 .definitionLink:hover {
   text-decoration: underline;
@@ -116,6 +120,17 @@
 .definitionLink:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* "Log: Daily" line under the metric name - prototype
+   `.metric-name .metric-schedule`. */
+.metricSchedule {
+  color: var(--subtext);
+  display: block;
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 400;
+  margin-top: 2px;
 }
 
 /* metric-info-btn - prototype lines 1442-1471 */

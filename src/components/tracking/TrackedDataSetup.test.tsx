@@ -32,6 +32,7 @@ vi.mock("../../contexts/UserContext", () => ({
 }));
 
 import { CustomMetricsProvider } from "../../contexts/CustomMetricsContext";
+import { MetricOverridesProvider } from "../../contexts/MetricOverridesContext";
 import type { CustomMetricDef } from "../../types/customMetrics";
 import { TrackedDataSetup } from "./TrackedDataSetup";
 import tableCss from "./TrackedMetricsTable.module.css";
@@ -62,7 +63,7 @@ function customDef(
 
 // A loaded-profile load state whose tracked-health list is exactly the
 // given ids. Used to render a custom metric in the *tracked* state so
-// its edit pencil shows (the pencil renders only for checked rows).
+// its edit icon shows (the icon renders only for checked rows).
 function loadedProfileTracking(trackedHealthMetrics: string[]): ProfileLoadState {
   return {
     status: "loaded",
@@ -177,18 +178,19 @@ describe("TrackedDataSetup — custom-metric integration", () => {
     expect(screen.getAllByText("5K Time")).toHaveLength(1);
   });
 
-  it("gives tracked custom rows an edit-pencil link to the create/edit form", () => {
-    // The custom metric must be tracked (checked) for its edit pencil
-    // to render — the pencil is gated on the row being checked.
+  it("gives tracked custom rows an edit-icon link to the create/edit form", () => {
+    // The custom metric must be tracked (checked) for its edit icon to render.
+    // The icon is gated on the row being checked.
     userMock.loadState = loadedProfileTracking(["c_w"]);
     renderWith([customDef("c_w", "Stretch Time", "health")]);
     const editLink = screen.getByRole("link", { name: /edit stretch time/i });
     expect(editLink).toHaveAttribute("href", "/add-metric/health/c_w");
+    expect(editLink.querySelector("svg")).not.toBeNull();
   });
 
-  it("does not give an untracked custom row an edit-pencil link", () => {
+  it("does not give an untracked custom row an edit-icon link", () => {
     // Missing profile -> only built-in defaults are tracked, so the
-    // seeded custom metric is untracked and gets no edit pencil.
+    // seeded custom metric is untracked and gets no edit icon.
     renderWith([customDef("c_w", "Stretch Time", "health")]);
     expect(
       screen.queryByRole("link", { name: /edit stretch time/i }),
@@ -246,5 +248,45 @@ describe("TrackedDataSetup — reorder hint", () => {
     hints.forEach((hint) =>
       expect(hint).toHaveClass(commonCss.visuallyHidden),
     );
+  });
+});
+
+describe("TrackedDataSetup — logging frequency", () => {
+  afterEach(() => {
+    userMock.loadState = { status: "missing" };
+  });
+
+  it("shows a metric's own schedule on its row", () => {
+    const def = customDef("c_w", "Stretch Time", "health");
+    def.schedule = { period: "daily" };
+    renderWith([def]);
+    const row = screen.getByRole("link", { name: "Stretch Time" }).closest("tr");
+    expect(row).toHaveTextContent("Log: Daily");
+  });
+
+  it("shows a user's schedule override instead of the metric's own", () => {
+    userMock.loadState = loadedProfileTracking(["leanMass"]);
+    render(
+      <MetricOverridesProvider
+        initialOverrides={[
+          {
+            id: "leanMass",
+            ownerId: "u1",
+            metricId: "leanMass",
+            schedule: { period: "yearly", count: 2 },
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        ]}
+      >
+        <CustomMetricsProvider initialMetrics={[]}>
+          <MemoryRouter>
+            <TrackedDataSetup />
+          </MemoryRouter>
+        </CustomMetricsProvider>
+      </MetricOverridesProvider>,
+    );
+    const row = screen.getByRole("link", { name: "Lean Mass" }).closest("tr");
+    expect(row).toHaveTextContent("Log: 2× yearly");
   });
 });

@@ -270,6 +270,38 @@ describe("MetricsDataEntryLog", () => {
     expect(screen.getByRole("button", { name: /Daily Metrics/ })).toBeTruthy();
   });
 
+  describe("?metric= from the dashboard", () => {
+    const rowOf = (id: string) => document.querySelector(`[data-metric-row="${id}"]`)!;
+
+    it("opens the metric's collapsed section and focuses its field", () => {
+      renderPage("/log?metric=scores");
+      const asNeeded = screen.getByRole("button", { name: /As Needed Metrics/ });
+      expect(asNeeded.getAttribute("aria-expanded")).toBe("true");
+      expect(document.activeElement?.tagName).toBe("INPUT");
+      expect(rowOf("scores").contains(document.activeElement)).toBe(true);
+    });
+
+    it("focuses the field, not the name link, for a scale-card metric", () => {
+      renderPage("/log?metric=hydration");
+      expect(rowOf("hydration").contains(document.activeElement)).toBe(true);
+      expect(document.activeElement?.tagName).toBe("BUTTON");
+    });
+
+    it("leaves the page as usual for an untracked id", () => {
+      renderPage("/log?metric=notAMetric");
+      expect(screen.getByRole("button", { name: /As Needed Metrics/ }).getAttribute("aria-expanded")).toBe("false");
+      expect(screen.getByRole("button", { name: /Daily Metrics/ }).getAttribute("aria-expanded")).toBe("true");
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it("keeps a ?date= alongside it", () => {
+      renderPage(`/log?date=${toISO(dateAtOffset(HISTORY - 1))}&metric=scores`);
+      // Next is disabled only on today, so an enabled Next means the date held.
+      expect((screen.getByRole("button", { name: "Next date" }) as HTMLButtonElement).disabled).toBe(false);
+      expect(rowOf("scores").contains(document.activeElement)).toBe(true);
+    });
+  });
+
   describe("time-formatted summary cells", () => {
     it("formats a time performance metric's Latest cell instead of the raw decimal", () => {
       // Regression: the Latest cell used to render String(live) even for time

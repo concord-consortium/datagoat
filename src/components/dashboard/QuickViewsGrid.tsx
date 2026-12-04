@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import CustomMetricIcon from "@/icons/custom-metric.svg?react";
 import { MetricSparkline } from "../../charts/MetricSparkline";
 import {
@@ -78,10 +79,11 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
   const Icon = item.Icon ?? CustomMetricIcon;
 
   return (
-    <div className={css.qvCard}>
+    <Link to={`/log?metric=${encodeURIComponent(item.id)}`} className={css.qvCard}>
       <span className={common.visuallyHidden}>
         {`${item.name}: ${average === undefined ? "" : `average ${value}, `}${trend.summary}`}
       </span>
+      <span className={common.visuallyHidden}>, log data</span>
       <span className={css.qvTop} aria-hidden="true">
         <span className={css.qvIc}>
           <Icon />
@@ -96,11 +98,12 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
         <span className={css.qvCad}>{SCALE_LABEL[item.period]}</span>
         <TrendPill trend={trend} />
       </span>
-    </div>
+    </Link>
   );
 }
 
-// One display-only card per tracked metric (prototype "Quick Views").
+// One card per tracked metric (prototype "Quick Views"), each linking to its
+// field on the log page.
 export function QuickViewsGrid({ items }: { items: QuickViewItem[] }) {
   return (
     <div className={css.qvGrid}>

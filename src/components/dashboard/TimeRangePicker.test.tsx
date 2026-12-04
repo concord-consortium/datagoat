@@ -3,7 +3,8 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { TimeRangePicker, type TimeRangeKey } from "./TimeRangePicker";
+import { TimeRangePicker } from "./TimeRangePicker";
+import type { TimeRangeKey } from "../../charts/timeRanges";
 
 // The picker is implemented as a role="group" of aria-pressed toggle
 // buttons (NOT a radiogroup), so the keyboard contract is the default

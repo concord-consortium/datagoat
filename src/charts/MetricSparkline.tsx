@@ -13,6 +13,8 @@ export interface MetricSparklineProps {
   goalRaw?: number;
   width?: number;
   height?: number;
+  // Stretch horizontally to fill the CSS width instead of keeping the aspect ratio.
+  stretch?: boolean;
 }
 
 // Tiny bar sparkline for the Health entry-page summary column. Reuses the
@@ -25,6 +27,7 @@ export function MetricSparkline({
   goalRaw,
   width = 30,
   height = 16,
+  stretch = false,
 }: MetricSparklineProps) {
   // Self-subscribe to config-overlay changes so a custom-metric config or
   // axis override updates the sparkline's scale even without a parent
@@ -64,6 +67,7 @@ export function MetricSparkline({
       viewBox={`0 0 ${width} ${height}`}
       width={width}
       height={height}
+      preserveAspectRatio={stretch ? "none" : undefined}
       aria-hidden="true"
     >
       <line

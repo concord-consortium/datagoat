@@ -1,4 +1,4 @@
-import type { TimeRangeKey } from "../components/dashboard/TimeRangePicker";
+import type { TimeRangeKey } from "./timeRanges";
 
 // Step (in indices) between labeled x-axis ticks. Sized so each range
 // produces roughly 5-7 labels at the chart's actual width — fewer steps

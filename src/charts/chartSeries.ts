@@ -3,9 +3,15 @@ import type {
   HealthEntry,
   PerformanceEntry,
 } from "../types/data";
-import { daysAgoFromISO, isoAtDaysAgo } from "../utils/dates";
+import { daysAgoFromISO, isoAtDaysAgo, toISO, todayMidnight } from "../utils/dates";
+import { TIME_RANGE_DAYS } from "./timeRanges";
+import type { SchedulePeriod } from "../types/metricSchedule";
 import { PROFILE_CHART_GOALS } from "../data/profileVariants";
-import { getMetricChartConfig, getMetricOverride } from "./metricChartConfig";
+import {
+  getMetricChartConfig,
+  getMetricOverride,
+  type MetricChartConfig,
+} from "./metricChartConfig";
 
 // Resolve the chart goal line for a metric in raw units. Precedence:
 //   1. a user metric override (getMetricOverride) — beats everything;
@@ -192,6 +198,29 @@ export function readHealthMetric(
   }
 }
 
+function metricValuesByDate({
+  type,
+  metricId,
+  healthEntries,
+  competitionEntries,
+  performanceEntries,
+}: Omit<BuildSeriesArgs, "rangeDays">): Map<string, number> {
+  const valueByDate = new Map<string, number>();
+  if (type === "health") {
+    for (const e of healthEntries) {
+      const v = readHealthMetric(e, metricId);
+      if (v !== undefined) valueByDate.set(e.date, v);
+    }
+  } else {
+    const entries = type === "performance" ? (performanceEntries ?? []) : competitionEntries;
+    for (const e of entries) {
+      const raw = e.metrics?.[metricId];
+      if (typeof raw === "number" && Number.isFinite(raw)) valueByDate.set(e.date, raw);
+    }
+  }
+  return valueByDate;
+}
+
 // Same args as buildSeries, but emits one entry per day in the range
 // (oldest first, today last) with null for days with no entry. The
 // bar chart consumes this so it can render today-ghost when today is
@@ -208,28 +237,13 @@ export function buildAlignedSeries({
   performanceEntries,
   rangeDays,
 }: BuildSeriesArgs): Array<{ date: string; value: number | null }> {
-  const valueByDate = new Map<string, number>();
-
-  if (type === "health") {
-    for (const e of healthEntries) {
-      const v = readHealthMetric(e, metricId);
-      if (v !== undefined) valueByDate.set(e.date, v);
-    }
-  } else if (type === "performance") {
-    for (const e of performanceEntries ?? []) {
-      const raw = e.metrics?.[metricId];
-      if (typeof raw === "number" && Number.isFinite(raw)) {
-        valueByDate.set(e.date, raw);
-      }
-    }
-  } else {
-    for (const e of competitionEntries) {
-      const raw = e.metrics?.[metricId];
-      if (typeof raw === "number" && Number.isFinite(raw)) {
-        valueByDate.set(e.date, raw);
-      }
-    }
-  }
+  const valueByDate = metricValuesByDate({
+    type,
+    metricId,
+    healthEntries,
+    competitionEntries,
+    performanceEntries,
+  });
 
   const out: Array<{ date: string; value: number | null }> = [];
   for (let i = rangeDays - 1; i >= 0; i--) {
@@ -238,6 +252,46 @@ export function buildAlignedSeries({
     out.push({ date, value: v === undefined ? null : v });
   }
   return out;
+}
+
+const QUICK_VIEW_SLOTS = 7;
+
+interface PeriodSeriesArgs extends Omit<BuildSeriesArgs, "rangeDays"> {
+  period: SchedulePeriod;
+}
+
+// Last day of the period `k` periods back from the one ending today. A month
+// or year back clamps to a shorter month's last day. As-needed metrics split
+// the main chart's one-year range into equal periods.
+function periodEnd(period: Exclude<SchedulePeriod, "daily">, today: Date, k: number): Date {
+  const [y, m, d] = [today.getFullYear(), today.getMonth(), today.getDate()];
+  const clamped = (year: number, month: number) =>
+    new Date(year, month, Math.min(d, new Date(year, month + 1, 0).getDate()));
+  if (period === "weekly") return new Date(y, m, d - 7 * k);
+  if (period === "monthly") return clamped(y, m - k);
+  if (period === "yearly") return clamped(y - k, m);
+  return new Date(y, m, d - Math.round((k * TIME_RANGE_DAYS["1y"]) / QUICK_VIEW_SLOTS));
+}
+
+// Seven slots for a Quick View card, oldest first, ending today like the
+// main chart: one period of the metric's cadence each, holding the average
+// of that period's entries and keyed by the period's last day.
+export function buildPeriodSeries(
+  args: PeriodSeriesArgs,
+): Array<{ date: string; value: number | null }> {
+  const { period } = args;
+  if (period === "daily") return buildAlignedSeries({ ...args, rangeDays: QUICK_VIEW_SLOTS });
+
+  const valueByDate = metricValuesByDate(args);
+  const dates = [...valueByDate.keys()].sort();
+  const today = todayMidnight();
+  return Array.from({ length: QUICK_VIEW_SLOTS }, (_, i) => {
+    const k = QUICK_VIEW_SLOTS - 1 - i;
+    const end = toISO(periodEnd(period, today, k));
+    const after = toISO(periodEnd(period, today, k + 1));
+    const values = dates.filter((d) => d > after && d <= end).map((d) => valueByDate.get(d)!);
+    return { date: end, value: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null };
+  });
 }
 
 // Compute the average over a date-aligned series. Default behavior:
@@ -259,4 +313,36 @@ export function computeAverage(
     .filter((v): v is number => v !== null);
   if (filled.length === 0) return undefined;
   return filled.reduce((s, v) => s + v, 0) / filled.length;
+}
+
+export type Trend =
+  | { kind: "none" }
+  | { kind: "steady" }
+  | { kind: "better" | "worse"; arrow: "▲" | "▼"; pct?: number };
+
+// First-half vs second-half average of the data points (prototype
+// _qvTrendChip). The arrow follows the raw value; better/worse follows the
+// metric's goal direction. A zero first-half average has no meaningful
+// percent change, so `pct` is left out.
+export function computeTrend(
+  series: Array<{ value: number | null }>,
+  config: Pick<MetricChartConfig, "yTopRaw" | "yBottomRaw" | "lowerIsBetter">,
+): Trend {
+  const pts = series
+    .map((d) => d.value)
+    .filter((v): v is number => v !== null && Number.isFinite(v));
+  if (pts.length < 2) return { kind: "none" };
+  const mean = (a: number[]) => a.reduce((sum, v) => sum + v, 0) / a.length;
+  const half = Math.ceil(pts.length / 2);
+  const a = mean(pts.slice(0, half));
+  const b = mean(pts.slice(half));
+  const span = Math.abs(config.yTopRaw - config.yBottomRaw) || 1;
+  if (Math.abs(b - a) / span < 0.01) return { kind: "steady" };
+  const better = config.lowerIsBetter ? b < a : b > a;
+  const kind = better ? "better" : "worse";
+  const arrow = b > a ? "▲" : "▼";
+  if (a === 0) return { kind, arrow };
+  const pct = Math.abs(Math.round(((b - a) / a) * 100));
+  if (pct === 0) return { kind: "steady" };
+  return { kind, arrow, pct };
 }

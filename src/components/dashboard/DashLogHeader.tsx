@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import css from "./DashLogHeader.module.css";
 
 import CalendarIcon from "@/icons/calendar.svg?react";
-import StopwatchIcon from "@/icons/stopwatch.svg?react";
 
 // Non-breaking space (U+00A0) - keeps the highlight pill from wrapping
 // onto its own line at narrow widths, matching the prototype's HTML at
@@ -10,9 +9,7 @@ import StopwatchIcon from "@/icons/stopwatch.svg?react";
 const NBSP = "\u00A0";
 
 interface DashLogHeaderProps {
-  type: "health" | "performance" | "competition";
-  // Free text status: e.g. "Log your 5 metrics for today." for health
-  // or "No competition data logged today." for competition.
+  // Free text status, e.g. "Log your 5 metrics for today."
   status: string;
   // Optional highlight phrase rendered with the .statusHighlight bold
   // accent color. Inserted via {pre}{highlight}{post} so the parent can
@@ -23,23 +20,14 @@ interface DashLogHeaderProps {
 }
 
 export function DashLogHeader({
-  type,
   status,
   pre,
   highlight,
   post,
 }: DashLogHeaderProps) {
-  // Health = Calendar (daily logging); Performance + Competition =
-  // Stopwatch (periodic / event-anchored data). Matches the icon
-  // choice in routeMeta and HamburgerMenu so the Performance section
-  // has a single visual identity across surfaces.
-  const Icon = type === "health" ? CalendarIcon : StopwatchIcon;
-  const to = "/log";
   // Lead the accessible name with the visible status so WCAG 2.5.3
-  // (Label in Name) is satisfied — voice control "click log your 5
-  // remaining metrics" must match the visible text. The destination is the
-  // one unified log for every type, so name the page it actually opens
-  // ("Metrics Data Entry Log") rather than the retired per-type pages.
+  // (Label in Name) is satisfied: voice control "click log your 5
+  // remaining metrics" must match the visible text.
   const label = `${status} Go to Metrics Data Entry Log.`;
 
   const preHasTrailingSpace = !!pre && /\s$/.test(pre);
@@ -49,13 +37,13 @@ export function DashLogHeader({
 
   return (
     <Link
-      to={to}
+      to="/log"
       className={css.dashLogHeader}
       aria-label={label}
       data-skip-link-exclude
     >
       <div className={css.dashLogNavBtn} aria-hidden="true">
-        <Icon />
+        <CalendarIcon />
       </div>
       <p className={css.dashLogStatus}>
         {highlight ? (

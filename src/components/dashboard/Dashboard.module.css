@@ -36,36 +36,6 @@
   margin-bottom: 16px;
 }
 
-.dashHealthSection {
-  /* prototype #dash-health-section anchor; reserved for future
-     health-only color rules. */
-}
-
-.dashPerformanceSection {
-  /* prototype #dash-performance-section anchor; reserved for future
-     performance-only color rules. */
-}
-
-.dashCompetitionSection {
-  /* prototype #dash-competition-section anchor. */
-}
-
-.dashLogLabelRow {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 8px;
-}
-
-.sectionCalToday {
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--text);
-}
-
 /* .section-rule - prototype line 2708-2713. */
 .sectionRule {
   border: none;

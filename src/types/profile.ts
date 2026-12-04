@@ -1,13 +1,8 @@
 export type Gender = "male" | "female" | "non-binary" | "unspecified";
 export type AthleteType = "endurance" | "strength";
 
-// Persisted per-section dashboard graph picks (DGT-64). Both fields are
-// optional: a card writes only the leaf the user just changed, and seeds
-// its local state from whichever leaves are present, falling back to the
-// first tracked metric / "7d" otherwise. `range` is stored as a plain
-// string (not TimeRangeKey) so this type stays decoupled from the
-// dashboard component; the card validates it against the known keys on
-// read and ignores a stale/unknown value.
+// A persisted dashboard graph pick. `range` is legacy: older builds saved
+// it, but the chart now picks its range from the shown metric's cadence.
 export interface DashboardChartSettings {
   metric?: string;
   range?: string;
@@ -35,10 +30,13 @@ export interface UserProfile {
   // today) or [] depending on the call site.
   trackedPerformanceMetrics?: string[];
   trackedCompetitionMetrics: string[];
-  // Per-section dashboard graph picks (DGT-64). Optional, like the
-  // tracked* arrays: absent on existing/newly-created docs, written
-  // lazily the first time the user changes a card's metric or range.
+  // Dashboard graph picks. Optional, like the tracked* arrays:
+  // absent on existing/newly-created docs, written lazily the first time
+  // the user changes the chart's metric. `main` is current;
+  // `health` is a read fallback; `performance`/`competition` are legacy
+  // and no longer read.
   dashboardCharts?: {
+    main?: DashboardChartSettings;
     health?: DashboardChartSettings;
     performance?: DashboardChartSettings;
     competition?: DashboardChartSettings;

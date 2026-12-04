@@ -1,6 +1,6 @@
 import type { MetricChartConfig } from "./metricChartConfig";
 import type { ChartGeom } from "./chartGeom";
-import type { TimeRangeKey } from "../components/dashboard/TimeRangePicker";
+import type { TimeRangeKey } from "./timeRanges";
 import { xAxisLabelIndices } from "./xAxisLabels";
 import css from "./MetricBarChart.module.css";
 

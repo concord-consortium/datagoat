@@ -1,6 +1,6 @@
 import { getMetricChartConfig, useChartConfigSync } from "./metricChartConfig";
 import { linearScale } from "./linearScale";
-import type { TimeRangeKey } from "../components/dashboard/TimeRangePicker";
+import type { TimeRangeKey } from "./timeRanges";
 import type { ChartGeom } from "./chartGeom";
 import { Axes } from "./Axes";
 import { Bars } from "./Bars";

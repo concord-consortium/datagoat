@@ -3,13 +3,12 @@ import { Link } from "react-router-dom";
 import common from "../common.module.css";
 import css from "./ActivityCalendar.module.css";
 import { HISTORY, dateAtOffset, toISO } from "../../utils/dates";
-import { scalarFilled } from "../../metrics/metricAccessor";
-import { getChipState } from "../../utils/healthCompleteness";
-import type { CompetitionEntry, HealthEntry } from "../../types/data";
+import { buildWasLogged, dayChipState, type DayMetric, type WasLogged } from "../../utils/healthCompleteness";
+import type { CompetitionEntry, HealthEntry, PerformanceEntry } from "../../types/data";
 
 // Cell state per requirements:
-//   all      - every tracked metric logged
-//   some     - at least one metric logged (health only)
+//   all      - every metric due that day on pace (or nothing due)
+//   some     - at least one due metric on pace
 //   none     - tracked window, no data
 //   inactive - outside [0, HISTORY] tracking window (future or before
 //              first tracked day)
@@ -54,17 +53,13 @@ interface CellInfo {
 }
 
 export interface ActivityCalendarProps {
-  type: "health" | "competition";
-  // Tracked metric IDs - used for health completeness derivation. For
-  // type='competition' the prop is ignored (any data => 'all').
-  trackedMetricIds: string[];
-  healthEntries?: HealthEntry[];
-  competitionEntries?: CompetitionEntry[];
+  // Tracked metrics that render a row; each day counts the ones due that day.
+  metrics: DayMetric[];
+  healthEntries: HealthEntry[];
+  performanceEntries: PerformanceEntry[];
+  competitionEntries: CompetitionEntry[];
 }
 
-// Per-cell label phrase per spec acceptance criteria. Health has 4
-// states; competition is binary (all/none) in this story per the
-// prototype's 2-state coloring for the perf calendar.
 function stateLabel(state: CellState): string {
   switch (state) {
     case "all":
@@ -86,10 +81,8 @@ function stateLabel(state: CellState): string {
 // align Sun-Sat are 'blank'.
 function buildWeeks(
   todayIso: string,
-  healthByDate: Map<string, HealthEntry>,
-  competitionByDate: Map<string, CompetitionEntry>,
-  trackedMetricIds: string[],
-  type: "health" | "competition",
+  metrics: DayMetric[],
+  wasLogged: WasLogged,
 ): { weeks: CellInfo[][]; starWeek: number; starDay: number } {
   const today = dateAtOffset(HISTORY);
   const todayDow = today.getDay();
@@ -112,17 +105,7 @@ function buildWeeks(
   // Real days, oldest first.
   for (let offset = 0; offset <= HISTORY; offset++) {
     const d = dateAtOffset(offset);
-    const iso = toISO(d);
-    let state: CellState = "none";
-    if (type === "health") {
-      const entry = healthByDate.get(iso) ?? null;
-      state = getChipState(entry, trackedMetricIds);
-    } else {
-      const entry = competitionByDate.get(iso) ?? null;
-      const hasAny =
-        !!entry && Object.values(entry.metrics ?? {}).some((v) => scalarFilled(v));
-      state = hasAny ? "all" : "none";
-    }
+    const state: CellState = dayChipState(metrics, d, wasLogged);
     cells.push({ date: d, state, offset });
   }
 
@@ -148,38 +131,26 @@ function buildWeeks(
   return { weeks, starWeek, starDay };
 }
 
-function ActivityCalendarImpl(props: ActivityCalendarProps) {
-  const { type, trackedMetricIds } = props;
-  const healthEntries = props.healthEntries ?? [];
-  const competitionEntries = props.competitionEntries ?? [];
+function ActivityCalendarImpl({
+  metrics,
+  healthEntries,
+  performanceEntries,
+  competitionEntries,
+}: ActivityCalendarProps) {
 
   // Memoize the per-day completeness derivation. The dashboard re-renders
   // on every Firestore snapshot; without memo, all 30 cells re-derive on
   // every keystroke that triggers a debounced commit.
   const todayIso = toISO(dateAtOffset(HISTORY));
 
-  const healthByDate = useMemo(() => {
-    const m = new Map<string, HealthEntry>();
-    for (const e of healthEntries) m.set(e.date, e);
-    return m;
-  }, [healthEntries]);
-
-  const competitionByDate = useMemo(() => {
-    const m = new Map<string, CompetitionEntry>();
-    for (const e of competitionEntries) m.set(e.date, e);
-    return m;
-  }, [competitionEntries]);
+  const wasLogged = useMemo(
+    () => buildWasLogged(metrics, { healthEntries, performanceEntries, competitionEntries }),
+    [metrics, healthEntries, performanceEntries, competitionEntries],
+  );
 
   const { weeks, starWeek, starDay } = useMemo(
-    () =>
-      buildWeeks(
-        todayIso,
-        healthByDate,
-        competitionByDate,
-        trackedMetricIds,
-        type,
-      ),
-    [todayIso, healthByDate, competitionByDate, trackedMetricIds, type],
+    () => buildWeeks(todayIso, metrics, wasLogged),
+    [todayIso, metrics, wasLogged],
   );
 
   const totalWeeks = weeks.length;
@@ -193,19 +164,13 @@ function ActivityCalendarImpl(props: ActivityCalendarProps) {
   const today = dateAtOffset(HISTORY);
   const yearLabel = today.getFullYear();
 
-  const colorClass =
-    type === "health" ? css.calHealth : css.calCompetition;
-
-  const calLabel =
-    type === "health"
-      ? "Health & Performance Log calendar"
-      : "Competition Log calendar";
+  const calLabel = "Metrics Data Entry Log calendar";
 
   const upDisabled = startIdx <= 0;
   const downDisabled = endIdx >= totalWeeks;
 
   return (
-    <div className={`${css.sectionCal} ${colorClass}`}>
+    <div className={`${css.sectionCal} ${css.calHealth}`}>
       <div className={css.heatmapDayLabels}>
         <span className={css.heatmapYearLabel}>{yearLabel}</span>
         {DAY_LABELS.map((d, i) => (
@@ -266,7 +231,6 @@ function ActivityCalendarImpl(props: ActivityCalendarProps) {
                         dayIdx={d}
                         starWeek={starWeek}
                         starDay={starDay}
-                        type={type}
                       />
                     );
                   })}
@@ -325,43 +289,24 @@ function ActivityCalendarImpl(props: ActivityCalendarProps) {
           legend stays for sighted users (matches prototype). */}
       <div className={css.sectionCalLegend} aria-hidden="true">
         <span className={css.sectionCalLegendLabel}>Data entered:</span>
-        {type === "health" ? (
-          <>
-            <span className={css.heatmapLegendItem}>
-              <span
-                className={`${css.heatmapLegendSwatch} ${css.swatchAll}`}
-              />{" "}
-              All
-            </span>
-            <span className={css.heatmapLegendItem}>
-              <span
-                className={`${css.heatmapLegendSwatch} ${css.swatchSome}`}
-              />{" "}
-              Some
-            </span>
-            <span className={css.heatmapLegendItem}>
-              <span
-                className={`${css.heatmapLegendSwatch} ${css.swatchNone}`}
-              />{" "}
-              None
-            </span>
-          </>
-        ) : (
-          <>
-            <span className={css.heatmapLegendItem}>
-              <span
-                className={`${css.heatmapLegendSwatch} ${css.swatchAllCompetition}`}
-              />{" "}
-              Yes
-            </span>
-            <span className={css.heatmapLegendItem}>
-              <span
-                className={`${css.heatmapLegendSwatch} ${css.swatchNone}`}
-              />{" "}
-              None
-            </span>
-          </>
-        )}
+        <span className={css.heatmapLegendItem}>
+          <span
+            className={`${css.heatmapLegendSwatch} ${css.swatchAll}`}
+          />{" "}
+          All
+        </span>
+        <span className={css.heatmapLegendItem}>
+          <span
+            className={`${css.heatmapLegendSwatch} ${css.swatchSome}`}
+          />{" "}
+          Some
+        </span>
+        <span className={css.heatmapLegendItem}>
+          <span
+            className={`${css.heatmapLegendSwatch} ${css.swatchNone}`}
+          />{" "}
+          None
+        </span>
       </div>
     </div>
   );
@@ -373,7 +318,6 @@ interface CellNodeProps {
   dayIdx: number;
   starWeek: number;
   starDay: number;
-  type: "health" | "competition";
 }
 
 function CellNode({
@@ -382,7 +326,6 @@ function CellNode({
   dayIdx,
   starWeek,
   starDay,
-  type,
 }: CellNodeProps) {
   const isToday = weekIdx === starWeek && dayIdx === starDay;
 
@@ -404,14 +347,11 @@ function CellNode({
   // Tappable filter (load-bearing - both rules required):
   //   1. state !== 'inactive'
   //   2. offset is in [0, HISTORY] (i.e., not NaN, not future-dated)
-  // AND only health cells are interactive in this story (competition
-  // cells are non-interactive per requirements).
   const inWindow =
     !Number.isNaN(cell.offset) &&
     cell.offset >= 0 &&
     cell.offset <= HISTORY;
-  const tappable =
-    type === "health" && cell.state !== "inactive" && inWindow;
+  const tappable = cell.state !== "inactive" && inWindow;
 
   const stateClass =
     cell.state === "all"
@@ -435,7 +375,7 @@ function CellNode({
     );
   }
 
-  // Inactive or competition cells: render as <div>. No role, no
+  // Inactive cells: render as <div>. No role, no
   // tabindex. Still emit the visually-hidden label so screen-reader
   // traversal announces each day's date and state.
   return (

@@ -9,7 +9,31 @@
 }
 
 .chartCardControls {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   margin-bottom: 12px;
+}
+
+/* Always as wide as the "No trend" pill, so the picker keeps its width as
+   the trend changes or loads. */
+.trendSlot {
+  display: grid;
+  justify-items: end;
+  flex: none;
+}
+
+.trendSlot > * {
+  grid-area: 1 / 1;
+}
+
+.trendSizer {
+  visibility: hidden;
+}
+
+/* Larger than the cards' pill to hold its own beside the picker. */
+.trendSlot .trend {
+  font-size: 19px;
 }
 
 /* Inline metric picker - the prototype uses .field-select with inline
@@ -18,6 +42,8 @@
    visually hidden via the SelectField's labelVisuallyHidden prop -
    the chart card itself is the visible label for sighted users. */
 .metricSelectWrap {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
 }

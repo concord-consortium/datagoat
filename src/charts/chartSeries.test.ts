@@ -1,11 +1,13 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import {
   lookupGoalLine,
   buildAlignedSeries,
   computeAverage,
+  buildPeriodSeries,
+  computeTrend,
 } from "./chartSeries";
 import { setMetricOverrides } from "./metricChartConfig";
-import { emptyHealthEntry, type HealthEntry } from "../types/data";
+import { emptyHealthEntry, type HealthEntry, type PerformanceEntry } from "../types/data";
 import { isoAtDaysAgo } from "../utils/dates";
 
 describe("lookupGoalLine", () => {
@@ -251,5 +253,144 @@ describe("lookupGoalLine with metric overrides", () => {
 
   it("falls through to the normal resolution when no override is set", () => {
     expect(lookupGoalLine("hydration", "Male/Endurance")).toBe(3);
+  });
+});
+
+function perf(date: string, v: number): PerformanceEntry {
+  return { version: 1, date, metrics: { fortyYardDash: v } } as PerformanceEntry;
+}
+
+function periodArgs(
+  entries: PerformanceEntry[],
+  period: "daily" | "weekly" | "monthly" | "yearly" | "irregular",
+) {
+  return {
+    type: "performance" as const,
+    metricId: "fortyYardDash",
+    healthEntries: [],
+    competitionEntries: [],
+    performanceEntries: entries,
+    period,
+  };
+}
+
+describe("buildPeriodSeries", () => {
+  // Wednesday 2026-11-25, local time.
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 25, 12));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("weekly: 7 seven-day periods ending today, oldest first, average of each period", () => {
+    const out = buildPeriodSeries(
+      periodArgs([perf("2026-11-23", 5.1), perf("2026-11-24", 5.0), perf("2026-11-10", 5.4)], "weekly"),
+    );
+    expect(out.map((d) => d.date)).toEqual([
+      "2026-10-14", "2026-10-21", "2026-10-28", "2026-11-04", "2026-11-11", "2026-11-18", "2026-11-25",
+    ]);
+    expect(out.map((d) => d.value)).toEqual([null, null, null, null, 5.4, null, 5.05]);
+  });
+
+  it("weekly: a period's last day is in it, the next day starts the next period", () => {
+    const out = buildPeriodSeries(periodArgs([perf("2026-11-18", 4.9), perf("2026-11-19", 4.8)], "weekly"));
+    expect(out[5]).toEqual({ date: "2026-11-18", value: 4.9 });
+    expect(out[6]).toEqual({ date: "2026-11-25", value: 4.8 });
+  });
+
+  it("monthly: 7 month-long periods ending today", () => {
+    const out = buildPeriodSeries(periodArgs([perf("2026-06-15", 5.5), perf("2026-11-02", 5.2)], "monthly"));
+    expect(out.map((d) => d.date)).toEqual([
+      "2026-05-25", "2026-06-25", "2026-07-25", "2026-08-25", "2026-09-25", "2026-10-25", "2026-11-25",
+    ]);
+    expect(out.map((d) => d.value)).toEqual([null, 5.5, null, null, null, null, 5.2]);
+  });
+
+  it("monthly: a period ends on the last day of a shorter month", () => {
+    vi.setSystemTime(new Date(2026, 2, 31, 12));
+    const out = buildPeriodSeries(periodArgs([], "monthly"));
+    expect(out.map((d) => d.date)).toEqual([
+      "2025-09-30", "2025-10-31", "2025-11-30", "2025-12-31", "2026-01-31", "2026-02-28", "2026-03-31",
+    ]);
+  });
+
+  it("yearly: 7 year-long periods ending today", () => {
+    const out = buildPeriodSeries(periodArgs([perf("2025-03-01", 6.0)], "yearly"));
+    expect(out[0].date).toBe("2020-11-25");
+    expect(out[6].date).toBe("2026-11-25");
+    expect(out[5].value).toBe(6.0);
+  });
+
+  it("irregular: the main chart's year, ending today, in 7 periods", () => {
+    const out = buildPeriodSeries(
+      periodArgs([perf(isoAtDaysAgo(400), 5.9), perf(isoAtDaysAgo(330), 5.6), perf(isoAtDaysAgo(0), 5.3)], "irregular"),
+    );
+    expect(out.map((d) => d.date)).toEqual([313, 261, 209, 156, 104, 52, 0].map(isoAtDaysAgo));
+    expect(out.map((d) => d.value)).toEqual([5.6, null, null, null, null, null, 5.3]);
+  });
+
+  it("irregular: a bar averages every entry in its period", () => {
+    const out = buildPeriodSeries(
+      periodArgs([perf(isoAtDaysAgo(14), 4), perf(isoAtDaysAgo(7), 6), perf(isoAtDaysAgo(0), 5)], "irregular"),
+    );
+    expect(out[6].value).toBe(5);
+  });
+
+  it("daily: the 7 days ending today", () => {
+    const out = buildPeriodSeries(periodArgs([perf("2026-11-25", 5.0)], "daily"));
+    expect(out.map((d) => d.date)).toEqual([6, 5, 4, 3, 2, 1, 0].map(isoAtDaysAgo));
+    expect(out[6].value).toBe(5.0);
+  });
+
+  it("no data: 7 null slots for every period", () => {
+    for (const p of ["daily", "weekly", "monthly", "yearly", "irregular"] as const) {
+      const out = buildPeriodSeries(periodArgs([], p));
+      expect(out).toHaveLength(7);
+      expect(out.every((d) => d.value === null)).toBe(true);
+    }
+  });
+});
+
+describe("computeTrend", () => {
+  const s = (...vals: Array<number | null>) => vals.map((value, i) => ({ date: `d${i}`, value }));
+  const UP_AXIS = { yTopRaw: 100, yBottomRaw: 0 };
+
+  it("none with fewer than 2 data points", () => {
+    expect(computeTrend(s(null, 5, null), UP_AXIS)).toEqual({ kind: "none" });
+  });
+
+  it("better + up arrow when the second half rises on a higher-is-better metric", () => {
+    expect(computeTrend(s(40, 40, 60, 60), UP_AXIS)).toEqual({ kind: "better", arrow: "▲", pct: 50 });
+  });
+
+  it("worse + down arrow when it falls", () => {
+    expect(computeTrend(s(80, 80, 60, 60), UP_AXIS)).toEqual({ kind: "worse", arrow: "▼", pct: 25 });
+  });
+
+  it("lower-is-better: a falling value is better, arrow still shows the raw direction", () => {
+    const hydration = { yTopRaw: 1, yBottomRaw: 8, lowerIsBetter: true };
+    expect(computeTrend(s(6, 6, 3, 3), hydration)).toEqual({ kind: "better", arrow: "▼", pct: 50 });
+  });
+
+  it("lower-is-better: a rising value is worse", () => {
+    const hydration = { yTopRaw: 1, yBottomRaw: 8, lowerIsBetter: true };
+    expect(computeTrend(s(2, 2, 4, 4), hydration)).toEqual({ kind: "worse", arrow: "▲", pct: 100 });
+  });
+
+  it("steady when the change is under 1% of the axis span", () => {
+    expect(computeTrend(s(50, 50.5), UP_AXIS)).toEqual({ kind: "steady" });
+  });
+
+  it("steady when the change rounds to 0%, even past 1% of the span", () => {
+    expect(computeTrend(s(60, 60, 60.25, 60.25), { yTopRaw: 20, yBottomRaw: 0 })).toEqual({ kind: "steady" });
+  });
+
+  it("a zero first-half average gives direction with no magnitude", () => {
+    expect(computeTrend(s(0, 0, 2, 3), UP_AXIS)).toEqual({ kind: "better", arrow: "▲" });
+  });
+
+  it("odd point counts put the middle point in the first half", () => {
+    // halves [10, 20] and [30] -> 15 vs 30
+    expect(computeTrend(s(10, 20, 30), UP_AXIS)).toEqual({ kind: "better", arrow: "▲", pct: 100 });
   });
 });

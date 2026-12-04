@@ -15,6 +15,7 @@ import type {
 } from "../../types/data";
 import type { CustomMetricDef } from "../../types/customMetrics";
 import type { MetricSchedule } from "../../types/metricSchedule";
+import { HISTORY, dateAtOffset, toISO } from "../../utils/dates";
 
 const PROFILE: UserProfile = {
   version: 1,
@@ -241,6 +242,24 @@ describe("MetricsDataEntryLog", () => {
       entries: [{ version: 1, date: todayIso(), hydration: 3, availability: {} }],
     } as DataLoadState<HealthEntry>;
     renderPage();
+    expect(screen.getByRole("status").textContent).toMatch(/All metrics entered/);
+  });
+
+  it("reads 'all' on a weekly metric's due day when it was logged earlier that week", () => {
+    // A Wednesday 7-13 days back, so its Monday is in the window too.
+    const wed = Array.from({ length: 7 }, (_, i) => dateAtOffset(HISTORY - 7 - i)).find((d) => d.getDay() === 3)!;
+    const mon = new Date(wed.getFullYear(), wed.getMonth(), wed.getDate() - 2);
+    ctx.loadState = {
+      status: "loaded",
+      profile: { ...PROFILE, trackedHealthMetrics: [], trackedCompetitionMetrics: [] },
+    } as ProfileLoadState;
+    ctx.getOverride = (id) =>
+      id === "fortyYardDash" ? { schedule: { period: "weekly", days: [3] } as MetricSchedule } : undefined;
+    ctx.performance = {
+      status: "loaded",
+      entries: [{ version: 1, date: toISO(mon), metrics: { fortyYardDash: 4.5 } }],
+    } as DataLoadState<PerformanceEntry>;
+    renderPage(`/log?date=${toISO(wed)}`);
     expect(screen.getByRole("status").textContent).toMatch(/All metrics entered/);
   });
 

@@ -12,6 +12,8 @@ import {
   collection,
   deleteField,
   doc,
+  FieldPath,
+  getDocs,
   onSnapshot,
   query,
   setDoc,
@@ -1082,4 +1084,85 @@ export function useCompetitionData(): DataLoadState<CompetitionEntry> {
 
 export function usePerformanceData(): DataLoadState<PerformanceEntry> {
   return useData().performance;
+}
+
+type EntryType = "health" | "performance" | "competition";
+
+const COLLECTION: Record<EntryType, string> = {
+  health: "healthEntries",
+  performance: "performanceEntries",
+  competition: "competitionEntries",
+};
+
+// Built-in health metrics are top-level entry fields; every other value
+// lives in a map keyed by metric id.
+const HEALTH_FIELDS = new Set(["hydration", "sleepTime", "sleepEfficiency", "protein", "leanMass"]);
+
+function metricFieldPath(type: EntryType, id: string): FieldPath {
+  if (type !== "health") return new FieldPath("metrics", id);
+  return HEALTH_FIELDS.has(id) ? new FieldPath(id) : new FieldPath("customMetrics", id);
+}
+
+export interface OlderEntries {
+  healthEntries: HealthEntry[];
+  performanceEntries: PerformanceEntry[];
+  competitionEntries: CompetitionEntry[];
+}
+
+const NO_OLDER_ENTRIES: OlderEntries = { healthEntries: [], performanceEntries: [], competitionEntries: [] };
+
+// Entries from before the live listeners' window that hold a value for one
+// of `metrics`, read once per metric set. Yearly Quick View cards span 7
+// years while the listeners keep one; querying only docs that contain the
+// metric keeps the extra reads to a handful.
+export function useOlderEntries(metrics: Array<{ id: string; type: EntryType }>): OlderEntries {
+  const { user } = useAuth();
+  const [older, setOlder] = useState<OlderEntries>(NO_OLDER_ENTRIES);
+  const key = metrics.map((m) => `${m.type}:${m.id}`).sort().join(",");
+
+  useEffect(() => {
+    if (!user || !key) {
+      setOlder(NO_OLDER_ENTRIES);
+      return;
+    }
+    let cancelled = false;
+    const floorISO = isoAtDaysAgo(LISTENER_WINDOW_DAYS);
+    const wanted = key.split(",").map((k) => k.split(":") as [EntryType, string]);
+    Promise.all(
+      wanted.map(async ([type, id]) => {
+        const ref = collection(db, "users", user.uid, COLLECTION[type]);
+        const snap = await getDocs(query(ref, where(metricFieldPath(type, id), "!=", null)));
+        const entries: unknown[] = [];
+        snap.forEach((docSnap) => {
+          const raw = docSnap.data() as Record<string, unknown>;
+          if (typeof raw.date !== "string" || raw.date >= floorISO) return;
+          try {
+            entries.push(migrateDocument(`${type}Entry`, raw));
+          } catch (err) {
+            logError(err, { docPath: docSnap.ref.path });
+          }
+        });
+        return { type, entries };
+      }),
+    )
+      .then((results) => {
+        if (cancelled) return;
+        // Two metrics of one type can match the same doc; keep it once.
+        const byDate = { health: new Map(), performance: new Map(), competition: new Map() };
+        for (const { type, entries } of results) {
+          for (const e of entries as Array<{ date: string }>) byDate[type].set(e.date, e);
+        }
+        setOlder({
+          healthEntries: [...byDate.health.values()],
+          performanceEntries: [...byDate.performance.values()],
+          competitionEntries: [...byDate.competition.values()],
+        });
+      })
+      .catch((err) => logError(err, { stage: "dataContext.olderEntries" }));
+    return () => {
+      cancelled = true;
+    };
+  }, [user, key]);
+
+  return older;
 }

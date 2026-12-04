@@ -189,6 +189,14 @@ The `type: "line" | "bar"` prop on `MetricChart` already exists; `type === "line
 
 [`DemoModeProvider`](src/contexts/DemoModeContext.tsx) reads `?demo` from the URL once at mount; once set, the flag is sticky for the session (navigation that drops the param doesn't kick the user out). [`useChartSeries`](src/charts/useChartSeries.ts) reads the context and either calls `buildAlignedSeries` (real data from Firestore) or generates a seeded random series with a 20% null rate. Random values are seeded by `(SESSION_SEED, metricId, dayOffset)` so the data is stable within a session but varies between sessions. The richer scenario-driven demo system in [DGT-30](https://concord-consortium.atlassian.net/browse/DGT-30) replaces the random generator without touching the chart engine.
 
+### Dashboard
+
+[Dashboard](src/components/dashboard/Dashboard.tsx) shows one main chart for one selected metric. Its dropdown lets the user pick any tracked metric from health, performance, or competition. Below the main chart, a grid of Quick View cards ([QuickViewsGrid](src/components/dashboard/QuickViewsGrid.tsx)) shows each of the other tracked metrics. Custom metrics with category values, not numbers, are left out of both. The dashboard owns the main chart's selection so the grid never repeats it; the chosen metric is saved to `profile.dashboardCharts.main`, read with a fallback to the older `health` key. The range is not saved: whenever a metric is shown, the chart takes the range that fits its cadence ([`rangeForPeriod`](src/charts/timeRanges.ts)). The main chart and the cards share one trend pill ([TrendPill](src/components/dashboard/TrendPill.tsx)); on the main chart it sits beside the metric picker and measures the range shown.
+
+Like the main chart, Quick View cards end today. Each covers the last 7 periods of the metric's cadence counted back from today, not calendar weeks or months; an as-needed metric's card splits the main chart's one-year range into 7 periods. Each bar is the average of the entries in its period (`buildPeriodSeries`), and the trend's color follows the metric's goal direction (`computeTrend`). Yearly cards reach back past the live listeners' 365-day window through `useOlderEntries` in [DataContext](src/contexts/DataContext.tsx), a one-time query for the docs that hold each tracked yearly metric.
+
+The activity calendar, the "Log N metrics" header and the log page's "Data entered" chip share one completeness rule in [healthCompleteness.ts](src/utils/healthCompleteness.ts): `buildWasLogged` defines "logged" across all categories, and `dayChipState` applies the schedule-aware on-pace rule from [dueToday.ts](src/metrics/dueToday.ts), under which a due day is done by an entry on it or since the previous due day, or, for a weekly metric, by a full week's entries in the 7 days ending then.
+
 ## PWA / service worker
 
 Configured in [vite.config.ts](vite.config.ts) (`vite-plugin-pwa`) with two intentional choices:

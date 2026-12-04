@@ -1,56 +1,47 @@
-import {
-  availabilityFilled,
-  NAMED_HEALTH_FIELDS,
-  scalarFilled,
-  type HealthNamedField,
-} from "../metrics/metricAccessor";
-import type { HealthEntry } from "../types/data";
+import { isMetricFilled, type MetricRef } from "../metrics/metricAccessor";
+import { metricsDueOn, remainingToLog } from "../metrics/dueToday";
+import type { MetricSchedule } from "../types/metricSchedule";
+import type { CompetitionEntry, HealthEntry, PerformanceEntry } from "../types/data";
+import { toISO } from "./dates";
 
 export type ChipState = "all" | "some" | "none";
 
-// Per spec: "All" = every tracked metric has a non-empty value;
-// "Some" = at least one has a value; "None" = all empty.
-//
-// trackedMetricIds is the caller's currently-tracked metric ids
-// (e.g., ["hydration", "sleepTime", ...]). Metrics not in the tracked
-// list are skipped entirely from completeness.
-//
-// Chip state from an arbitrary set of metric ids and a "is this one filled"
-// predicate. Entry-shape agnostic, so a page spanning health named fields,
-// performance maps, and competition maps can share one chip.
-export function getChipStateBy(
-  trackedMetricIds: string[],
-  isFilled: (id: string) => boolean,
-): ChipState {
-  if (trackedMetricIds.length === 0) return "none";
-  let filledCount = 0;
-  for (const id of trackedMetricIds) {
-    if (isFilled(id)) filledCount++;
-  }
-  if (filledCount === 0) return "none";
-  if (filledCount === trackedMetricIds.length) return "all";
-  return "some";
+export interface DayMetric extends MetricRef {
+  schedule?: MetricSchedule;
 }
 
-// Health-only convenience wrapper. Kept because the activity calendar and
-// the dashboard's per-day "was this logged" probe are health-scoped by
-// design, not by omission.
-export function getChipState(
-  entry: HealthEntry | null,
-  trackedMetricIds: string[],
-): ChipState {
-  return getChipStateBy(trackedMetricIds, (id) => isHealthFieldFilled(entry, id));
+interface LoggedEntries {
+  healthEntries: HealthEntry[];
+  performanceEntries: PerformanceEntry[];
+  competitionEntries: CompetitionEntry[];
 }
 
-// One filled-check for every health field, on the accessor's shared core:
-// availability delegates to the tree check, the five named built-ins and every
-// custom go through scalarFilled. A null entry, or an absent / undefined value,
-// is "not logged."
-export function isHealthFieldFilled(entry: HealthEntry | null, id: string): boolean {
-  if (!entry) return false;
-  if (id === "availability") return availabilityFilled(entry);
-  const value = (NAMED_HEALTH_FIELDS as readonly string[]).includes(id)
-    ? entry[id as HealthNamedField]
-    : entry.customMetrics?.[id];
-  return scalarFilled(value);
+export type WasLogged = (metricId: string, day: Date) => boolean;
+
+// Whether a tracked metric has a filled entry on a given day.
+export function buildWasLogged(metrics: DayMetric[], entries: LoggedEntries): WasLogged {
+  const byDate = {
+    health: new Map(entries.healthEntries.map((e) => [e.date, e] as const)),
+    performance: new Map(entries.performanceEntries.map((e) => [e.date, e] as const)),
+    competition: new Map(entries.competitionEntries.map((e) => [e.date, e] as const)),
+  };
+  const byId = new Map(metrics.map((m) => [m.id, m]));
+  return (id, day) => {
+    const m = byId.get(id);
+    const entry = m && byDate[m.type].get(toISO(day));
+    return !!m && !!entry && isMetricFilled(m, entry);
+  };
+}
+
+// Completeness for one date across every category, by the same on-pace rule
+// as the dashboard's "Log N metrics" header: a due metric is satisfied when
+// it is not still remaining that day, so a weekly metric logged in the 7 days
+// before a due day satisfies it. "all" when every due metric is
+// satisfied (or nothing is due), "some" when at least one is, else "none".
+export function dayChipState(metrics: DayMetric[], date: Date, wasLogged: WasLogged): ChipState {
+  const due = metricsDueOn(metrics, date).length;
+  if (due === 0) return "all";
+  const satisfied = due - remainingToLog(metrics, date, wasLogged).length;
+  if (satisfied === 0) return "none";
+  return satisfied === due ? "all" : "some";
 }

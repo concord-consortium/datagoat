@@ -266,32 +266,6 @@
   color: #E8EDF5;
 }
 
-/* Competition (coral) coloring - 2 states only (Yes / No / inactive) */
-.calCompetition .heatmapCell.all {
-  background: #FF6B6B;
-  border-color: #FF6B6B;
-  color: #080A0E;
-}
-.calCompetition .heatmapCell.none {
-  background: var(--surface2);
-}
-.calCompetition .heatmapCell.inactive {
-  background: var(--surface);
-  border-color: var(--border);
-  color: var(--subtext);
-  opacity: 0.45;
-}
-.calCompetition .heatmapCell.today.none {
-  background: var(--surface2);
-  border-color: var(--border);
-  color: var(--text);
-}
-.calCompetition .heatmapCell.today.all {
-  background: #FF6B6B;
-  border-color: #FF6B6B;
-  color: #080A0E;
-}
-
 .heatmapCell.blank {
   visibility: hidden;
 }
@@ -341,10 +315,6 @@
 .swatchNone {
   background: var(--surface2);
   border: 1.5px solid var(--border);
-}
-
-.swatchAllCompetition {
-  background: #FF6B6B;
 }
 
 .sectionCalToday {

@@ -9,12 +9,11 @@
 //      (1×→Wed, 2×→Tue/Thu, 3×→Mon/Wed/Fri, ...). This ignores history and is
 //      what the UI uses to indicate which fields are scheduled.
 //   2. Remaining (remainingToLog): of the metrics scheduled today, which are
-//      behind pace for the current week. A metric nags on a scheduled day only
-//      when the entries logged so far this week fall short of the scheduled
-//      days elapsed so far - so keeping up earlier in the week (even on
-//      non-scheduled days) clears a later scheduled-day reminder. A Mon/Wed/Fri
-//      metric logged twice by Wednesday is on pace and won't nag, but still
-//      needs a third entry by Friday.
+//      still unlogged. A scheduled day is done by an entry on it or on any day
+//      since the previous scheduled day, so a Mon/Wed/Fri metric is done on
+//      Wednesday with a Tuesday or Wednesday entry and a missed day never
+//      carries forward. A weekly metric is also done once the 7 days ending
+//      today hold a full week's entries, so logging ahead counts.
 //
 // Only `daily` and `weekly` drive the reminder. `monthly` / `yearly` /
 // `irregular` are never counted as due today: infrequent metrics (e.g. a
@@ -46,9 +45,7 @@ const FRI = 5;
 const SAT = 6;
 const EVERY_DAY: ReadonlySet<number> = new Set([0, 1, 2, 3, 4, 5, 6]);
 
-// The calendar week is Monday-anchored for now. Letting the user pick
-// Mon-Sun / Sun-Sat / Sat-Fri is out of scope here; when that lands, this
-// constant becomes a parameter threaded from user settings.
+// Weekdays are listed Monday-first in schedule summaries.
 const WEEK_STARTS_ON = MON;
 
 // Which weekdays a `weekly` schedule of `count` entries defaults to, when the
@@ -106,10 +103,10 @@ export function metricsDueOn<T extends ScheduledMetric>(
   );
 }
 
-// The metrics scheduled on `date` that have not yet met their quota for the
-// current period - the set behind the "Log <n> remaining metrics." message (its
-// length is n). `wasLogged(id, day)` keeps the engine pure; the caller supplies
-// the real per-day logged state.
+// The metrics scheduled on `date` that are still unlogged (see above) - the
+// set behind the "Log <n> remaining metrics." message (its length is n).
+// `wasLogged(id, day)` keeps the engine pure; the caller supplies the real
+// per-day logged state.
 export function remainingToLog<T extends ScheduledMetric>(
   metrics: T[],
   date: Date,
@@ -117,66 +114,39 @@ export function remainingToLog<T extends ScheduledMetric>(
 ): T[] {
   return metricsDueOn(metrics, date).filter((m) => {
     const schedule = resolveSchedule(m.schedule);
-    return (
-      loggedInPeriod(m.id, schedule, date, wasLogged) <
-      expectedByDate(schedule, date)
+    const loggedSince = (start: Date) => {
+      let count = 0;
+      for (let day = start; day <= date; day = addDays(day, 1)) {
+        if (wasLogged(m.id, day)) count += 1;
+      }
+      return count;
+    };
+    if (loggedSince(slotStart(schedule, date)) > 0) return false;
+    return !(
+      schedule.period === "weekly" &&
+      loggedSince(addDays(date, -6)) >= dueWeekdays(schedule).size
     );
   });
 }
 
-// How many entries a schedule expects by `date` within the current period: for
-// weekly, the scheduled weekdays that have already occurred this week (Monday-
-// start, including today); every non-weekly period expects one. A metric is
-// logged at most once per day, so even a "3× daily" schedule can be satisfied
-// only once per day - daily deliberately expects 1, not its count. Comparing
-// this against the count logged so far makes the reminder "are you on pace?"
-// rather than "have you hit the full weekly quota?".
-function expectedByDate(schedule: MetricSchedule, date: Date): number {
-  if (schedule.period !== "weekly") return 1;
-  const todayPos = weekPos(date.getDay());
-  let expected = 0;
-  for (const day of dueWeekdays(schedule)) {
-    if (weekPos(day) <= todayPos) expected += 1;
+// The day after the previous scheduled day: `date` itself for daily, 6 days
+// back for a once-a-week metric.
+function slotStart(schedule: MetricSchedule, date: Date): Date {
+  for (let k = 1; k < 7; k++) {
+    if (isScheduleDueOn(schedule, addDays(date, -k))) return addDays(date, 1 - k);
   }
-  return expected;
+  return addDays(date, -6);
 }
 
-// Position of a weekday within the current week: 0 at the week start,
-// increasing through the week.
+// Position of a weekday in the Monday-first display order.
 function weekPos(weekday: number): number {
   return (weekday - WEEK_STARTS_ON + 7) % 7;
-}
-
-// How many distinct days in the current period (up to and including `date`)
-// have a logged entry for `metricId`. One entry per metric per day, so a day
-// counts at most once. Daily → just today; weekly → this calendar week so far.
-function loggedInPeriod(
-  metricId: string,
-  schedule: MetricSchedule,
-  date: Date,
-  wasLogged: (metricId: string, day: Date) => boolean,
-): number {
-  const start =
-    schedule.period === "weekly" ? startOfWeek(date) : atMidnight(date);
-  let count = 0;
-  for (let day = start; day <= date; day = addDays(day, 1)) {
-    if (wasLogged(metricId, day)) count += 1;
-  }
-  return count;
-}
-
-function atMidnight(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
 // Add whole days via the y/m/d constructor so results land on local midnight
 // and are DST-safe (no 23/25-hour arithmetic drift).
 function addDays(date: Date, n: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + n);
-}
-
-function startOfWeek(date: Date): Date {
-  return addDays(date, -weekPos(date.getDay()));
 }
 
 // Human-readable read-only summary of which days a schedule is due, for display

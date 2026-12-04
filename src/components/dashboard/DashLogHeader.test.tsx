@@ -16,25 +16,15 @@ function renderHeader(props: Parameters<typeof DashLogHeader>[0]) {
 }
 
 describe("DashLogHeader", () => {
-  it("renders an anchor with href /log for type=health and for type=competition", () => {
-    const health = renderHeader({
-      type: "health",
+  it("renders an anchor with href /log", () => {
+    const { container } = renderHeader({
       status: "Log your 5 metrics for today.",
     });
-    const wLink = health.container.querySelector("a")!;
-    expect(wLink.getAttribute("href")).toBe("/log");
-
-    const perf = renderHeader({
-      type: "competition",
-      status: "No perf. data logged today.",
-    });
-    const pLink = perf.container.querySelector("a")!;
-    expect(pLink.getAttribute("href")).toBe("/log");
+    expect(container.querySelector("a")!.getAttribute("href")).toBe("/log");
   });
 
   it("aria-label leads with the visible status (WCAG 2.5.3 Label in Name)", () => {
     const { container } = renderHeader({
-      type: "health",
       status: "Log your 5 metrics for today.",
     });
     const link = container.querySelector("a")!;
@@ -48,7 +38,6 @@ describe("DashLogHeader", () => {
 
   it("renders pre/highlight/post in document order with the highlight wrapped in .statusHighlight", () => {
     const { container } = renderHeader({
-      type: "health",
       status: "Log your 3 remaining metrics.",
       pre: "Log your ",
       highlight: "3 remaining metrics",
@@ -67,7 +56,6 @@ describe("DashLogHeader", () => {
 
   it("inserts NBSP between pre and highlight when pre has trailing whitespace", () => {
     const { container } = renderHeader({
-      type: "health",
       status: "x",
       pre: "Log your ",
       highlight: "3 metrics",
@@ -83,7 +71,6 @@ describe("DashLogHeader", () => {
 
   it("inserts NBSP between highlight and post when post has leading whitespace", () => {
     const { container } = renderHeader({
-      type: "competition",
       status: "x",
       pre: "Currently",
       highlight: "tracking 3",
@@ -97,7 +84,6 @@ describe("DashLogHeader", () => {
 
   it("does NOT insert NBSPs when pre/post don't have inner whitespace adjacent to highlight", () => {
     const { container } = renderHeader({
-      type: "health",
       status: "x",
       pre: "[",
       highlight: "BANG",
@@ -113,16 +99,15 @@ describe("DashLogHeader", () => {
 
   it("falls back to plain status text when no highlight is provided", () => {
     const { container } = renderHeader({
-      type: "competition",
-      status: "No perf. data logged today.",
+      status: "Nothing due today.",
     });
     const p = container.querySelector("p")!;
-    expect(p.textContent).toBe("No perf. data logged today.");
+    expect(p.textContent).toBe("Nothing due today.");
     expect(p.querySelector("[class*='statusHighlight']")).toBeNull();
   });
 
   it("marks the link with data-skip-link-exclude so the global skip-link picker ignores it", () => {
-    const { container } = renderHeader({ type: "health", status: "x" });
+    const { container } = renderHeader({ status: "x" });
     expect(
       container.querySelector("a")!.getAttribute("data-skip-link-exclude"),
     ).not.toBeNull();

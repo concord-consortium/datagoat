@@ -36,7 +36,7 @@
    .trackCheck. */
 .trackedCountCheck {
   background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23080A0E' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center / 11px 11px no-repeat;
-  border-radius: 3px;
+  border-radius: 4px;
   flex: none;
   height: 16px;
   margin: 0 5px 0 3px;
@@ -54,16 +54,17 @@
    and screen-reader users hear the shortcut on focus. */
 
 /* .data-table - prototype lines 1401-1431.
-   table-layout: fixed pairs with the explicit widths on the drag /
-   track / info / edit columns below so the metric-name column absorbs
-   the remaining space and wraps long names without pushing the table
+   table-layout: auto. The widths on the drag /
+   track / info / edit columns are minimums: each column grows to fit
+   its 44px control plus padding, and the metric-name column takes the
+   rest. Long names wrap (.definitionLink), so they can't push the table
    past its container. */
 .dataTable {
   width: 100%;
   border-collapse: collapse;
   font-family: var(--font-body);
   font-size: 16px;
-  table-layout: fixed;
+  table-layout: auto;
 }
 .dataTable thead th {
   font-family: var(--font-display);
@@ -121,7 +122,7 @@
   display: block;
   color: inherit;
   text-decoration: none;
-  line-height: 1.3;
+  line-height: normal;
   overflow-wrap: anywhere;
 }
 .definitionLink::after {
@@ -196,6 +197,9 @@
   border-radius: 4px;
   background: var(--surface2);
   cursor: pointer;
+  /* Drop the browser's default checkbox margin so the box sits centered
+     in its column. */
+  margin: 0;
   position: relative;
   vertical-align: middle;
   transition: background var(--dur-quick) var(--ease-default),

@@ -129,14 +129,23 @@
   transform: translateY(-50%);
 }
 
-.fieldInput.lockedInput,
-.fieldInput.lockedInput:hover,
-.fieldInput.lockedInput:focus {
+.fieldInput.lockedInput {
   background: rgba(255, 255, 255, 0.02);
-  border-color: #546888;
-  box-shadow: none;
   color: var(--text);
   cursor: not-allowed;
+}
+
+/* Keep the resting border on hover and focus: the base border, or the
+   filled-field border when the field has a value. */
+.fieldInput.lockedInput:hover,
+.fieldInput.lockedInput:focus {
+  border-color: #546888;
+  box-shadow: none;
+}
+
+.fieldInput.lockedInput.hasValue:hover,
+.fieldInput.lockedInput.hasValue:focus {
+  border-color: rgba(0, 179, 192, 0.4);
 }
 
 .fieldInput.short {

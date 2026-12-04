@@ -1,4 +1,8 @@
-import { getMetricChartConfig, useChartConfigSync } from "./metricChartConfig";
+import {
+  getMetricChartConfig,
+  useChartConfigSync,
+  type MetricChartConfig,
+} from "./metricChartConfig";
 import { linearScale } from "./linearScale";
 import type { TimeRangeKey } from "./timeRanges";
 import type { ChartGeom } from "./chartGeom";
@@ -17,6 +21,10 @@ export interface MetricBarChartProps {
   rangeKey: TimeRangeKey;
   width: number;
   height: number;
+  // Draw with these settings instead of the metric's registered config.
+  // Lets a chart show settings that aren't saved yet (the edit forms'
+  // preview).
+  config?: MetricChartConfig;
 }
 
 // Plot region margins inside the outer SVG viewBox. Tight on every
@@ -38,9 +46,10 @@ export function MetricBarChart({
   rangeKey,
   width,
   height,
+  config: configProp,
 }: MetricBarChartProps) {
   useChartConfigSync();
-  const config = getMetricChartConfig(metricId);
+  const config = configProp ?? getMetricChartConfig(metricId);
 
   const geom: ChartGeom = {
     plotLeft: M_LEFT,

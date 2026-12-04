@@ -25,6 +25,13 @@ import {
 } from "../../metrics/category";
 import { useMetricOverrides } from "../../contexts/MetricOverridesContext";
 import { MetricOverrideForm } from "./MetricOverrideForm";
+import { MetricChartPreview } from "./MetricChartPreview";
+import { customDefToChartConfig } from "../../charts/metricChartConfig";
+import {
+  parseAxisPair,
+  parseOptionalNumber,
+  previewRandomForCustomNumeric,
+} from "../../charts/previewSeries";
 import { TextField } from "../form/TextField";
 import { SelectField } from "../form/SelectField";
 import { ScheduleField } from "../form/ScheduleField";
@@ -209,6 +216,58 @@ function canonicalTimeUnit(unit: string | undefined): "hr" | "min" | "sec" {
       return "min";
   }
 }
+
+// What the chart preview draws: the goal and y-axis typed so far, over
+// sample data. A blank, half-blank, or reversed y-axis pair falls back to
+// the saved axis (edit) or 0-10 (create), never to a half-typed pair.
+function buildCustomPreview(
+  draft: DraftState,
+  editing: CustomMetricDef | undefined,
+  yRangeDisplay: { top: string; bottom: string },
+  levels: CustomMetricLevel[],
+) {
+  const isNumeric = draft.topLevel === "numeric";
+  const isTime = isNumeric && draft.numericFormat === "time";
+  const axis = parseAxisPair(yRangeDisplay.top, yRangeDisplay.bottom, true) ??
+    (editing
+      ? { top: editing.yTopRaw, bottom: editing.yBottomRaw }
+      : { top: 10, bottom: 0 });
+  const config = customDefToChartConfig({
+    id: editing?.id ?? PREVIEW_NEW_ID,
+    ownerId: "",
+    name: draft.name,
+    metricType: draft.metricType,
+    primitive: isNumeric ? "numeric" : "ordinal",
+    inputType: draft.inputType,
+    unit: isTime ? draft.timeUnit : draft.unit.trim(),
+    timePrecision: isTime ? draft.timePrecision : undefined,
+    yTopRaw: axis.top,
+    yBottomRaw: axis.bottom,
+    avgDecimals: parseOptionalNumber(draft.avgDecimals),
+    levels: isNumeric ? undefined : levels,
+    referenceUrl: "",
+    createdAt: 0,
+    updatedAt: 0,
+  });
+  return {
+    metricId: editing?.id ?? PREVIEW_NEW_ID,
+    name: draft.name.trim() || "New Metric",
+    config,
+    // Numeric customs have no known typical range, so keep the sample
+    // inside the axis. Scale and Y/N sample their level values.
+    random: isNumeric
+      ? previewRandomForCustomNumeric(
+          config.yBottomRaw,
+          config.yTopRaw,
+          config.avgDecimals ?? 1,
+        )
+      : config.random,
+    goal: draft.topLevel === "yn" ? undefined : parseOptionalNumber(draft.goalRaw),
+  };
+}
+
+// Seeds the preview's sample data for a metric that has no id yet.
+const PREVIEW_NEW_ID = "preview-new";
 
 interface DraftState {
   // Fixed after creation; see metrics/category.ts.
@@ -987,6 +1046,10 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
         inputMode="url"
         value={draft.referenceUrl}
         onChange={(e) => update("referenceUrl", e.target.value)}
+      />
+
+      <MetricChartPreview
+        {...buildCustomPreview(draft, editing, yRangeDisplay, effectiveLevels)}
       />
 
       {error && <p className={css.error}>{error}</p>}

@@ -12,12 +12,14 @@ import {
   lookupGoalLine,
 } from "../../charts/chartSeries";
 import { getBaseMetricChartConfig } from "../../charts/metricChartConfig";
+import { parseAxisPair, parseOptionalNumber } from "../../charts/previewSeries";
 import { getCompTermPlural } from "../../data/competitionTerms";
 import { goalDeterminationText, resolveGoalText } from "../../data/metricGoals";
 import { If } from "../common/If";
 import { TextField } from "../form/TextField";
 import { ScheduleField } from "../form/ScheduleField";
 import { TimeInput } from "../logs/TimeInput";
+import { MetricChartPreview } from "./MetricChartPreview";
 import { resolveTimeLayout } from "../../utils/timeValue";
 import {
   resolveSchedule,
@@ -181,6 +183,19 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
   const setTimeFieldError = (id: string, hasError: boolean) =>
     setTimeFieldErrors((prev) => ({ ...prev, [id]: hasError }));
 
+  // Chart preview: the base config, with the typed y-axis pair when it's
+  // complete and keeps the base orientation. Sample data comes from the
+  // metric's own generator, so the axis changes how it's drawn, not the
+  // values.
+  const previewAxis = parseAxisPair(
+    yTopRaw,
+    yBottomRaw,
+    base.yTopRaw > base.yBottomRaw,
+  );
+  const previewConfig = previewAxis
+    ? { ...base, yTopRaw: previewAxis.top, yBottomRaw: previewAxis.bottom }
+    : base;
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (Object.values(timeFieldErrors).some(Boolean)) {
@@ -339,6 +354,14 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
           onErrorChange={(hasError) => setTimeFieldError("mo-ybot", hasError)}
         />
       </div>
+
+      <MetricChartPreview
+        metricId={metric.id}
+        name={metric.name}
+        config={previewConfig}
+        random={base.random}
+        goal={parseOptionalNumber(goalRaw)}
+      />
 
       {error && <p className={css.error}>{error}</p>}
 

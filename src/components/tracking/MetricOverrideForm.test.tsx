@@ -500,3 +500,85 @@ describe("MetricOverrideForm — performance metric with seconds-only timePrecis
     );
   });
 });
+
+// Chart preview. Found by its label, never by its place in the form.
+function preview() {
+  return screen.getByRole("region", { name: "Chart Preview" });
+}
+function previewChart(name: string) {
+  return within(preview()).getByRole("img", { name: `${name} chart preview` });
+}
+function goalLine() {
+  return preview().querySelector('line[class*="goalLine"]');
+}
+// Each bar's height and tooltip (value and date).
+function bars() {
+  return Array.from(preview().querySelectorAll("rect")).flatMap((r) => {
+    const title = r.querySelector("title");
+    return title ? [`${r.getAttribute("height")} ${title.textContent}`] : [];
+  });
+}
+function setField(label: string | RegExp, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+describe("MetricOverrideForm — chart preview", () => {
+  it("shows the metric's name", () => {
+    renderForm(leanMass);
+    expect(within(preview()).getByText("Lean Mass")).toBeInTheDocument();
+  });
+
+  it("moves the goal line as the goal changes, without changing the bars", () => {
+    renderForm(leanMass);
+    setField("Goal", "40");
+    const y40 = goalLine()!.getAttribute("y1");
+    const barsAt40 = bars();
+    setField("Goal", "60");
+    expect(goalLine()!.getAttribute("y1")).not.toBe(y40);
+    expect(previewChart("Lean Mass")).toHaveAccessibleDescription(/Goal 60,/);
+    // Same heights and values; only the bar colors may change.
+    expect(bars()).toEqual(barsAt40);
+    expect(barsAt40.length).toBe(7);
+  });
+
+  it("removes the goal line when the Goal field is cleared", () => {
+    renderForm(leanMass);
+    expect(goalLine()).not.toBeNull();
+    setField("Goal", "");
+    expect(goalLine()).toBeNull();
+    expect(previewChart("Lean Mass")).not.toHaveAccessibleDescription(/Goal/);
+  });
+
+  it("draws a complete, valid y-axis pair", () => {
+    renderForm(leanMass);
+    setField(/^Y-axis top/, "90");
+    setField(/^Y-axis bottom/, "40");
+    expect(previewChart("Lean Mass")).toHaveAccessibleDescription(
+      /y-axis from 40 to 90\.$/,
+    );
+  });
+
+  it.each([
+    ["half-blank", "90", ""],
+    // A number input drops whitespace-only text, so this reads as blank
+    // here; parseAxisPair's own tests cover the text itself.
+    ["whitespace-only", "90", "  "],
+    ["reversed", "10", "50"],
+  ])("keeps the base y-axis for a %s pair", (_kind, top, bottom) => {
+    renderForm(leanMass);
+    setField(/^Y-axis top/, top);
+    setField(/^Y-axis bottom/, bottom);
+    expect(previewChart("Lean Mass")).toHaveAccessibleDescription(
+      /y-axis from 0 to 100\.$/,
+    );
+  });
+
+  it("keeps an upside-down axis (Urine Color) the right way round", () => {
+    renderForm(hydration);
+    setField(/^Y-axis top/, "2");
+    setField(/^Y-axis bottom/, "6");
+    expect(previewChart(hydration.name)).toHaveAccessibleDescription(
+      /y-axis from 6 to 2\.$/,
+    );
+  });
+});

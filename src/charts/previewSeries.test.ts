@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import {
+  generatePreviewSeries,
+  parseAxisPair,
+  parseOptionalNumber,
+  previewRandomForCustomNumeric,
+} from "./previewSeries";
+import { isoAtDaysAgo } from "../utils/dates";
+
+describe("generatePreviewSeries", () => {
+  const random = (rng: () => number) => Math.round(rng() * 100);
+
+  it("gives the same series for the same seed", () => {
+    expect(generatePreviewSeries(random, 7, "m1")).toEqual(
+      generatePreviewSeries(random, 7, "m1"),
+    );
+  });
+
+  it("gives a different series for a different seed", () => {
+    expect(generatePreviewSeries(random, 7, "m1")).not.toEqual(
+      generatePreviewSeries(random, 7, "m2"),
+    );
+  });
+
+  it("has one value per day, ending today, with no empty days", () => {
+    const series = generatePreviewSeries(random, 14, "m1");
+    expect(series).toHaveLength(14);
+    expect(series[0].date).toBe(isoAtDaysAgo(13));
+    expect(series[13].date).toBe(isoAtDaysAgo(0));
+    for (const point of series) {
+      expect(typeof point.value).toBe("number");
+      expect(Number.isFinite(point.value)).toBe(true);
+    }
+  });
+});
+
+describe("previewRandomForCustomNumeric", () => {
+  it("keeps values from 40% to 90% of the axis, rounded to the decimals", () => {
+    const random = previewRandomForCustomNumeric(0, 200, 0);
+    const series = generatePreviewSeries(random, 365, "range");
+    for (const { value } of series) {
+      expect(value).toBeGreaterThanOrEqual(80);
+      expect(value).toBeLessThanOrEqual(180);
+      expect(Number.isInteger(value)).toBe(true);
+    }
+  });
+
+  it("rounds to the given decimals", () => {
+    const random = previewRandomForCustomNumeric(0, 1, 2);
+    const series = generatePreviewSeries(random, 30, "dec");
+    for (const { value } of series) {
+      expect(Math.round(value * 100) / 100).toBe(value);
+    }
+  });
+});
+
+describe("parseOptionalNumber", () => {
+  it.each([
+    ["", undefined],
+    ["  ", undefined],
+    ["abc", undefined],
+    ["0", 0],
+    ["12.5", 12.5],
+    [" 7 ", 7],
+  ])("parses %j as %j", (text, expected) => {
+    expect(parseOptionalNumber(text)).toBe(expected);
+  });
+});
+
+describe("parseAxisPair", () => {
+  it("returns a complete pair the right way round", () => {
+    expect(parseAxisPair("200", "0", true)).toEqual({ top: 200, bottom: 0 });
+  });
+
+  it.each([
+    ["200", ""],
+    ["", "0"],
+    ["200", "  "],
+    ["  ", "  "],
+    ["abc", "0"],
+  ])("rejects a half-blank or non-number pair (%j, %j)", (top, bottom) => {
+    expect(parseAxisPair(top, bottom, true)).toBeUndefined();
+  });
+
+  it("rejects a reversed or equal pair on an ascending axis", () => {
+    expect(parseAxisPair("0", "200", true)).toBeUndefined();
+    expect(parseAxisPair("5", "5", true)).toBeUndefined();
+  });
+
+  it("wants top below bottom on an upside-down axis", () => {
+    expect(parseAxisPair("1", "8", false)).toEqual({ top: 1, bottom: 8 });
+    expect(parseAxisPair("8", "1", false)).toBeUndefined();
+  });
+});

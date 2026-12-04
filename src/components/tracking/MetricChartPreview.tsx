@@ -1,0 +1,90 @@
+import { useId, useState } from "react";
+import clsx from "clsx";
+import { MetricChart } from "../../charts/MetricChart";
+import { computeAverage } from "../../charts/chartSeries";
+import type { MetricChartConfig } from "../../charts/metricChartConfig";
+import { generatePreviewSeries } from "../../charts/previewSeries";
+import { TIME_RANGE_DAYS, type TimeRangeKey } from "../../charts/timeRanges";
+import { TimeRangePicker } from "../dashboard/TimeRangePicker";
+import { ChartHeading } from "../../charts/ChartHeading";
+import { If } from "../common/If";
+import fields from "../form/fields.module.css";
+import css from "./MetricChartPreview.module.css";
+
+interface MetricChartPreviewProps {
+  // Seeds the sample data, so it must stay the same while the user types.
+  metricId: string;
+  name: string;
+  // The settings to draw with, including the final y-axis.
+  config: MetricChartConfig;
+  // Makes one sample value from a seeded random number source.
+  random: (rng: () => number) => number;
+  goal?: number;
+}
+
+// The chart as it will look with the goal and y-axis on the form, drawn
+// over sample data. The axis is never stretched to fit the goal; a note
+// says when the goal is outside it.
+export function MetricChartPreview({
+  metricId,
+  name,
+  config,
+  random,
+  goal,
+}: MetricChartPreviewProps) {
+  const labelId = useId();
+  const [range, setRange] = useState<TimeRangeKey>("7d");
+
+  const series = generatePreviewSeries(random, TIME_RANGE_DAYS[range], metricId);
+  const average = computeAverage(series, {
+    nullsCountAsZero: config.nullsCountAsZero,
+  });
+
+  const axisLow = Math.min(config.yTopRaw, config.yBottomRaw);
+  const axisHigh = Math.max(config.yTopRaw, config.yBottomRaw);
+  const goalOutside =
+    goal !== undefined && (goal < axisLow || goal > axisHigh);
+
+  const fmt = config.formatValue;
+  const axisPart =
+    `from ${fmt(config.yBottomRaw)} to ${fmt(config.yTopRaw)}.`;
+  const description =
+    goal === undefined
+      ? `Sample data. Y-axis ${axisPart}`
+      : `Sample data. Goal ${fmt(goal)}, y-axis ${axisPart}`;
+
+  return (
+    <section className={css.preview} aria-labelledby={labelId}>
+      <h2 id={labelId} className={clsx(fields.fieldLabel, css.label)}>
+        Chart Preview
+      </h2>
+      <div className={css.card}>
+        <ChartHeading title={name} range={range} />
+        <MetricChart
+          type={config.chartType}
+          metricId={metricId}
+          data={series}
+          goalLine={goal}
+          averageLine={average}
+          title={`${name} chart preview`}
+          description={description}
+          rangeKey={range}
+          config={config}
+          hideDataTable
+        />
+        <If condition={goalOutside}>
+          <p className={css.note}>
+            Your goal ({goal !== undefined ? fmt(goal) : ""}) is outside the
+            y-axis range, so it won't show on the chart. Widen the y-axis to
+            see it.
+          </p>
+        </If>
+        <TimeRangePicker
+          value={range}
+          onChange={setRange}
+          ariaLabel={`${name} preview time range`}
+        />
+      </div>
+    </section>
+  );
+}

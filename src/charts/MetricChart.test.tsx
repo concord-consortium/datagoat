@@ -121,3 +121,20 @@ describe("MetricChart", () => {
     expect(container.textContent).toContain("Line chart not yet implemented");
   });
 });
+
+describe("MetricChart — hideDataTable", () => {
+  it("leaves out the Show data button and the data table", () => {
+    render(
+      <MetricChart
+        type="bar"
+        metricId="sleepEfficiency"
+        data={sampleData}
+        title="Preview"
+        description="Sample data."
+        hideDataTable
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /show data/i })).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+});

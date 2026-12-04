@@ -1,7 +1,9 @@
 import { useId, useState } from "react";
 import { ChartDataTable } from "./ChartDataTable";
 import { MetricBarChart } from "./MetricBarChart";
+import type { MetricChartConfig } from "./metricChartConfig";
 import type { TimeRangeKey } from "./timeRanges";
+import { If } from "../components/common/If";
 import css from "./MetricChart.module.css";
 
 // Final prop API for the chart. The `description` prop is composed by the
@@ -24,6 +26,11 @@ export interface MetricChartProps {
   dataTableTitle?: string;
   // Distinguishable skeleton variant during DataContext loading.
   loading?: boolean;
+  // Draw with these settings instead of the metric's registered config.
+  config?: MetricChartConfig;
+  // Leave out the "Show data" button and the data table (for sample
+  // data, which isn't worth reading as a table).
+  hideDataTable?: boolean;
 }
 
 const DEFAULT_WIDTH = 320;
@@ -42,6 +49,8 @@ export function MetricChart({
   rangeKey = "7d",
   dataTableTitle,
   loading = false,
+  config,
+  hideDataTable = false,
 }: MetricChartProps) {
   const titleId = useId();
   const descId = useId();
@@ -85,6 +94,7 @@ export function MetricChart({
             rangeKey={rangeKey}
             width={width}
             height={height}
+            config={config}
           />
         ) : (
           <g aria-hidden="true">
@@ -98,23 +108,25 @@ export function MetricChart({
           </g>
         )}
       </svg>
-      <button
-        type="button"
-        className={css.showDataToggle}
-        onClick={() => setShowData((v) => !v)}
-        aria-expanded={showData}
-        aria-controls={`${titleId}-data`}
-      >
-        {showData ? "Hide data" : "Show data"}
-      </button>
-      <ChartDataTable
-        id={`${titleId}-data`}
-        title={dataTableTitle ?? title}
-        data={data}
-        metricId={metricId}
-        visuallyHidden={!showData}
-        loading={loading}
-      />
+      <If condition={!hideDataTable}>
+        <button
+          type="button"
+          className={css.showDataToggle}
+          onClick={() => setShowData((v) => !v)}
+          aria-expanded={showData}
+          aria-controls={`${titleId}-data`}
+        >
+          {showData ? "Hide data" : "Show data"}
+        </button>
+        <ChartDataTable
+          id={`${titleId}-data`}
+          title={dataTableTitle ?? title}
+          data={data}
+          metricId={metricId}
+          visuallyHidden={!showData}
+          loading={loading}
+        />
+      </If>
     </div>
   );
 }

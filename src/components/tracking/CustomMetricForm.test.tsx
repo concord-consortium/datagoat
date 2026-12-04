@@ -85,7 +85,7 @@ vi.mock("../../contexts/DataContext", async () => {
   };
 });
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   MemoryRouter,
@@ -1736,5 +1736,111 @@ describe("CustomMetricForm (layout and locks)", () => {
   it("shows no lock icon by the Category legend on create", () => {
     renderAt("/add-metric/health/new");
     expect(categoryLegendLock()).toBeNull();
+  });
+});
+
+// Chart preview. Found by its label, never by its place in the form.
+function preview() {
+  return screen.getByRole("region", { name: "Chart Preview" });
+}
+function previewChart() {
+  return within(preview()).getByRole("img", { name: /chart preview$/ });
+}
+function previewGoalLine() {
+  return preview().querySelector('line[class*="goalLine"]');
+}
+// The sample values, read from each bar's tooltip ("123.4 on May 5").
+function previewValues() {
+  return Array.from(preview().querySelectorAll("rect > title")).map((t) =>
+    parseFloat(t.textContent ?? ""),
+  );
+}
+
+describe("CustomMetricForm (chart preview)", () => {
+  it("titles a new metric 'New Metric' until a name is typed", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    expect(within(preview()).getByText("New Metric")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Metric Name"), "Stretch Minutes");
+    expect(within(preview()).getByText("Stretch Minutes")).toBeInTheDocument();
+    expect(within(preview()).queryByText("New Metric")).toBeNull();
+  });
+
+  it("keeps Numeric sample values from 40% to 90% of a 0-200 axis", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    await user.clear(screen.getByLabelText("Y-axis top"));
+    await user.type(screen.getByLabelText("Y-axis top"), "200");
+    expect(previewChart()).toHaveAccessibleDescription(/y-axis from 0 to 200\.$/);
+    const values = previewValues();
+    expect(values).toHaveLength(7);
+    for (const v of values) {
+      expect(v).toBeGreaterThanOrEqual(80);
+      expect(v).toBeLessThanOrEqual(180);
+    }
+  });
+
+  it("keeps the fallback axis when the bottom is blank", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    await user.clear(screen.getByLabelText("Y-axis bottom"));
+    await user.clear(screen.getByLabelText("Y-axis top"));
+    await user.type(screen.getByLabelText("Y-axis top"), "200");
+    // Not 0 to 200: a blank bottom isn't read as 0.
+    expect(previewChart()).toHaveAccessibleDescription(/y-axis from 0 to 10\.$/);
+  });
+
+  it("keeps the saved axis on edit when the pair is incomplete", async () => {
+    const user = userEvent.setup();
+    renderEditForm("health", {
+      id: "c_p",
+      ownerId: "u1",
+      name: "Push-ups",
+      metricType: "health",
+      primitive: "numeric",
+      inputType: "numeric",
+      unit: "",
+      goalRaw: 40,
+      yTopRaw: 60,
+      yBottomRaw: 20,
+      avgDecimals: 0,
+      referenceUrl: "",
+      createdAt: 0,
+      updatedAt: 0,
+    });
+    await user.clear(screen.getByLabelText("Y-axis bottom"));
+    expect(previewChart()).toHaveAccessibleDescription(/y-axis from 20 to 60\.$/);
+  });
+
+  it("uses the level range for the axis of a Scale metric", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    await user.click(screen.getByRole("radio", { name: /scale/i }));
+    await user.type(screen.getByLabelText(/^Value for row 1$/i), "1");
+    await user.type(screen.getByLabelText(/^Value for row 2$/i), "9");
+    expect(previewChart()).toHaveAccessibleDescription(/y-axis from 1 to 9\.$/);
+    for (const v of previewValues()) {
+      expect([1, 9]).toContain(v);
+    }
+  });
+
+  it("draws no goal line for a Y/N metric", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    expect(previewGoalLine()).not.toBeNull();
+    await user.click(screen.getByRole("radio", { name: /y\/n/i }));
+    expect(previewGoalLine()).toBeNull();
+    expect(previewChart()).not.toHaveAccessibleDescription(/Goal/);
+  });
+
+  it("removes the goal line when the Goal field is cleared", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    await user.clear(screen.getByLabelText("Goal"));
+    await user.type(screen.getByLabelText("Goal"), "5");
+    expect(previewChart()).toHaveAccessibleDescription(/Goal 5,/);
+    await user.clear(screen.getByLabelText("Goal"));
+    expect(previewGoalLine()).toBeNull();
+    expect(previewChart()).not.toHaveAccessibleDescription(/Goal/);
   });
 });

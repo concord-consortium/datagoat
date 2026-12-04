@@ -27,8 +27,6 @@ export function TrackedDataSetup() {
   const { metrics: allCustom } = useCustomMetrics();
   const { getOverride } = useMetricOverrides();
 
-  // Each row's "Log: ..." line shows the effective schedule: the user's
-  // override if they set one, else the metric's own.
   const scheduleFor = (def: MetricDefinition) =>
     resolveSchedule(def.schedule, getOverride(def.id)?.schedule);
 
@@ -76,8 +74,7 @@ export function TrackedDataSetup() {
   // Combined registries (built-ins + addables + customs) handed to
   // TrackedMetricsTable so users can browse every metric — default-on
   // entries appear pre-checked; default-off (addable) entries appear
-  // unchecked. Custom ids are tracked in a Set so custom rows show the
-  // custom-metric icon in the Info cell.
+  // unchecked. Custom ids go in a Set for the table's `customIds`.
   const healthRegistry = useMemo(
     () => [...HEALTH_METRICS, ...ADDABLE_HEALTH, ...customHealth],
     [customHealth],
@@ -162,9 +159,8 @@ export function TrackedDataSetup() {
     navigate("/dashboard");
   }
 
-  // The intro/welcome block renders only before tracking setup is
-  // complete. When it's absent (return users), tighten the "Add Personal
-  // Metric" button's top margin so it doesn't leave an empty gap.
+  // The welcome block shows only before tracking setup is complete.
+  // Without it, the button uses .tightTop.
   const showWelcome = !!profile && !profile.trackingSetupComplete;
 
   return (

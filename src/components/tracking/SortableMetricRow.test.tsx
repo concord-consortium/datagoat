@@ -66,7 +66,7 @@ describe("SortableMetricRow edit icon", () => {
     expect(screen.queryByRole("link", { name: /^Edit / })).toBeNull();
   });
 
-  it("shows the edit icon (an SVG), not the old text glyph", () => {
+  it("renders the edit icon as an SVG", () => {
     renderRow(false);
     const link = screen.getByRole("link", { name: "Edit Lean Mass" });
     expect(link.querySelector("svg")).not.toBeNull();

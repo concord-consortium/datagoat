@@ -70,7 +70,7 @@ export default {
         // the app's span holds only the title, and the count is its
         // sibling in the button's own flex row (same 8px gap).
         "display", "gap", "align-items", "width",
-        // The shared accordion line-height (1.1, from LogSection) is a bit
+        // The line-height from accordion.module.css (1.1) is a bit
         // tighter than "normal". The toggle is 44px tall in both.
         "line-height", "height",
         // The app lets a long title wrap at narrow widths instead of
@@ -90,7 +90,7 @@ export default {
         "width",
         // Inherited from the toggle (see "title").
         "line-height",
-        // The prototype upper-cases the count and sets "none" on the
+        // The prototype uppercases the count and sets "none" on the
         // number span; the app sets "none" on the whole count. Same text.
         "text-transform",
       ],
@@ -154,8 +154,8 @@ export default {
         FONT_STACK, COLUMN_WIDTH,
         // Flex centers the label in both.
         TEXT_ALIGN,
-        // DGT-94: the app has one "Add Personal Metric" button above the
-        // first section (4px from the top for a return user). The
+        // The app has one "Add Personal Metric" button above the
+        // first section (a 4px top margin for a return user). The
         // prototype has an add button below each section's table (16px).
         "margin-top",
       ],

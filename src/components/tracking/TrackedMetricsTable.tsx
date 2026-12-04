@@ -35,8 +35,7 @@ interface TrackedMetricsTableProps {
   // list of ids; metrics not in the user's list still render here when
   // they're in the registry but unchecked, so the user can toggle them.
   // Caller may include user-defined custom metrics here (alongside
-  // built-ins) and pass their ids in `customIds` so each custom row
-  // renders the custom-metric icon in the Info cell.
+  // built-ins) and pass their ids in `customIds`.
   registry: MetricDefinition[];
   // Subset of `registry` ids that are user-defined custom metrics.
   // Drives the custom-metric icon in the Info cell; the Info-cell link
@@ -185,7 +184,7 @@ export function TrackedMetricsTable({
       <div id={regionId}>
         <If condition={open}>
           {/* Reorder instructions are kept in the DOM but visually hidden:
-              the prompt was dropped from the visible UI per the design, while
+              the prompt was dropped from the visible UI per the prototype, while
               each drag handle still aria-describedby's this so keyboard / AT
               users hear the shortcut on focus. */}
           <p id={reorderHintId} className={common.visuallyHidden}>

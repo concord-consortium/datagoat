@@ -67,7 +67,7 @@ function customDef(
 
 // A loaded-profile load state whose tracked-health list is exactly the
 // given ids. Used to render a custom metric in the *tracked* state so
-// its edit icon shows (the icon renders only for checked rows).
+// its edit icon shows.
 function loadedProfileTracking(trackedHealthMetrics: string[]): ProfileLoadState {
   return {
     status: "loaded",
@@ -146,7 +146,7 @@ describe("TrackedDataSetup — custom-metric integration", () => {
     ).toBeTruthy();
   });
 
-  it("does not render the old per-section add links", () => {
+  it("renders no per-section add links", () => {
     renderWith();
     expect(
       screen.queryByRole("link", {
@@ -174,7 +174,6 @@ describe("TrackedDataSetup — custom-metric integration", () => {
 
   it("gives tracked custom rows an edit-icon link to the create/edit form", () => {
     // The custom metric must be tracked (checked) for its edit icon to render.
-    // The icon is gated on the row being checked.
     userMock.loadState = loadedProfileTracking(["c_w"]);
     renderWith([customDef("c_w", "Stretch Time", "health")]);
     const editLink = screen.getByRole("link", { name: /edit stretch time/i });

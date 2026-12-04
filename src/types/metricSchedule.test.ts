@@ -249,7 +249,7 @@ describe("formatLogFrequency", () => {
     expect(formatLogFrequency({ period: "monthly", count: 1 })).toBe("Monthly");
   });
 
-  it("shows a count above 1 with the time period in lower case", () => {
+  it("shows a count above 1 with the time period in lowercase", () => {
     expect(formatLogFrequency({ period: "yearly", count: 2 })).toBe("2× yearly");
   });
 

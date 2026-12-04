@@ -207,7 +207,7 @@ export function formatSchedule(schedule: MetricSchedule): string {
 // Returns a short "how often" label for the Tracked Metrics Setup rows:
 // "Daily", "2× yearly", "As needed". Differs from formatSchedule (used on
 // MetricDetail) on purpose: irregular reads "As needed", and a count above 1
-// puts the period in lower case. Returns only the label; the row adds the
+// puts the period in lowercase. Returns only the label; the row adds the
 // "Log: " prefix.
 export function formatLogFrequency(schedule: MetricSchedule): string {
   if (schedule.period === "irregular") return "As needed";

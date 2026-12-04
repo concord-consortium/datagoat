@@ -234,9 +234,8 @@ interface DraftState {
 }
 
 // New-metric schedule default: Wellness (health) is daily, Performance is
-// quarterly (4x yearly, the same shape the built-ins use for "Quarterly"),
-// and Competition is irregular ("As needed"). The user can change it in the
-// editor before saving.
+// quarterly (4× yearly, the same shape the built-ins use for "Quarterly"),
+// and Competition is irregular ("As needed").
 function defaultScheduleForType(
   type: AuthorableCustomMetricType,
 ): MetricSchedule {
@@ -652,7 +651,7 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
               ? profile?.trackedPerformanceMetrics
               : profile?.trackedCompetitionMetrics) ??
           builtIns.map((m) => m.id);
-        const next = [def.id, ...currentIds.filter((id) => id !== def.id)];
+        const next = [def.id, ...currentIds];
         const logTrackFailure = (err: unknown) =>
           logError(err, {
             stage: "customMetricForm.trackNewMetric",

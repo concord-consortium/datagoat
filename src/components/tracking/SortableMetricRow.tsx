@@ -21,11 +21,9 @@ interface SortableMetricRowProps {
   // keyboard shortcut summary on focus.
   reorderHintId: string;
   // True for user-defined custom metrics. Affects only the Info-cell
-  // icon (CustomMetricIcon instead of the built-in's Icon). The
-  // edit-icon cell renders only for checked (tracked) rows.
+  // icon (CustomMetricIcon instead of the built-in's Icon).
   isCustom?: boolean;
-  // How often the metric is logged, already formatted ("Daily",
-  // "2× yearly", "As needed"). Shown under the name as "Log: <label>".
+  // Label from `formatLogFrequency`.
   scheduleLabel: string;
 }
 

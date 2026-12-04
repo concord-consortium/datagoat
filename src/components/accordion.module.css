@@ -2,7 +2,7 @@
    (LogSection) and Tracked Metrics Setup (TrackedMetricsTable).
 
    Each component adds its own class next to these (with clsx) for what
-   differs: letter spacing, chevron direction, and the heading margins.
+   differs: letter spacing and chevron direction.
    Keep any property a component sets for itself out of this file. Two
    CSS Modules files have no fixed load order, so if both set the same
    property, either one could win. */
@@ -21,9 +21,8 @@
   font-size: 18px;
   font-weight: 700;
   gap: 8px;
-  /* Pin the line box tight so the 44px min-height (a floor, not a ceiling)
-     governs the height; otherwise the inherited line-height inflates the
-     single line and the hover highlight renders taller than the prototype. */
+  /* Tight line spacing for a title that wraps to two lines. A one-line
+     header is 44px tall either way (min-height). */
   line-height: 1.1;
   min-height: 44px;
   padding: 8px;

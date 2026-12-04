@@ -242,10 +242,10 @@ function defaultScheduleForType(
 }
 
 // Schedule and metricType are omitted here: every construction site
-// supplies them explicitly (new metrics via the route's type and
-// defaultScheduleForType(type), edits via the saved metric), so a literal
-// here would be dead and could contradict defaultScheduleForType for
-// non-health types.
+// supplies them explicitly (new metrics via initialType and
+// defaultScheduleForType(initialType), edits via the saved metric), so a
+// literal here would be dead and could contradict defaultScheduleForType
+// for non-health types.
 const EMPTY_DRAFT: Omit<DraftState, "schedule" | "metricType"> = {
   topLevel: "numeric",
   name: "",

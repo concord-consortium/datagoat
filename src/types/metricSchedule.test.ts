@@ -253,6 +253,10 @@ describe("formatLogFrequency", () => {
     expect(formatLogFrequency({ period: "yearly", count: 2 })).toBe("2× yearly");
   });
 
+  it("shows the new Performance metric default as 4× yearly", () => {
+    expect(formatLogFrequency({ period: "yearly", count: 4 })).toBe("4× yearly");
+  });
+
   it("shows irregular as 'As needed', ignoring any count", () => {
     expect(formatLogFrequency({ period: "irregular" })).toBe("As needed");
     expect(formatLogFrequency({ period: "irregular", count: 3 })).toBe(

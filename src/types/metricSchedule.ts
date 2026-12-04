@@ -181,6 +181,17 @@ const PERIOD_LABEL: Record<SchedulePeriod, string> = {
   irregular: "Irregular",
 };
 
+// The count shown in a schedule label. An explicit weekly day set defines
+// the quota by its length; otherwise normalize the count so an invalid
+// in-memory count (e.g. 2.5 from transient form state) can't render as
+// "2.5× Daily" - matches the rules applied at the Firestore boundaries.
+function labelCount(schedule: MetricSchedule): number {
+  const days = normalizedDays(schedule.period, schedule.days);
+  return days
+    ? days.length
+    : (normalizedCount(schedule.period, schedule.count) ?? 1);
+}
+
 // Human-readable label for a schedule, e.g. "Daily", "Weekly",
 // "3× Daily". `count` defaults to 1; a count > 1 prefixes the period
 // label ("2× Weekly"). The period word uses the same capitalized
@@ -188,14 +199,7 @@ const PERIOD_LABEL: Record<SchedulePeriod, string> = {
 // consistent within a UI. Irregular ignores count.
 export function formatSchedule(schedule: MetricSchedule): string {
   if (schedule.period === "irregular") return PERIOD_LABEL.irregular;
-  // An explicit weekly day set defines the quota by its length; otherwise
-  // normalize the count so an invalid in-memory count (e.g. 2.5 from transient
-  // form state) can't render as "2.5× Daily" - matches the rules applied at the
-  // Firestore boundaries.
-  const days = normalizedDays(schedule.period, schedule.days);
-  const count = days
-    ? days.length
-    : (normalizedCount(schedule.period, schedule.count) ?? 1);
+  const count = labelCount(schedule);
   if (count > 1) return `${count}× ${PERIOD_LABEL[schedule.period]}`;
   return PERIOD_LABEL[schedule.period];
 }
@@ -207,12 +211,7 @@ export function formatSchedule(schedule: MetricSchedule): string {
 // "Log: " prefix.
 export function formatLogFrequency(schedule: MetricSchedule): string {
   if (schedule.period === "irregular") return "As needed";
-  // Same count rule as formatSchedule: an explicit weekly day set sets the
-  // count by its length; otherwise an invalid count reads as 1.
-  const days = normalizedDays(schedule.period, schedule.days);
-  const count = days
-    ? days.length
-    : (normalizedCount(schedule.period, schedule.count) ?? 1);
+  const count = labelCount(schedule);
   const label = PERIOD_LABEL[schedule.period];
   if (count > 1) return `${count}× ${label.toLowerCase()}`;
   return label;

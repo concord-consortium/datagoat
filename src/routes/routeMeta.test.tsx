@@ -189,3 +189,19 @@ describe("resolveRouteMeta — location-state backTo override", () => {
     ).toBeNull();
   });
 });
+
+describe("resolveRouteMeta — setup page", () => {
+  it("titles /setup/tracking as Tracked Metrics Setup", () => {
+    expect(resolveRouteMeta("/setup/tracking", [])?.title).toBe(
+      "Tracked Metrics Setup",
+    );
+  });
+});
+
+describe("resolveRouteMeta — Add Personal Metric", () => {
+  it("titles /add-metric/new as New Personal Metric, back to setup", () => {
+    const meta = resolveRouteMeta("/add-metric/new", []);
+    expect(meta?.title).toBe("New Personal Metric");
+    expect(meta?.backTo).toBe("/setup/tracking");
+  });
+});

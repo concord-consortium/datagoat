@@ -105,10 +105,13 @@ export function AppRoutes() {
             so they must be reachable BEFORE trackingSetupComplete
             flips. ProtectedRoute with allowTrackingIncomplete keeps
             the profile-complete gate but drops the
-            trackingSetupComplete redirect, so the "Add Metric"
-            buttons on /setup/tracking can actually open the form
+            trackingSetupComplete redirect, so the "Add Personal Metric"
+            button on /setup/tracking can actually open the form
             during onboarding. */}
         <Route element={<ProtectedRoute allowTrackingIncomplete />}>
+          {/* Listed first so the order is easy to read. React Router
+              already ranks this static path above /add-metric/:type. */}
+          <Route path="/add-metric/new" element={<CustomMetricForm />} />
           <Route path="/add-metric/:type/new" element={<CustomMetricForm />} />
           <Route
             path="/add-metric/:type/:metricId"

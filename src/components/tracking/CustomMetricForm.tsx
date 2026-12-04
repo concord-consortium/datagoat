@@ -32,6 +32,7 @@ import radioCss from "../form/RadioGroup.module.css";
 import { CustomMetricLevelsEditor } from "./CustomMetricLevelsEditor";
 import { If } from "../common/If";
 import { resolveSchedule, type MetricSchedule } from "../../types/metricSchedule";
+import { logError } from "../../utils/logError";
 import type {
   CustomMetricDef,
   CustomMetricInputType,
@@ -232,13 +233,20 @@ interface DraftState {
   schedule: MetricSchedule;
 }
 
-// New-metric schedule default mirrors the built-in policy: health is
-// daily, performance/competition are event/test-driven (irregular). The
-// user can change it in the editor before saving.
+// New-metric schedule default: Wellness (health) is daily, Performance is
+// quarterly (4× yearly, the same shape the built-ins use for "Quarterly"),
+// and Competition is irregular ("As needed").
 function defaultScheduleForType(
   type: AuthorableCustomMetricType,
 ): MetricSchedule {
-  return type === "health" ? { period: "daily" } : { period: "irregular" };
+  switch (type) {
+    case "health":
+      return { period: "daily" };
+    case "performance":
+      return { period: "yearly", count: 4 };
+    case "competition":
+      return { period: "irregular" };
+  }
 }
 
 // Schedule and metricType are omitted here: every construction site
@@ -277,7 +285,13 @@ export function CustomMetricForm() {
   const { loading: overridesLoading } = useMetricOverrides();
   const { health, performance, competition } = useData();
 
-  if (!isAuthorableType(type)) {
+  // /add-metric/new (the "Add Personal Metric" button) has no :type. It
+  // opens the create form with Wellness (health) picked; the user can
+  // change the category in the form.
+  const routeType =
+    type === undefined && metricId === undefined ? "health" : type;
+
+  if (!isAuthorableType(routeType)) {
     return <Navigate to="/setup/tracking" replace />;
   }
 
@@ -287,9 +301,9 @@ export function CustomMetricForm() {
     // before the custom-metric snapshot is consulted below. Built-in
     // ids (e.g. "leanMass") never collide with custom-metric ids.
     const builtIns =
-      type === "health"
+      routeType === "health"
         ? [...HEALTH_METRICS, ...ADDABLE_HEALTH]
-        : type === "performance"
+        : routeType === "performance"
           ? [...PERFORMANCE_METRICS, ...ADDABLE_PERFORMANCE]
           : [...COMPETITION_METRICS, ...ADDABLE_COMPETITION];
     const builtIn = builtIns.find((m) => m.id === metricId);
@@ -316,7 +330,7 @@ export function CustomMetricForm() {
     // disagrees with the metric's actual metricType. Without this,
     // Cancel/Save/Delete navigation in the body would go back to the
     // wrong type's list page.
-    if (editing.metricType !== type) {
+    if (editing.metricType !== routeType) {
       return (
         <Navigate
           to={`/add-metric/${editing.metricType}/${editing.id}`}
@@ -336,7 +350,7 @@ export function CustomMetricForm() {
     ) {
       return <p className={css.loading}>Loading…</p>;
     }
-    return <CustomMetricFormBody initialType={type} editing={editing} />;
+    return <CustomMetricFormBody initialType={routeType} editing={editing} />;
   }
 
   // Create path. Gate on the custom-metric snapshot the same way the edit
@@ -350,7 +364,7 @@ export function CustomMetricForm() {
   if (loading) {
     return <p className={css.loading}>Loading…</p>;
   }
-  return <CustomMetricFormBody initialType={type} editing={undefined} />;
+  return <CustomMetricFormBody initialType={routeType} editing={undefined} />;
 }
 
 interface BodyProps {
@@ -603,14 +617,18 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
         });
       } else {
         const def = await addMetric(payload);
-        // Auto-track the newly created metric. Appending to the existing
-        // tracked-ids list places it right after the user's last
-        // currently-tracked item — Tracked Data Setup renders trackedIds
-        // first in their stored order, so the new metric appears at the
-        // end of the checked group rather than below all the unchecked
-        // built-ins. Fire-and-forget: the metric write already succeeded,
-        // a transient tracked-list update failure shouldn't block the
-        // navigate that follows.
+        // Auto-track the newly created metric. Putting it first in the
+        // tracked-ids list makes it the first row of its section on
+        // Tracked Metrics Setup, which renders trackedIds first in their
+        // stored order.
+        //
+        // The write is not awaited. Firestore's local cache shows the new
+        // order on the setup page at once, but the promise resolves only
+        // when the server confirms. Offline, awaiting it would leave Save
+        // hanging until the device reconnects. The metric itself is
+        // already saved; if the server rejects this write, Firestore
+        // undoes it and the metric shows unchecked in its section, where
+        // the user can check it. So a failure is only logged.
         const profile =
           loadState.status === "loaded" ? loadState.profile : null;
         const category = draft.metricType;
@@ -633,11 +651,17 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
               ? profile?.trackedPerformanceMetrics
               : profile?.trackedCompetitionMetrics) ??
           builtIns.map((m) => m.id);
-        const next = [...currentIds, def.id];
+        const next = [def.id, ...currentIds];
+        const logTrackFailure = (err: unknown) =>
+          logError(err, {
+            stage: "customMetricForm.trackNewMetric",
+            metricId: def.id,
+            category,
+          });
         if (!profile) {
-          void updateProfile({ [trackedField]: next });
+          updateProfile({ [trackedField]: next }).catch(logTrackFailure);
         } else {
-          void setTrackedMetrics(category, next);
+          setTrackedMetrics(category, next).catch(logTrackFailure);
         }
       }
     } catch (err) {

@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { If } from "../common/If";
 import { sectionEmptyText, sectionLabel, type SectionKey } from "../../metrics/logSections";
 import css from "./LogSection.module.css";
+import accordion from "../accordion.module.css";
 
 export interface LogSectionProps {
   section: SectionKey;
@@ -32,7 +33,7 @@ export function LogSection({ section, count, defaultOpen, children }: LogSection
       <h2 className={css.heading}>
         <button
           type="button"
-          className={css.header}
+          className={clsx(accordion.toggle, css.header)}
           aria-expanded={open}
           aria-controls={regionId}
           onClick={() => setOpen((v) => !v)}
@@ -42,7 +43,7 @@ export function LogSection({ section, count, defaultOpen, children }: LogSection
             ({count} {count === 1 ? "metric" : "metrics"})
           </span>
           <svg
-            className={clsx(css.chevron, open && css.chevronOpen)}
+            className={clsx(accordion.chevron, open && css.chevronOpen)}
             width="20"
             height="20"
             viewBox="0 0 24 24"

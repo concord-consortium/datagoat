@@ -226,11 +226,12 @@ Each component has its own CSS Module file next to it. To change how a specific 
 | Loading screen | `src/components/Loading.module.css` |
 | App container | `src/App.module.css` |
 | Shared utilities (visually-hidden, skip link) | `src/components/common.module.css` |
+| Accordion section headers (log and setup pages) | `src/components/accordion.module.css` |
 | Page background, responsive breakpoints, design tokens | `src/index.css` |
 
 ### Matching the prototype
 
-The styled prototype lives in `concord-consortium/demos` (branch `datagoat`). To match it, port its CSS rules directly rather than working from screenshots, then verify with `npm run parity -- <map>`. The tool in `tools/style-parity/` opens the prototype at a pinned commit and a dev-only app page (`parity.html`) in the installed Chrome, compares `getComputedStyle` for each mapped element pair at 360, 375 and 440px, and writes side-by-side screenshots to `tools/style-parity/out/<map>/`. A map in `tools/style-parity/maps/` lists the pairs and any intentional differences, each with its reason. Styling work is done when the run reports no differences.
+The styled prototype lives in `concord-consortium/demos` (branch `datagoat`). To match it, port its CSS rules directly rather than working from screenshots, then verify with `npm run parity -- <map>`. The tool in `tools/style-parity/` opens the prototype at a pinned commit and a dev-only app page in the installed Chrome, compares `getComputedStyle` for each mapped element pair at 360, 375 and 440px, and writes side-by-side screenshots to `tools/style-parity/out/<map>/`. A map in `tools/style-parity/maps/` lists the pairs and any intentional differences, each with its reason. Each map names its app page in `appPage` (for example `parity.html` or `parity-setup.html`). To compare a screen that no page renders yet, add a `*.html` page at the repo root and a `src/parity/*.tsx` file that renders the real components with fixed data. The dev server serves the new page with no config change, and the production build leaves it out. Styling work is done when the run reports no differences.
 
 ### How to change a component's style
 

@@ -91,7 +91,7 @@ export function MetricInputRow(props: MetricInputRowProps) {
     [metric.max],
   );
   return (
-    <tr className={css.metricInputRow}>
+    <tr className={css.metricInputRow} data-metric-row={metric.id}>
       <td>
         <div className={css.trackCell}>
           <If condition={sparklineData !== undefined}>

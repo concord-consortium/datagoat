@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render as rtlRender, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router-dom";
 import CustomMetricIcon from "@/icons/custom-metric.svg?react";
 import { QuickViewsGrid, buildQuickViewItems, type QuickViewItem } from "./QuickViewsGrid";
 import { DEFAULT_PROFILE_KEY } from "../../data/profileVariants";
@@ -9,6 +11,9 @@ import { sectionFor } from "../../metrics/logSections";
 import type { TrackedMetric } from "../logs/useTrackedMetrics";
 import { generateDemoSeries } from "../../charts/useChartSeries";
 import type { SchedulePeriod } from "../../types/metricSchedule";
+
+// Cards are links, so they need a router.
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 const series = (...vals: Array<number | null>) => vals.map((value, i) => ({ date: `2026-01-${String(i + 1).padStart(2, "0")}`, value }));
 
@@ -111,8 +116,9 @@ describe("QuickViewsGrid", () => {
     expect(screen.getByText("Track metrics to see their trends here.")).toBeTruthy();
   });
 
-  it("cards are not focusable or clickable", () => {
-    const { container } = render(<QuickViewsGrid items={[item()]} />);
-    expect(container.querySelector("button, a, [tabindex]")).toBeNull();
+  it("links each card to its metric on the log page, named by its summary", () => {
+    render(<QuickViewsGrid items={[item({ series: series(null, null, null, null, null, null, 80) })]} />);
+    const link = screen.getByRole("link", { name: "Sleep Efficiency: average 80%, no trend, log data" });
+    expect(link.getAttribute("href")).toBe("/log?metric=sleepEfficiency");
   });
 });

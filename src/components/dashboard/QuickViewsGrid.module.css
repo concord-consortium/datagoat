@@ -26,6 +26,31 @@
   padding: 12px;
   color: var(--text);
   font-family: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform var(--dur-tap) var(--ease-default);
+}
+
+.qvCard:hover {
+  filter: brightness(1.2);
+}
+
+.qvCard:active {
+  transform: scale(0.96);
+}
+
+.qvCard:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qvCard {
+    transition: none;
+  }
+  .qvCard:active {
+    transform: none;
+  }
 }
 
 .qvTop {

@@ -15,6 +15,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import type { CustomMetricDef } from "../types/customMetrics";
+import type { MetricType } from "../metrics/types";
 import type { ProfileLoadState, UserProfile } from "../types/profile";
 import type {
   DataLoadState,
@@ -131,7 +132,7 @@ import { buildCodapWrappedUrl } from "../codap/codapUrl";
 function customDef(
   id: string,
   name: string,
-  metricType: "health" | "competition",
+  metricType: MetricType,
 ): CustomMetricDef {
   return {
     id,
@@ -160,7 +161,7 @@ function LocationProbe() {
 
 function renderAt(
   path: string,
-  type: "health" | "competition",
+  type: MetricType,
 ): ReturnType<typeof render> {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -408,5 +409,35 @@ describe("MetricDetail - Estimated Range", () => {
     expect(
       estimatedRangeBody().textContent?.trim().startsWith("8 levels"),
     ).toBe(true);
+  });
+});
+
+describe("MetricDetail - Category", () => {
+  beforeEach(() => {
+    customMetricsMock.metrics = [];
+    customMetricsMock.loading = false;
+  });
+
+  function categoryBody(): HTMLElement {
+    const heading = screen.getByRole("heading", { name: "Category" });
+    return heading.nextElementSibling as HTMLElement;
+  }
+
+  it("shows Wellness for a built-in health metric", () => {
+    renderAt("/health/sleepTime", "health");
+    expect(categoryBody().textContent).toBe("Wellness");
+  });
+
+  it("shows Competition for a built-in competition metric", () => {
+    renderAt("/competition/winningPercentage", "competition");
+    expect(categoryBody().textContent).toBe("Competition");
+  });
+
+  it("shows Performance for a performance custom metric", () => {
+    customMetricsMock.metrics = [
+      customDef("c_v", "Vertical Jump", "performance"),
+    ];
+    renderAt("/performance/c_v", "performance");
+    expect(categoryBody().textContent).toBe("Performance");
   });
 });

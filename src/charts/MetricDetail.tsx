@@ -16,6 +16,7 @@ import {
   ADDABLE_COMPETITION,
 } from "../metrics/addableMetrics";
 import type { MetricDefinition } from "../metrics/types";
+import { METRIC_CATEGORY_LABELS } from "../metrics/category";
 import { useCustomMetrics } from "../contexts/CustomMetricsContext";
 import { useMetricOverrides } from "../contexts/MetricOverridesContext";
 import { customAsMetricDefinition } from "../metrics/customMetricDefinition";
@@ -55,9 +56,9 @@ interface MetricDetailProps {
 // data/hydrationColors.ts so MetricInputRow can share it.
 
 // Single-metric deep-dive view. Reuses <MetricChart> (the placeholder from
-// Step 14). Adds metric info (Definition / Who Collects It / How Collected
-// / Estimated Range / When Collected / References), a Learn-more link, a
-// per-profile goal line, and the visually-hidden data table.
+// Step 14). Adds metric info (Definition / Category / Who Collects It / How
+// Collected / Estimated Range / When Collected / References), a Learn-more
+// link, a per-profile goal line, and the visually-hidden data table.
 //
 // Unknown :metricId falls back via <Navigate replace /> to the parent log.
 // No dedicated 404 view - bouncing back is the right recovery.
@@ -217,6 +218,11 @@ export function MetricDetail({ type }: MetricDetailProps) {
             </a>
           </p>
         )}
+      </div>
+
+      <h2 className={css.infoSectionHeading}>Category</h2>
+      <div className={css.metricDescription}>
+        {METRIC_CATEGORY_LABELS[metric.type]}
       </div>
 
       <h2 className={css.infoSectionHeading}>Who Collects It</h2>

@@ -185,14 +185,8 @@ const PATTERNS: Array<{
       if (t !== "health" && t !== "performance" && t !== "competition") {
         return null;
       }
-      const title =
-        t === "health"
-          ? "New Health Metric"
-          : t === "performance"
-            ? "New Performance Metric"
-            : "New Competition Metric";
       return {
-        title,
+        title: "New Personal Metric",
         icon: <PlusCircleIcon />,
         backTo: "/setup/tracking",
       };

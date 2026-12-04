@@ -1610,21 +1610,51 @@ describe("CustomMetricForm (Add Personal Metric)", () => {
     ).toBe("4");
   });
 
-  it("saves the quarterly default for a new performance metric", async () => {
+  it.each([
+    ["Wellness", "health", { period: "daily" }],
+    ["Performance", "performance", { period: "yearly", count: 4 }],
+    ["Competition", "competition", { period: "irregular" }],
+  ])(
+    "saves the default schedule for a new %s metric",
+    async (label, metricType, schedule) => {
+      (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+      const user = userEvent.setup();
+      renderAt("/add-metric/new");
+
+      await user.type(screen.getByLabelText(/name/i), "Shuttle Run");
+      await user.click(categoryRadio(label));
+      await user.click(screen.getByRole("button", { name: /save/i }));
+
+      await waitFor(() => expect(mockedSetDoc).toHaveBeenCalled());
+      expect(mockedSetDoc).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ metricType, schedule }),
+      );
+    },
+  );
+
+  it("moves an untouched schedule from Performance back to Wellness", async () => {
     (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     const user = userEvent.setup();
     renderAt("/add-metric/new");
 
     await user.type(screen.getByLabelText(/name/i), "Shuttle Run");
     await user.click(categoryRadio("Performance"));
-    await user.click(screen.getByRole("button", { name: /save/i }));
+    expect(
+      (screen.getByLabelText("Times per year") as HTMLInputElement).value,
+    ).toBe("4");
 
+    await user.click(categoryRadio("Wellness"));
+    expect(scheduleSelect().value).toBe("daily");
+    expect(screen.queryByLabelText("Times per year")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /save/i }));
     await waitFor(() => expect(mockedSetDoc).toHaveBeenCalled());
     expect(mockedSetDoc).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        metricType: "performance",
-        schedule: { period: "yearly", count: 4 },
+        metricType: "health",
+        schedule: { period: "daily" },
       }),
     );
   });

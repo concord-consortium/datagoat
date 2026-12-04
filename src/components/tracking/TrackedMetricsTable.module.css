@@ -134,9 +134,14 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+/* The focus ring goes on the ::after layer, so it outlines the whole tap
+   area, not just the name. The negative offset keeps it inside the cell. */
 .definitionLink:focus-visible {
+  outline: none;
+}
+.definitionLink:focus-visible::after {
   outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 /* "Log: Daily" line under the metric name. */

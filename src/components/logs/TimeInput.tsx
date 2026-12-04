@@ -35,6 +35,9 @@ export interface TimeInputProps {
   // share one metric (Goal / Y-axis top / Y-axis bottom in the override
   // form), this keeps their per-field names distinct for screen readers.
   labelPrefix?: string;
+  // Id of extra help text (for example a hint under the field), added to
+  // each sub-field's aria-describedby next to the error id.
+  describedBy?: string;
 }
 
 // Visible + accessible unit labels. The prototype labels each field with
@@ -66,6 +69,7 @@ export function TimeInput({
   placeholderValue,
   onErrorChange,
   labelPrefix,
+  describedBy,
 }: TimeInputProps) {
   const layout = resolveTimeLayout(metric);
   const [fields, setFields] = useState<TimeFields>(() => seed(value, layout, secondsDecimals));
@@ -213,7 +217,11 @@ export function TimeInput({
                 .filter(Boolean)
                 .join(" ")}
               aria-invalid={error !== null}
-              aria-describedby={error !== null ? errorId : undefined}
+              aria-describedby={
+                [error !== null ? errorId : undefined, describedBy]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
               onChange={(e) =>
                 update(
                   unit,

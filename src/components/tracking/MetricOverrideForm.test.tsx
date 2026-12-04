@@ -32,17 +32,21 @@ vi.mock("../../firebase", () => ({ db: {} }));
 vi.mock("../../contexts/AuthContext", () => ({
   useAuth: () => ({ user: { uid: "u1" } }),
 }));
-vi.mock("../../contexts/UserContext", () => ({
-  useUser: () => ({
-    loadState: {
-      status: "loaded",
-      profile: {
-        gender: "male",
-        athleteType: "endurance",
-        competitionTerm: "match",
-      },
+// Mutable so a test can unload the profile (no goal guidance). Tests
+// that change `loadState` set it back to `LOADED_PROFILE` afterwards.
+const userMock = vi.hoisted(() => {
+  const LOADED_PROFILE = {
+    status: "loaded",
+    profile: {
+      gender: "male",
+      athleteType: "endurance",
+      competitionTerm: "match",
     },
-  }),
+  };
+  return { LOADED_PROFILE, loadState: LOADED_PROFILE as unknown };
+});
+vi.mock("../../contexts/UserContext", () => ({
+  useUser: () => ({ loadState: userMock.loadState }),
 }));
 
 import { setDoc } from "firebase/firestore";
@@ -60,6 +64,22 @@ const availability = HEALTH_METRICS.find((m) => m.id === "availability")!;
 const fortyYardDash = ADDABLE_PERFORMANCE.find((m) => m.id === "fortyYardDash")!;
 const oneRepMaxBench = ADDABLE_PERFORMANCE.find((m) => m.id === "oneRepMaxBench")!;
 const sleepTime = HEALTH_METRICS.find((m) => m.id === "sleepTime")!;
+
+// The form's layout, top to bottom. A reorder only edits this list; no
+// other test depends on field order.
+const OVERRIDE_FORM_ORDER: Array<[string, () => HTMLElement]> = [
+  ["Name", () => screen.getByLabelText("Name")],
+  ["Goal", () => screen.getByLabelText("Goal")],
+  ["Unit", () => screen.getByLabelText("Unit")],
+  ["Schedule", () => screen.getByLabelText("Schedule")],
+  [
+    "goal guidance",
+    () => screen.getByText(/^As an Endurance athlete, your Lean Mass target/),
+  ],
+  ["Recommended goal", () => screen.getByText(/^Recommended goal:/)],
+  ["Y-axis top", () => screen.getByLabelText(/^Y-axis top/)],
+  ["Y-axis bottom", () => screen.getByLabelText(/^Y-axis bottom/)],
+];
 
 function renderForm(metric = leanMass, overrides: MetricOverride[] = []) {
   return render(
@@ -79,10 +99,52 @@ describe("MetricOverrideForm", () => {
     navigateSpy.mockClear();
   });
 
-  it("renders Name and Unit disabled", () => {
+  it("lays out the fields in OVERRIDE_FORM_ORDER", () => {
     renderForm();
-    expect(screen.getByLabelText("Name")).toBeDisabled();
-    expect(screen.getByLabelText("Unit")).toBeDisabled();
+    const els = OVERRIDE_FORM_ORDER.map(([, find]) => find());
+    for (let i = 1; i < els.length; i++) {
+      const follows =
+        els[i - 1].compareDocumentPosition(els[i]) &
+        Node.DOCUMENT_POSITION_FOLLOWING;
+      expect(
+        follows,
+        `${OVERRIDE_FORM_ORDER[i][0]} should come after ${OVERRIDE_FORM_ORDER[i - 1][0]}`,
+      ).toBeTruthy();
+    }
+  });
+
+  it("renders Name and Unit locked (read-only, not disabled)", () => {
+    renderForm();
+    for (const label of ["Name", "Unit"]) {
+      const input = screen.getByLabelText(label) as HTMLInputElement;
+      expect(input.readOnly).toBe(true);
+      expect(input).toHaveAttribute("aria-readonly", "true");
+      expect(input).not.toBeDisabled();
+    }
+  });
+
+  it("points the Goal field to the guidance below it", () => {
+    renderForm();
+    const hint = screen.getByText("See the recommended goal below.");
+    expect(screen.getByLabelText("Goal")).toHaveAttribute(
+      "aria-describedby",
+      expect.stringContaining(hint.id),
+    );
+  });
+
+  it("shows no Goal hint when there is no goal guidance", () => {
+    // No profile (so no determination text) and a perf metric (no
+    // recommended goal).
+    userMock.loadState = { status: "missing" };
+    try {
+      renderForm(oneRepMaxBench);
+      expect(screen.queryByText(/^Recommended goal:/)).toBeNull();
+      expect(
+        screen.queryByText("See the recommended goal below."),
+      ).toBeNull();
+    } finally {
+      userMock.loadState = userMock.LOADED_PROFILE;
+    }
   });
 
   it("leaves Goal and the y-axis fields editable", () => {
@@ -271,6 +333,18 @@ describe("MetricOverrideForm — time metric", () => {
     renderForm(sleepTime);
     const goal = screen.getByTestId("mo-goal");
     expect(goal.querySelectorAll("input").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("links the Goal hint to each time sub-field", () => {
+    renderForm(sleepTime);
+    const hint = screen.getByText("See the recommended goal below.");
+    const inputs = screen.getByTestId("mo-goal").querySelectorAll("input");
+    for (const input of inputs) {
+      expect(input).toHaveAttribute(
+        "aria-describedby",
+        expect.stringContaining(hint.id),
+      );
+    }
   });
 
   it("renders the goal as a single number input for a non-time metric", () => {

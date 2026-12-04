@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import clsx from "clsx";
 import { useNavigate } from "react-router-dom";
 import {
   useMetricOverrides,
@@ -25,6 +26,7 @@ import {
 } from "../../types/metricSchedule";
 import type { MetricDefinition } from "../../metrics/types";
 import css from "./CustomMetricForm.module.css";
+import fields from "../form/fields.module.css";
 
 interface MetricOverrideFormProps {
   metric: MetricDefinition;
@@ -48,6 +50,8 @@ interface OverrideFieldProps {
   secondsDecimals?: number;
   // Time branch only: notified when the in-progress entry's validity flips.
   onErrorChange?: (hasError: boolean) => void;
+  // Help text under the field, linked to the input with aria-describedby.
+  hint?: string;
 }
 
 // One labelled editable field for the override form. Time metrics render
@@ -64,9 +68,11 @@ function OverrideField({
   placeholderValue,
   secondsDecimals,
   onErrorChange,
+  hint,
 }: OverrideFieldProps) {
   if (isTime) {
     const labelId = `${id}-label`;
+    const hintId = hint ? `${id}-hint` : undefined;
     return (
       <div data-testid={id}>
         <label className={css.fieldLabel} id={labelId}>
@@ -81,7 +87,16 @@ function OverrideField({
           secondsDecimals={secondsDecimals}
           onErrorChange={onErrorChange}
           labelPrefix={label}
+          describedBy={hintId}
         />
+        <If condition={hint !== undefined}>
+          <p
+            id={hintId}
+            className={clsx(fields.fieldHint, fields.fieldHintFullWidth)}
+          >
+            {hint}
+          </p>
+        </If>
       </div>
     );
   }
@@ -94,13 +109,15 @@ function OverrideField({
       step="any"
       value={value}
       placeholder={placeholderValue !== undefined ? String(placeholderValue) : undefined}
+      hint={hint}
+      hintFullWidth
       onChange={(e) => onChange(e.target.value)}
     />
   );
 }
 
-// Edit form for a built-in metric: only the goal and the chart y-axis
-// bounds are editable. Everything else is shown disabled / read-only.
+// Edit form for a built-in metric: the goal, schedule, and chart y-axis
+// bounds are editable. Name and Unit are locked (read-only).
 export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
   const navigate = useNavigate();
   const { getOverride, saveOverride } = useMetricOverrides();
@@ -129,6 +146,7 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
         metric.name,
       )
     : null;
+  const hasGoalGuidance = determinationText !== null || goalText !== null;
 
   // Initial values. Goal is required, so it always shows the current
   // effective goal (override > profile-keyed > static default). Y-axis
@@ -255,13 +273,27 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
         id="mo-name"
         label="Name"
         value={metric.name}
-        disabled
+        locked
+      />
+      {/* Goal sits right after Name so the athlete sees it's theirs to
+          set. The guidance that explains it stays above the y-axis
+          fields, so the hint points down to it. */}
+      <OverrideField
+        metric={metric}
+        isTime={isTime}
+        id="mo-goal"
+        label="Goal"
+        value={goalRaw}
+        onChange={setGoalRaw}
+        secondsDecimals={base.avgDecimals ?? 2}
+        onErrorChange={(hasError) => setTimeFieldError("mo-goal", hasError)}
+        hint={hasGoalGuidance ? "See the recommended goal below." : undefined}
       />
       <TextField
         id="mo-unit"
         label="Unit"
         value={metric.displayUnit ?? metric.unit}
-        disabled
+        locked
       />
 
       <ScheduleField
@@ -282,17 +314,6 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
       <If condition={goalText !== null}>
         <p className={css.hint}>Recommended goal: {goalText}.</p>
       </If>
-
-      <OverrideField
-        metric={metric}
-        isTime={isTime}
-        id="mo-goal"
-        label="Goal"
-        value={goalRaw}
-        onChange={setGoalRaw}
-        secondsDecimals={base.avgDecimals ?? 2}
-        onErrorChange={(hasError) => setTimeFieldError("mo-goal", hasError)}
-      />
 
       <div className={css.row}>
         <OverrideField

@@ -983,10 +983,10 @@ describe("CustomMetricForm — edit-mode inference", () => {
 describe("CustomMetricForm (built-in metric gateway)", () => {
   it("renders the override form for a built-in metric id", async () => {
     // leanMass is a built-in health metric — the gateway should route to
-    // MetricOverrideForm, which shows a disabled Name field.
+    // MetricOverrideForm, which shows a locked (read-only) Name field.
     renderAt("/add-metric/health/leanMass");
     const name = await screen.findByLabelText("Name");
-    expect(name).toBeDisabled();
+    expect(name).toHaveAttribute("readonly");
     expect((name as HTMLInputElement).value).toBe("Lean Mass");
   });
 });
@@ -1260,10 +1260,11 @@ describe("CustomMetricForm (performance)", () => {
 
   it("routes a built-in perf metric id (oneRepMaxBench) to MetricOverrideForm", () => {
     renderAt("/add-metric/performance/oneRepMaxBench");
-    // MetricOverrideForm shows Name and Unit disabled. Unit reads the
-    // MetricDefinition.unit ("kg or lbs"), not the chart CONFIG unit.
-    expect(screen.getByLabelText("Name")).toBeDisabled();
-    expect(screen.getByLabelText("Unit")).toBeDisabled();
+    // MetricOverrideForm shows Name and Unit locked (read-only). Unit
+    // reads the MetricDefinition.unit ("kg or lbs"), not the chart CONFIG
+    // unit.
+    expect(screen.getByLabelText("Name")).toHaveAttribute("readonly");
+    expect(screen.getByLabelText("Unit")).toHaveAttribute("readonly");
     expect(
       (screen.getByLabelText("Unit") as HTMLInputElement).value,
     ).toBe("kg or lbs");
@@ -1657,5 +1658,83 @@ describe("CustomMetricForm (Add Personal Metric)", () => {
         schedule: { period: "daily" },
       }),
     );
+  });
+});
+
+// The form's layout, top to bottom, for the fields every type shows. A
+// reorder only edits this list; no other test depends on field order.
+const CUSTOM_FORM_ORDER: Array<[string, () => HTMLElement]> = [
+  ["Metric Name", () => screen.getByLabelText("Metric Name")],
+  ["Goal", () => screen.getByLabelText("Goal")],
+  ["Category", () => screen.getByRole("group", { name: "Category" })],
+  ["Unit", () => screen.getByLabelText("Unit (optional)")],
+  ["Schedule", () => screen.getByLabelText("Schedule")],
+  ["Type", () => screen.getByRole("group", { name: "Type" })],
+  ["Y-axis top", () => screen.getByLabelText("Y-axis top")],
+  ["Y-axis bottom", () => screen.getByLabelText("Y-axis bottom")],
+  ["Decimals", () => screen.getByLabelText("Decimals")],
+  ["Reference URL", () => screen.getByLabelText("Reference URL (optional)")],
+];
+
+function expectCustomFormOrder() {
+  const els = CUSTOM_FORM_ORDER.map(([, find]) => find());
+  for (let i = 1; i < els.length; i++) {
+    const follows =
+      els[i - 1].compareDocumentPosition(els[i]) &
+      Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(
+      follows,
+      `${CUSTOM_FORM_ORDER[i][0]} should come after ${CUSTOM_FORM_ORDER[i - 1][0]}`,
+    ).toBeTruthy();
+  }
+}
+
+describe("CustomMetricForm (layout and locks)", () => {
+  const EDITED_METRIC: CustomMetricDef = {
+    id: "c_l",
+    ownerId: "u1",
+    name: "Stretch Minutes",
+    metricType: "health",
+    primitive: "numeric",
+    inputType: "numeric",
+    unit: "min",
+    goalRaw: 15,
+    yTopRaw: 30,
+    yBottomRaw: 0,
+    avgDecimals: 0,
+    referenceUrl: "",
+    createdAt: 0,
+    updatedAt: 0,
+  };
+
+  function categoryLegendLock() {
+    return screen
+      .getByRole("group", { name: "Category" })
+      .querySelector("legend svg");
+  }
+
+  it("lays out the fields in CUSTOM_FORM_ORDER on create", () => {
+    renderAt("/add-metric/health/new");
+    expectCustomFormOrder();
+  });
+
+  it("lays out the fields in CUSTOM_FORM_ORDER on edit", () => {
+    renderEditForm("health", EDITED_METRIC);
+    expectCustomFormOrder();
+  });
+
+  it("shows a lock icon by the Category legend on edit", () => {
+    renderEditForm("health", EDITED_METRIC);
+    const lock = categoryLegendLock();
+    expect(lock).not.toBeNull();
+    expect(lock).toHaveAttribute("aria-hidden", "true");
+    // The icon is hidden from screen readers, so the group's name is
+    // still just "Category".
+    expect(screen.getByRole("group", { name: "Category" })).toBeInTheDocument();
+  });
+
+  it("shows no lock icon by the Category legend on create", () => {
+    renderAt("/add-metric/health/new");
+    expect(categoryLegendLock()).toBeNull();
   });
 });

@@ -187,6 +187,17 @@
   border-color: rgba(84, 104, 136, 0.45);
 }
 
+/* Lock badge after the "Category" legend on edit. Same size and color as
+   the locked-input badge (fields.module.css .fieldLockIcon); the radios
+   aren't a text box, so it can't straddle an input edge. */
+.legendLockIcon {
+  color: var(--subtext);
+  height: 22px;
+  margin-left: 8px;
+  vertical-align: middle;
+  width: 22px;
+}
+
 /* A locked option the metric doesn't use. Matches a disabled text field
    (fields.module.css .fieldInput:disabled). */
 .typeOptionLocked {

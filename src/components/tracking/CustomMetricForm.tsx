@@ -39,6 +39,7 @@ import type {
   CustomMetricLevel,
 } from "../../types/customMetrics";
 import css from "./CustomMetricForm.module.css";
+import LockIcon from "@/icons/lock.svg?react";
 
 const NAME_MAX = 128;
 
@@ -753,12 +754,29 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
         </div>
       </If>
 
+      {/* Goal sits right after Name so the athlete sees it's theirs to
+          set. */}
+      <TextField
+        id="cm-goal"
+        label="Goal"
+        type="number"
+        inputMode="decimal"
+        value={draft.goalRaw}
+        disabled={goalDisabled}
+        onChange={(e) => update("goalRaw", e.target.value)}
+      />
+
       <div className={clsx(css.categoryField, editing && css.categoryLocked)}>
         <fieldset
           className={css.typeChooser}
           aria-describedby={editing ? "cm-category-hint" : undefined}
         >
-          <legend className={css.typeChooserLegend}>Category</legend>
+          <legend className={css.typeChooserLegend}>
+            Category
+            <If condition={!!editing}>
+              <LockIcon className={css.legendLockIcon} aria-hidden="true" />
+            </If>
+          </legend>
           {METRIC_CATEGORY_ORDER.map((t) => (
             <label
               key={t}
@@ -930,16 +948,6 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
           }
         />
       </If>
-
-      <TextField
-        id="cm-goal"
-        label="Goal"
-        type="number"
-        inputMode="decimal"
-        value={draft.goalRaw}
-        disabled={goalDisabled}
-        onChange={(e) => update("goalRaw", e.target.value)}
-      />
 
       <div className={css.row}>
         <TextField

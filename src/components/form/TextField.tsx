@@ -2,6 +2,7 @@ import { forwardRef, useId, type Ref } from "react";
 import clsx from "clsx";
 import fields from "./fields.module.css";
 import common from "../common.module.css";
+import LockIcon from "@/icons/lock.svg?react";
 
 export interface TextFieldProps {
   id?: string;
@@ -10,6 +11,9 @@ export interface TextFieldProps {
   required?: boolean;
   error?: string;
   hint?: string;
+  // Let the hint use the field's full width instead of the shared 194px
+  // limit.
+  hintFullWidth?: boolean;
   autoComplete?: string;
   inputMode?: "text" | "decimal" | "numeric" | "tel" | "email" | "url";
   pattern?: string;
@@ -35,6 +39,10 @@ export interface TextFieldProps {
   onFocus?: React.FocusEventHandler<HTMLInputElement>;
   defaultValue?: string;
   disabled?: boolean;
+  // A value fixed for this record: read-only (not disabled, so screen
+  // readers still announce it and it stays in the tab order), with a
+  // lock badge on the input's left edge. Wins over `disabled`.
+  locked?: boolean;
 }
 
 // Wraps the prototype's <div class="field-wrap"> markup pattern. Consumes the
@@ -55,6 +63,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
       required,
       error,
       hint,
+      hintFullWidth,
       autoComplete,
       inputMode,
       pattern,
@@ -74,6 +83,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
       onFocus,
       defaultValue,
       disabled,
+      locked,
     }: TextFieldProps,
     ref: Ref<HTMLInputElement>,
   ) {
@@ -90,9 +100,40 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
       filled && fields.hasValue,
       short && fields.short,
       error && fields.fieldError,
+      locked && fields.lockedInput,
     );
 
     const labelCls = clsx(fields.fieldLabel, labelVisuallyHidden && common.visuallyHidden);
+
+    const input = (
+      <input
+        ref={ref}
+        id={inputId}
+        name={name ?? inputId}
+        type={type}
+        className={cls}
+        autoComplete={autoComplete}
+        inputMode={inputMode}
+        pattern={pattern}
+        maxLength={maxLength}
+        min={min}
+        max={max}
+        step={step}
+        placeholder={placeholder}
+        aria-required={required || undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
+        aria-label={ariaLabel}
+        value={value}
+        defaultValue={defaultValue}
+        onChange={onChange}
+        onBlur={onBlur}
+        onFocus={onFocus}
+        disabled={locked ? undefined : disabled}
+        readOnly={locked || undefined}
+        aria-readonly={locked || undefined}
+      />
+    );
 
     return (
       <div className={fields.fieldWrap}>
@@ -104,38 +145,27 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
             </span>
           )}
         </label>
-        <input
-          ref={ref}
-          id={inputId}
-          name={name ?? inputId}
-          type={type}
-          className={cls}
-          autoComplete={autoComplete}
-          inputMode={inputMode}
-          pattern={pattern}
-          maxLength={maxLength}
-          min={min}
-          max={max}
-          step={step}
-          placeholder={placeholder}
-          aria-required={required || undefined}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy}
-          aria-label={ariaLabel}
-          value={value}
-          defaultValue={defaultValue}
-          onChange={onChange}
-          onBlur={onBlur}
-          onFocus={onFocus}
-          disabled={disabled}
-        />
+        {locked ? (
+          <div className={fields.lockedWrap}>
+            <LockIcon className={fields.fieldLockIcon} aria-hidden="true" />
+            {input}
+          </div>
+        ) : (
+          input
+        )}
         {error && (
           <p id={errorId} className={fields.fieldErrorMsg} role="alert">
             {error}
           </p>
         )}
         {hint && (
-          <p id={hintId} className={fields.fieldHint}>
+          <p
+            id={hintId}
+            className={clsx(
+              fields.fieldHint,
+              hintFullWidth && fields.fieldHintFullWidth,
+            )}
+          >
             {hint}
           </p>
         )}

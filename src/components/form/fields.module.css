@@ -105,6 +105,40 @@
   box-shadow: none;
 }
 
+/* Locked (read-only) field: a value fixed for this record. Unlike
+   :disabled, the value keeps the full text color so it stays easy to read.
+   It stays focusable, so the :focus-visible ring is kept; only the hover
+   and focus border highlights are cancelled. */
+.lockedWrap {
+  cursor: not-allowed;
+  position: relative;
+}
+
+.fieldLockIcon {
+  color: var(--subtext);
+  height: 22px;
+  width: 22px;
+}
+
+/* Center the badge on the input's left edge, so it straddles the border. */
+.lockedWrap .fieldLockIcon {
+  left: -11px;
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.fieldInput.lockedInput,
+.fieldInput.lockedInput:hover,
+.fieldInput.lockedInput:focus {
+  background: rgba(255, 255, 255, 0.02);
+  border-color: #546888;
+  box-shadow: none;
+  color: var(--text);
+  cursor: not-allowed;
+}
+
 .fieldInput.short {
   max-width: 120px;
 }
@@ -132,6 +166,12 @@
   color: var(--subtext);
   margin: 6px 0 0;
   max-width: 194px;
+}
+
+/* Opt-in: let the hint use the field's full width, for a hint that the
+   194px limit (sized for the auth screens) would wrap for no reason. */
+.fieldHint.fieldHintFullWidth {
+  max-width: none;
 }
 
 /* Unit suffix rendered beside a field ("hr", "lbs", "YRS"). Composed by

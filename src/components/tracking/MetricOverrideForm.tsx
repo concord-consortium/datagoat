@@ -186,12 +186,15 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
   // Chart preview: the base config, with the typed y-axis pair when it's
   // complete and keeps the base orientation. Sample data comes from the
   // metric's own generator, so the axis changes how it's drawn, not the
-  // values.
-  const previewAxis = parseAxisPair(
-    yTopRaw,
-    yBottomRaw,
-    base.yTopRaw > base.yBottomRaw,
-  );
+  // values. A time field with an invalid entry counts as blank, so the
+  // preview never shows the last valid value next to an error.
+  const axisTimeError = timeFieldErrors["mo-ytop"] || timeFieldErrors["mo-ybot"];
+  const previewAxis = axisTimeError
+    ? undefined
+    : parseAxisPair(yTopRaw, yBottomRaw, base.yTopRaw > base.yBottomRaw);
+  const previewGoal = timeFieldErrors["mo-goal"]
+    ? undefined
+    : parseOptionalNumber(goalRaw);
   const previewConfig = previewAxis
     ? { ...base, yTopRaw: previewAxis.top, yBottomRaw: previewAxis.bottom }
     : base;
@@ -360,7 +363,7 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
         name={metric.name}
         config={previewConfig}
         random={base.random}
-        goal={parseOptionalNumber(goalRaw)}
+        goal={previewGoal}
       />
 
       {error && <p className={css.error}>{error}</p>}

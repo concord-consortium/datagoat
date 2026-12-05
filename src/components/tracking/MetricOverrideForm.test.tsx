@@ -535,7 +535,7 @@ describe("MetricOverrideForm — chart preview", () => {
     const barsAt40 = bars();
     setField("Goal", "60");
     expect(goalLine()!.getAttribute("y1")).not.toBe(y40);
-    expect(previewChart("Lean Mass")).toHaveAccessibleDescription(/Goal 60,/);
+    expect(previewChart("Lean Mass")).toHaveAccessibleDescription(/Goal 60 kg,/);
     // Same heights and values; only the bar colors may change.
     expect(bars()).toEqual(barsAt40);
     expect(barsAt40.length).toBe(7);
@@ -571,6 +571,44 @@ describe("MetricOverrideForm — chart preview", () => {
     expect(previewChart("Lean Mass")).toHaveAccessibleDescription(
       /y-axis from 0 to 100\.$/,
     );
+  });
+
+  it("hides the goal line while the time Goal holds an invalid entry", () => {
+    renderForm(sleepTime);
+    const goal = within(screen.getByTestId("mo-goal"));
+    fireEvent.change(goal.getByLabelText("Goal Total Sleep Time hr"), {
+      target: { value: "7" },
+    });
+    fireEvent.change(goal.getByLabelText("Goal Total Sleep Time min"), {
+      target: { value: "30" },
+    });
+    expect(goalLine()).not.toBeNull();
+    // 70 minutes is out of range: the field shows an error and keeps the
+    // last valid goal (7h30m) in the form.
+    fireEvent.change(goal.getByLabelText("Goal Total Sleep Time min"), {
+      target: { value: "70" },
+    });
+    expect(goalLine()).toBeNull();
+    expect(previewChart(sleepTime.name)).not.toHaveAccessibleDescription(/Goal/);
+  });
+
+  it("keeps the base y-axis while a time y-axis field holds an invalid entry", () => {
+    renderForm(sleepTime);
+    const baseDescription = previewChart(sleepTime.name).getAttribute("aria-describedby");
+    const before = document.getElementById(baseDescription!)!.textContent;
+    const top = within(screen.getByTestId("mo-ytop"));
+    const bottom = within(screen.getByTestId("mo-ybot"));
+    fireEvent.change(top.getByLabelText("Y-axis top (optional) Total Sleep Time hr"), {
+      target: { value: "10" },
+    });
+    fireEvent.change(bottom.getByLabelText("Y-axis bottom (optional) Total Sleep Time hr"), {
+      target: { value: "4" },
+    });
+    expect(previewChart(sleepTime.name)).not.toHaveAccessibleDescription(before!);
+    fireEvent.change(top.getByLabelText("Y-axis top (optional) Total Sleep Time min"), {
+      target: { value: "70" },
+    });
+    expect(previewChart(sleepTime.name)).toHaveAccessibleDescription(before!);
   });
 
   it("keeps an upside-down axis (Urine Color) the right way round", () => {

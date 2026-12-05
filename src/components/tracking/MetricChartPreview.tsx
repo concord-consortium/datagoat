@@ -46,12 +46,25 @@ export function MetricChartPreview({
     goal !== undefined && (goal < axisLow || goal > axisHigh);
 
   const fmt = config.formatValue;
-  const axisPart =
-    `from ${fmt(config.yBottomRaw)} to ${fmt(config.yTopRaw)}.`;
+  // A value as the goal and average badges show it: with the unit
+  // ("65 kg") when the metric has one.
+  const withUnit = (value: number) =>
+    config.unit ? `${fmt(value)} ${config.unit}` : fmt(value);
+  // The screen-reader text says what the chart shows, so it includes the
+  // average. Round it the same way as the chart's average badge: to
+  // avgDecimals, except time values, which formatValue rounds itself.
+  const shownAverage =
+    average === undefined || config.timeLayout
+      ? average
+      : Number(average.toFixed(config.avgDecimals ?? 1));
+  const parts = [
+    goal !== undefined ? `goal ${withUnit(goal)}` : null,
+    shownAverage !== undefined ? `average ${withUnit(shownAverage)}` : null,
+    `y-axis from ${fmt(config.yBottomRaw)} to ${fmt(config.yTopRaw)}`,
+  ].filter((part) => part !== null);
+  const summary = parts.join(", ");
   const description =
-    goal === undefined
-      ? `Sample data. Y-axis ${axisPart}`
-      : `Sample data. Goal ${fmt(goal)}, y-axis ${axisPart}`;
+    `Sample data. ${summary[0].toUpperCase()}${summary.slice(1)}.`;
 
   return (
     <section className={css.preview} aria-labelledby={labelId}>

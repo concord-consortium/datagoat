@@ -3,11 +3,15 @@ import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { MetricChartPreview } from "./MetricChartPreview";
 import { getBaseMetricChartConfig } from "../../charts/metricChartConfig";
+import { computeAverage } from "../../charts/chartSeries";
+import { generatePreviewSeries } from "../../charts/previewSeries";
 
 // sleepEfficiency: axis 0%..100%, values formatted with "%".
 const sleepEff = getBaseMetricChartConfig("sleepEfficiency");
 // hydration (Urine Color): upside-down axis, top 1, bottom 8.
 const hydration = getBaseMetricChartConfig("hydration");
+// leanMass: a metric with a separate unit ("kg").
+const leanMass = getBaseMetricChartConfig("leanMass");
 
 function renderPreview(
   goal: number | undefined,
@@ -28,20 +32,57 @@ function renderPreview(
 
 const OUTSIDE = /is outside the y-axis range/;
 
+// The 7-day sample average for Sleep Efficiency, rounded like the chart's
+// average badge (avgDecimals 0) and formatted with "%".
+function sleepEffAverage(): string {
+  const series = generatePreviewSeries(sleepEff.random, 7, "sleepEfficiency");
+  const average = computeAverage(series)!;
+  return sleepEff.formatValue(Number(average.toFixed(sleepEff.avgDecimals ?? 1)));
+}
+
 describe("MetricChartPreview", () => {
   it("titles the card and the chart with the metric name", () => {
     const region = renderPreview(85);
     expect(within(region).getByText("Sleep Efficiency")).toBeInTheDocument();
     expect(
       within(region).getByRole("img", { name: "Sleep Efficiency chart preview" }),
-    ).toHaveAccessibleDescription("Sample data. Goal 85%, y-axis from 0% to 100%.");
+    ).toHaveAccessibleDescription(
+      `Sample data. Goal 85%, average ${sleepEffAverage()}, y-axis from 0% to 100%.`,
+    );
+  });
+
+  it("gives the goal and average with the unit, as the badges show them", () => {
+    render(
+      <MetricChartPreview
+        metricId="leanMass"
+        name="Lean Mass"
+        config={leanMass}
+        random={leanMass.random}
+        goal={65}
+      />,
+    );
+    const series = generatePreviewSeries(leanMass.random, 7, "leanMass");
+    const average = Number(
+      computeAverage(series)!.toFixed(leanMass.avgDecimals ?? 1),
+    );
+    const avgText = `${leanMass.formatValue(average)} kg`;
+    const chart = screen.getByRole("img", { name: "Lean Mass chart preview" });
+    expect(chart).toHaveAccessibleDescription(
+      `Sample data. Goal 65 kg, average ${avgText}, y-axis from ${leanMass.formatValue(
+        leanMass.yBottomRaw,
+      )} to ${leanMass.formatValue(leanMass.yTopRaw)}.`,
+    );
+    // The same text as the visible average badge.
+    expect(screen.getByText(`Avg: ${avgText}`)).toBeInTheDocument();
   });
 
   it("leaves the goal out of the description when there is no goal", () => {
     const region = renderPreview(undefined);
     expect(
       within(region).getByRole("img", { name: "Sleep Efficiency chart preview" }),
-    ).toHaveAccessibleDescription("Sample data. Y-axis from 0% to 100%.");
+    ).toHaveAccessibleDescription(
+      `Sample data. Average ${sleepEffAverage()}, y-axis from 0% to 100%.`,
+    );
   });
 
   it("has no Show data button", () => {

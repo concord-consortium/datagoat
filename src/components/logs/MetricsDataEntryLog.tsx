@@ -70,12 +70,15 @@ export function MetricsDataEntryLog() {
   const targetSection = tracked.find((m) => m.id === metricParam)?.section;
   const focusedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!metricParam || !targetSection || focusedFor.current === metricParam) return;
+    // A schedule override loading late can move the row to another section,
+    // remounting its field, so focus again per section.
+    const focusKey = `${metricParam}:${targetSection}`;
+    if (!metricParam || !targetSection || focusedFor.current === focusKey) return;
     const row = document.querySelector(`[data-metric-row="${CSS.escape(metricParam)}"]`);
     // The name cell's link goes to the metric's detail page; skip it for the field.
     const field = row?.querySelector<HTMLElement>("input, select, textarea, button");
     if (!field) return;
-    focusedFor.current = metricParam;
+    focusedFor.current = focusKey;
     // AppShell scrolls the focused element into view.
     field.focus();
   }, [metricParam, targetSection]);

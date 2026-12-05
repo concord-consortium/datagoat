@@ -287,6 +287,20 @@ describe("MetricsDataEntryLog", () => {
       expect(document.activeElement?.tagName).toBe("BUTTON");
     });
 
+    it("refocuses the field when a late schedule override moves it to another section", () => {
+      const { rerender } = renderPage("/log?metric=scores");
+      ctx.getOverride = dueDailyOverride;
+      rerender(
+        <MemoryRouter initialEntries={["/log?metric=scores"]}>
+          <MetricsDataEntryLog />
+        </MemoryRouter>,
+      );
+      expect(rowOf("scores").closest("section")).toBe(
+        screen.getByRole("button", { name: /Daily Metrics/ }).closest("section"),
+      );
+      expect(rowOf("scores").contains(document.activeElement)).toBe(true);
+    });
+
     it("leaves the page as usual for an untracked id", () => {
       renderPage("/log?metric=notAMetric");
       expect(screen.getByRole("button", { name: /As Needed Metrics/ }).getAttribute("aria-expanded")).toBe("false");

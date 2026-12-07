@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { Link } from "react-router-dom";
 import { ChartDataTable } from "./ChartDataTable";
 import { MetricBarChart } from "./MetricBarChart";
 import type { TimeRangeKey } from "./timeRanges";
@@ -24,6 +25,10 @@ export interface MetricChartProps {
   dataTableTitle?: string;
   // Distinguishable skeleton variant during DataContext loading.
   loading?: boolean;
+  // Makes the plot a link, e.g. to log data for this metric. The Show data
+  // toggle stays outside it.
+  href?: string;
+  linkLabel?: string;
 }
 
 const DEFAULT_WIDTH = 320;
@@ -42,62 +47,74 @@ export function MetricChart({
   rangeKey = "7d",
   dataTableTitle,
   loading = false,
+  href,
+  linkLabel,
 }: MetricChartProps) {
   const titleId = useId();
   const descId = useId();
   const [showData, setShowData] = useState(false);
 
-  return (
-    <div className={css.chartWrapper}>
-      <svg
-        className={css.chartSvg}
-        viewBox={`0 0 ${width} ${height}`}
-        preserveAspectRatio="xMidYMid meet"
-        role="img"
-        aria-labelledby={titleId}
-        aria-describedby={descId}
-      >
-        <title id={titleId}>{title}</title>
-        <desc id={descId}>{description}</desc>
-        {loading ? (
-          <g aria-hidden="true">
-            <rect
-              className={css.skeletonRect}
-              x="0"
-              y="0"
-              width={width}
-              height={height}
-            />
-            <text
-              className={css.placeholderLabel}
-              x={width / 2}
-              y={height / 2}
-            >
-              Loading chart data...
-            </text>
-          </g>
-        ) : type === "bar" ? (
-          <MetricBarChart
-            metricId={metricId}
-            data={data}
-            goalRaw={goalLine}
-            averageRaw={averageLine}
-            rangeKey={rangeKey}
+  const plot = (
+    <svg
+      className={css.chartSvg}
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="xMidYMid meet"
+      role="img"
+      aria-labelledby={titleId}
+      aria-describedby={descId}
+    >
+      <title id={titleId}>{title}</title>
+      <desc id={descId}>{description}</desc>
+      {loading ? (
+        <g aria-hidden="true">
+          <rect
+            className={css.skeletonRect}
+            x="0"
+            y="0"
             width={width}
             height={height}
           />
-        ) : (
-          <g aria-hidden="true">
-            <text
-              className={css.placeholderLabel}
-              x={width / 2}
-              y={height / 2}
-            >
-              Line chart not yet implemented
-            </text>
-          </g>
-        )}
-      </svg>
+          <text
+            className={css.placeholderLabel}
+            x={width / 2}
+            y={height / 2}
+          >
+            Loading chart data...
+          </text>
+        </g>
+      ) : type === "bar" ? (
+        <MetricBarChart
+          metricId={metricId}
+          data={data}
+          goalRaw={goalLine}
+          averageRaw={averageLine}
+          rangeKey={rangeKey}
+          width={width}
+          height={height}
+        />
+      ) : (
+        <g aria-hidden="true">
+          <text
+            className={css.placeholderLabel}
+            x={width / 2}
+            y={height / 2}
+          >
+            Line chart not yet implemented
+          </text>
+        </g>
+      )}
+    </svg>
+  );
+
+  return (
+    <div className={css.chartWrapper}>
+      {href ? (
+        <Link to={href} className={css.plotLink} aria-label={linkLabel} aria-describedby={descId}>
+          {plot}
+        </Link>
+      ) : (
+        plot
+      )}
       <button
         type="button"
         className={css.showDataToggle}

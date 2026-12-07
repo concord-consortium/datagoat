@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { DateNav } from "../layout/DateNav";
 import { LogMetricRow } from "./LogMetricRow";
@@ -63,6 +63,25 @@ export function MetricsDataEntryLog() {
   const offset =
     shouldRedirect || Number.isNaN(requestedOffset) ? HISTORY : requestedOffset;
   const displayedDate = dateAtOffset(offset);
+
+  // ?metric= comes from the dashboard's graphs: open that metric's section and
+  // put the cursor in its field. An id that isn't tracked is ignored.
+  const metricParam = searchParams.get("metric");
+  const targetSection = tracked.find((m) => m.id === metricParam)?.section;
+  const focusedFor = useRef<string | null>(null);
+  useEffect(() => {
+    // A schedule override loading late can move the row to another section,
+    // remounting its field, so focus again per section.
+    const focusKey = `${metricParam}:${targetSection}`;
+    if (!metricParam || !targetSection || focusedFor.current === focusKey) return;
+    const row = document.querySelector(`[data-metric-row="${CSS.escape(metricParam)}"]`);
+    // The name cell's link goes to the metric's detail page; skip it for the field.
+    const field = row?.querySelector<HTMLElement>("input, select, textarea, button");
+    if (!field) return;
+    focusedFor.current = focusKey;
+    // AppShell scrolls the focused element into view.
+    field.focus();
+  }, [metricParam, targetSection]);
   const dateIso = toISO(displayedDate);
 
   const profile = loadState.status === "loaded" ? loadState.profile : null;
@@ -135,10 +154,12 @@ export function MetricsDataEntryLog() {
           const rows = tracked.filter((m) => m.section === section);
           return (
             <LogSection
-              key={section}
+              // Remount when the target resolves (tracked metrics load after
+              // first paint) so the section's initial open state applies.
+              key={`${section}-${section === targetSection}`}
               section={section}
               count={rows.filter(metricRendersRow).length}
-              defaultOpen={section === "daily"}
+              defaultOpen={section === "daily" || section === targetSection}
             >
               {rows.map((m) => (
                 <LogMetricRow

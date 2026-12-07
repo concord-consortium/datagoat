@@ -1,5 +1,6 @@
 import {
   getMetricChartConfig,
+  isOnAxis,
   useChartConfigSync,
   type MetricChartConfig,
 } from "./metricChartConfig";
@@ -106,7 +107,11 @@ export function MetricBarChart({
         geom={geom}
       />
       <Axes config={config} geom={geom} data={data} rangeKey={rangeKey} />
-      <If condition={goalRaw !== undefined}>
+      {/* Draw the goal line and badge only when the goal is on the y-axis.
+          Otherwise they would draw outside the plot: over the date labels
+          for a goal below the axis, or off the top of the chart for a goal
+          above it. The bars still use the goal for their colors. */}
+      <If condition={goalRaw !== undefined && isOnAxis(goalRaw, config)}>
         <GoalLineAndBadge
           goalRaw={goalRaw!}
           formatValue={config.formatValue}

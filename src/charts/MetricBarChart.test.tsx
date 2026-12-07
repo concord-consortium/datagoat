@@ -132,6 +132,53 @@ describe("MetricBarChart — integration", () => {
   });
 });
 
+describe("MetricBarChart — goal outside the axis", () => {
+  // sleepEfficiency's axis is 0%..100%; hydration's is upside down (1 at
+  // the top, 8 at the bottom).
+  function goalMarkers(metricId: string, goalRaw: number) {
+    const { container } = renderInSvg(
+      <MetricBarChart
+        metricId={metricId}
+        data={sampleData}
+        goalRaw={goalRaw}
+        rangeKey="7d"
+        width={320}
+        height={180}
+      />,
+    );
+    return {
+      line: container.querySelector('line[class*="goalLine"]'),
+      badge: container.querySelector('g[class*="goalBadge"]'),
+      coloredBars: container.querySelectorAll(
+        'rect[class*="barAtOrAboveGoal"], rect[class*="barBelowGoal"]',
+      ).length,
+    };
+  }
+
+  it.each([
+    ["above the top", "sleepEfficiency", 120],
+    ["below the bottom", "sleepEfficiency", -5],
+    ["above an upside-down axis", "hydration", 0],
+    ["below an upside-down axis", "hydration", 9],
+  ])("hides the goal line and badge for a goal %s", (_where, metricId, goal) => {
+    const { line, badge, coloredBars } = goalMarkers(metricId, goal);
+    expect(line).toBeNull();
+    expect(badge).toBeNull();
+    // The bars still use the goal for their colors.
+    expect(coloredBars).toBe(6);
+  });
+
+  it.each([
+    ["on the top bound", "sleepEfficiency", 100],
+    ["on the bottom bound", "sleepEfficiency", 0],
+    ["inside an upside-down axis", "hydration", 3],
+  ])("draws the goal line and badge for a goal %s", (_where, metricId, goal) => {
+    const { line, badge } = goalMarkers(metricId, goal);
+    expect(line).not.toBeNull();
+    expect(badge).not.toBeNull();
+  });
+});
+
 describe("MetricBarChart — config prop", () => {
   it("draws the axis from the given config, not the registered one", () => {
     // sleepEfficiency's registered axis is 0%..100%.

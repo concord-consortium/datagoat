@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import clsx from "clsx";
 import { MetricChart } from "../../charts/MetricChart";
 import { computeAverage } from "../../charts/chartSeries";
-import type { MetricChartConfig } from "../../charts/metricChartConfig";
+import { isOnAxis, type MetricChartConfig } from "../../charts/metricChartConfig";
 import { generatePreviewSeries } from "../../charts/previewSeries";
 import { TIME_RANGE_DAYS, type TimeRangeKey } from "../../charts/timeRanges";
 import { TimeRangePicker } from "../dashboard/TimeRangePicker";
@@ -40,10 +40,7 @@ export function MetricChartPreview({
     nullsCountAsZero: config.nullsCountAsZero,
   });
 
-  const axisLow = Math.min(config.yTopRaw, config.yBottomRaw);
-  const axisHigh = Math.max(config.yTopRaw, config.yBottomRaw);
-  const goalOutside =
-    goal !== undefined && (goal < axisLow || goal > axisHigh);
+  const goalOutside = goal !== undefined && !isOnAxis(goal, config);
 
   const fmt = config.formatValue;
   // A value as the goal and average badges show it: with the unit

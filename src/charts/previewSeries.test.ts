@@ -45,6 +45,17 @@ describe("previewRandomForCustomNumeric", () => {
     }
   });
 
+  it("does not round when no decimals are given (time metrics)", () => {
+    // An hour axis of 0 to 0.01 (36 seconds): rounding to 1 decimal
+    // would make every value 0.
+    const random = previewRandomForCustomNumeric(0, 0.01, undefined);
+    const series = generatePreviewSeries(random, 30, "time");
+    for (const { value } of series) {
+      expect(value).toBeGreaterThanOrEqual(0.004);
+      expect(value).toBeLessThanOrEqual(0.009);
+    }
+  });
+
   it("rounds to the given decimals", () => {
     const random = previewRandomForCustomNumeric(0, 1, 2);
     const series = generatePreviewSeries(random, 30, "dec");

@@ -258,12 +258,14 @@ function buildCustomPreview(
     name: draft.name.trim() || "New Metric",
     config,
     // Numeric customs have no known typical range, so keep the sample
-    // inside the axis. Scale and Y/N sample their level values.
+    // inside the axis. Time samples are not rounded here (see
+    // previewRandomForCustomNumeric). Scale and Y/N sample their level
+    // values.
     random: isNumeric
       ? previewRandomForCustomNumeric(
           config.yBottomRaw,
           config.yTopRaw,
-          config.avgDecimals ?? 1,
+          isTime ? undefined : (config.avgDecimals ?? 1),
         )
       : config.random,
     goal: draft.topLevel === "yn" ? undefined : parseOptionalNumber(draft.goalRaw),

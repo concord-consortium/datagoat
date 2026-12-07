@@ -24,15 +24,17 @@ export function generatePreviewSeries(
 
 // Values from 40% to 90% of the way from the y-axis bottom to the top,
 // rounded to `decimals`. Used for custom numeric metrics, which have no
-// known typical range.
+// known typical range. Leave `decimals` out for time metrics: their
+// decimals are for seconds, and the time formatter rounds the value.
 export function previewRandomForCustomNumeric(
   yBottom: number,
   yTop: number,
-  decimals: number,
+  decimals?: number,
 ): (rng: () => number) => number {
   const span = yTop - yBottom;
   const low = yBottom + span * 0.4;
   const high = yBottom + span * 0.9;
+  if (decimals === undefined) return (rng) => low + rng() * (high - low);
   return (rng) => randomFloat(rng, low, high, decimals);
 }
 

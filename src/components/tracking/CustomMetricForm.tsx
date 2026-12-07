@@ -217,6 +217,9 @@ function canonicalTimeUnit(unit: string | undefined): "hr" | "min" | "sec" {
   }
 }
 
+// Seeds the preview's sample data for a metric that has no id yet.
+const PREVIEW_NEW_ID = "preview-new";
+
 // What the chart preview draws: the goal and y-axis typed so far, over
 // sample data. A blank, half-blank, or reversed y-axis pair falls back to
 // the saved axis (edit) or 0-10 (create), never to a half-typed pair.
@@ -265,9 +268,6 @@ function buildCustomPreview(
     goal: draft.topLevel === "yn" ? undefined : parseOptionalNumber(draft.goalRaw),
   };
 }
-
-// Seeds the preview's sample data for a metric that has no id yet.
-const PREVIEW_NEW_ID = "preview-new";
 
 interface DraftState {
   // Fixed after creation; see metrics/category.ts.

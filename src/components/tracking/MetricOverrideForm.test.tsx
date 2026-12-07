@@ -123,28 +123,20 @@ describe("MetricOverrideForm", () => {
     }
   });
 
-  it("points the Goal field to the guidance below it", () => {
+  it("describes the Goal field with the recommended goal", () => {
     renderForm();
-    const hint = screen.getByText("See the recommended goal below.");
-    expect(screen.getByLabelText("Goal")).toHaveAttribute(
-      "aria-describedby",
-      expect.stringContaining(hint.id),
-    );
+    const recommended = screen.getByText(/^Recommended goal:/);
+    const goal = screen.getByLabelText("Goal");
+    expect(goal).toHaveAttribute("aria-describedby", recommended.id);
+    expect(goal).toHaveAccessibleDescription(recommended.textContent!);
   });
 
-  it("shows no Goal hint when there is no goal guidance", () => {
-    // No profile (so no determination text) and a perf metric (no
-    // recommended goal).
-    userMock.loadState = { status: "missing" };
-    try {
-      renderForm(oneRepMaxBench);
-      expect(screen.queryByText(/^Recommended goal:/)).toBeNull();
-      expect(
-        screen.queryByText("See the recommended goal below."),
-      ).toBeNull();
-    } finally {
-      userMock.loadState = userMock.LOADED_PROFILE;
-    }
+  it("gives the Goal field no description when there is no recommended goal", () => {
+    // A perf metric has goal-setting text (the profile is loaded) but no
+    // recommended goal.
+    renderForm(oneRepMaxBench);
+    expect(screen.queryByText(/^Recommended goal:/)).toBeNull();
+    expect(screen.getByLabelText("Goal")).not.toHaveAttribute("aria-describedby");
   });
 
   it("leaves Goal and the y-axis fields editable", () => {
@@ -335,15 +327,13 @@ describe("MetricOverrideForm — time metric", () => {
     expect(goal.querySelectorAll("input").length).toBeGreaterThanOrEqual(2);
   });
 
-  it("links the Goal hint to each time sub-field", () => {
+  it("describes each time sub-field of Goal with the recommended goal", () => {
     renderForm(sleepTime);
-    const hint = screen.getByText("See the recommended goal below.");
+    const recommended = screen.getByText(/^Recommended goal:/);
     const inputs = screen.getByTestId("mo-goal").querySelectorAll("input");
+    expect(inputs.length).toBeGreaterThanOrEqual(2);
     for (const input of inputs) {
-      expect(input).toHaveAttribute(
-        "aria-describedby",
-        expect.stringContaining(hint.id),
-      );
+      expect(input).toHaveAccessibleDescription(recommended.textContent!);
     }
   });
 

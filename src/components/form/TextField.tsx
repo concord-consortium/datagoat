@@ -11,9 +11,9 @@ export interface TextFieldProps {
   required?: boolean;
   error?: string;
   hint?: string;
-  // Let the hint use the field's full width instead of the shared 194px
-  // limit.
-  hintFullWidth?: boolean;
+  // IDs of text elsewhere on the page that also describes the field,
+  // linked with aria-describedby after the error and the hint.
+  describedBy?: string;
   autoComplete?: string;
   inputMode?: "text" | "decimal" | "numeric" | "tel" | "email" | "url";
   pattern?: string;
@@ -63,7 +63,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
       required,
       error,
       hint,
-      hintFullWidth,
+      describedBy: describedByProp,
       autoComplete,
       inputMode,
       pattern,
@@ -91,7 +91,8 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
     const inputId = id ?? `tf-${reactId}`;
     const errorId = error ? `${inputId}-error` : undefined;
     const hintId = hint ? `${inputId}-hint` : undefined;
-    const describedBy = [errorId, hintId].filter(Boolean).join(" ") || undefined;
+    const describedBy =
+      [errorId, hintId, describedByProp].filter(Boolean).join(" ") || undefined;
     const filled =
       hasValue ?? (typeof value === "string" ? value.length > 0 : false);
 
@@ -159,13 +160,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
           </p>
         )}
         {hint && (
-          <p
-            id={hintId}
-            className={clsx(
-              fields.fieldHint,
-              hintFullWidth && fields.fieldHintFullWidth,
-            )}
-          >
+          <p id={hintId} className={fields.fieldHint}>
             {hint}
           </p>
         )}

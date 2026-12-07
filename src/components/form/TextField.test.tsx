@@ -24,15 +24,24 @@ describe("TextField", () => {
     expect(input).toHaveAttribute("readonly");
   });
 
-  it("lifts the hint's width limit only with hintFullWidth", () => {
-    const { rerender } = render(
-      <TextField id="tf-goal" label="Goal" value="3" hint="A hint." />,
+  it("links describedBy after the error and the hint", () => {
+    render(
+      <>
+        <TextField
+          id="tf-goal"
+          label="Goal"
+          value="3"
+          hint="A hint."
+          describedBy="elsewhere"
+          error="Too big."
+        />
+        <p id="elsewhere">More help.</p>
+      </>,
     );
-    expect(screen.getByText("A hint.").className).not.toMatch(/fieldHintFullWidth/);
-    rerender(
-      <TextField id="tf-goal" label="Goal" value="3" hint="A hint." hintFullWidth />,
+    expect(screen.getByLabelText("Goal")).toHaveAttribute(
+      "aria-describedby",
+      "tf-goal-error tf-goal-hint elsewhere",
     );
-    expect(screen.getByText("A hint.").className).toMatch(/fieldHintFullWidth/);
   });
 
   it("renders no lock icon and no wrapper when not locked", () => {

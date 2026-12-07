@@ -177,12 +177,6 @@
   max-width: 194px;
 }
 
-/* Opt-in: let the hint use the field's full width, for a hint that the
-   194px limit (sized for the auth screens) would wrap for no reason. */
-.fieldHint.fieldHintFullWidth {
-  max-width: none;
-}
-
 /* Unit suffix rendered beside a field ("hr", "lbs", "YRS"). Composed by
    TimeInput, NumericInput and ProfileForm.
 

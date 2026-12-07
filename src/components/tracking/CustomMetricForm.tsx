@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
+import clsx from "clsx";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useCustomMetrics } from "../../contexts/CustomMetricsContext";
 import { useData } from "../../contexts/DataContext";
@@ -18,6 +19,10 @@ import {
   ADDABLE_PERFORMANCE,
 } from "../../metrics/addableMetrics";
 import { YN_LEVELS } from "../../metrics/yesNo";
+import {
+  METRIC_CATEGORY_LABELS,
+  METRIC_CATEGORY_ORDER,
+} from "../../metrics/category";
 import { useMetricOverrides } from "../../contexts/MetricOverridesContext";
 import { MetricOverrideForm } from "./MetricOverrideForm";
 import { TextField } from "../form/TextField";
@@ -27,6 +32,7 @@ import radioCss from "../form/RadioGroup.module.css";
 import { CustomMetricLevelsEditor } from "./CustomMetricLevelsEditor";
 import { If } from "../common/If";
 import { resolveSchedule, type MetricSchedule } from "../../types/metricSchedule";
+import { logError } from "../../utils/logError";
 import type {
   CustomMetricDef,
   CustomMetricInputType,
@@ -204,6 +210,8 @@ function canonicalTimeUnit(unit: string | undefined): "hr" | "min" | "sec" {
 }
 
 interface DraftState {
+  // Fixed after creation; see metrics/category.ts.
+  metricType: AuthorableCustomMetricType;
   topLevel: TopLevelKind;
   name: string;
   inputType: CustomMetricInputType;
@@ -225,20 +233,28 @@ interface DraftState {
   schedule: MetricSchedule;
 }
 
-// New-metric schedule default mirrors the built-in policy: health is
-// daily, performance/competition are event/test-driven (irregular). The
-// user can change it in the editor before saving.
+// New-metric schedule default: Wellness (health) is daily, Performance is
+// quarterly (4× yearly, the same shape the built-ins use for "Quarterly"),
+// and Competition is irregular ("As needed").
 function defaultScheduleForType(
   type: AuthorableCustomMetricType,
 ): MetricSchedule {
-  return type === "health" ? { period: "daily" } : { period: "irregular" };
+  switch (type) {
+    case "health":
+      return { period: "daily" };
+    case "performance":
+      return { period: "yearly", count: 4 };
+    case "competition":
+      return { period: "irregular" };
+  }
 }
 
-// Schedule is omitted here: every construction site supplies it
-// explicitly (new metrics via defaultScheduleForType(type), edits via
-// resolveSchedule(editing.schedule)), so a literal here would be dead and
-// could contradict defaultScheduleForType for non-health types.
-const EMPTY_DRAFT: Omit<DraftState, "schedule"> = {
+// Schedule and metricType are omitted here: every construction site
+// supplies them explicitly (new metrics via initialType and
+// defaultScheduleForType(initialType), edits via the saved metric), so a
+// literal here would be dead and could contradict defaultScheduleForType
+// for non-health types.
+const EMPTY_DRAFT: Omit<DraftState, "schedule" | "metricType"> = {
   topLevel: "numeric",
   name: "",
   inputType: "numeric",
@@ -269,7 +285,13 @@ export function CustomMetricForm() {
   const { loading: overridesLoading } = useMetricOverrides();
   const { health, performance, competition } = useData();
 
-  if (!isAuthorableType(type)) {
+  // /add-metric/new (the "Add Personal Metric" button) has no :type. It
+  // opens the create form with Wellness (health) picked; the user can
+  // change the category in the form.
+  const routeType =
+    type === undefined && metricId === undefined ? "health" : type;
+
+  if (!isAuthorableType(routeType)) {
     return <Navigate to="/setup/tracking" replace />;
   }
 
@@ -279,9 +301,9 @@ export function CustomMetricForm() {
     // before the custom-metric snapshot is consulted below. Built-in
     // ids (e.g. "leanMass") never collide with custom-metric ids.
     const builtIns =
-      type === "health"
+      routeType === "health"
         ? [...HEALTH_METRICS, ...ADDABLE_HEALTH]
-        : type === "performance"
+        : routeType === "performance"
           ? [...PERFORMANCE_METRICS, ...ADDABLE_PERFORMANCE]
           : [...COMPETITION_METRICS, ...ADDABLE_COMPETITION];
     const builtIn = builtIns.find((m) => m.id === metricId);
@@ -308,7 +330,7 @@ export function CustomMetricForm() {
     // disagrees with the metric's actual metricType. Without this,
     // Cancel/Save/Delete navigation in the body would go back to the
     // wrong type's list page.
-    if (editing.metricType !== type) {
+    if (editing.metricType !== routeType) {
       return (
         <Navigate
           to={`/add-metric/${editing.metricType}/${editing.id}`}
@@ -328,7 +350,7 @@ export function CustomMetricForm() {
     ) {
       return <p className={css.loading}>Loading…</p>;
     }
-    return <CustomMetricFormBody type={type} editing={editing} />;
+    return <CustomMetricFormBody initialType={routeType} editing={editing} />;
   }
 
   // Create path. Gate on the custom-metric snapshot the same way the edit
@@ -342,15 +364,16 @@ export function CustomMetricForm() {
   if (loading) {
     return <p className={css.loading}>Loading…</p>;
   }
-  return <CustomMetricFormBody type={type} editing={undefined} />;
+  return <CustomMetricFormBody initialType={routeType} editing={undefined} />;
 }
 
 interface BodyProps {
-  type: AuthorableCustomMetricType;
+  // The route's category. Only the starting value of draft.metricType.
+  initialType: AuthorableCustomMetricType;
   editing: CustomMetricDef | undefined;
 }
 
-function CustomMetricFormBody({ type, editing }: BodyProps) {
+function CustomMetricFormBody({ initialType, editing }: BodyProps) {
   const navigate = useNavigate();
   const { metrics, addMetric, updateMetric, deleteMetric } = useCustomMetrics();
   const { health, performance, competition } = useData();
@@ -364,10 +387,15 @@ function CustomMetricFormBody({ type, editing }: BodyProps) {
 
   const [draft, setDraft] = useState<DraftState>(() => {
     if (!editing) {
-      return { ...EMPTY_DRAFT, schedule: defaultScheduleForType(type) };
+      return {
+        ...EMPTY_DRAFT,
+        metricType: initialType,
+        schedule: defaultScheduleForType(initialType),
+      };
     }
     const topLevel = inferTopLevel(editing);
     return {
+      metricType: editing.metricType,
       topLevel,
       // Seed from the saved schedule; absent (legacy doc) => irregular.
       schedule: resolveSchedule(editing.schedule),
@@ -398,6 +426,12 @@ function CustomMetricFormBody({ type, editing }: BodyProps) {
     };
   });
   const [error, setError] = useState<string | null>(null);
+  // Until the user changes the schedule, it follows the category's default.
+  const [scheduleTouched, setScheduleTouched] = useState(false);
+  // ScheduleField's key. ScheduleField sets its count box only at mount, so
+  // a category change that sets a new default schedule must remount it.
+  // Nothing else should, or a schedule edit would lose focus and input.
+  const [scheduleResetCount, setScheduleResetCount] = useState(0);
 
   // The set of names a new/edited metric must not collide with: every
   // built-in default (on + addable, all three types) plus the user's own
@@ -428,6 +462,15 @@ function CustomMetricFormBody({ type, editing }: BodyProps) {
   const suggestedName = isDuplicateName
     ? suggestUniqueName(trimmedName, existingNames)
     : null;
+
+  function switchCategory(next: AuthorableCustomMetricType) {
+    setDraft((prev) => ({
+      ...prev,
+      metricType: next,
+      schedule: scheduleTouched ? prev.schedule : defaultScheduleForType(next),
+    }));
+    if (!scheduleTouched) setScheduleResetCount((n) => n + 1);
+  }
 
   function switchTopLevel(next: TopLevelKind) {
     setDraft((prev) => {
@@ -508,7 +551,13 @@ function CustomMetricFormBody({ type, editing }: BodyProps) {
 
     let payload: Omit<CustomMetricDef, "id" | "ownerId" | "createdAt" | "updatedAt">;
     try {
-      payload = buildPayload(draft, trimmed, referenceUrl, type);
+      // An edit never changes the category, even if the draft somehow did.
+      payload = buildPayload(
+        draft,
+        trimmed,
+        referenceUrl,
+        editing ? editing.metricType : draft.metricType,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Invalid form.");
       return;
@@ -568,40 +617,51 @@ function CustomMetricFormBody({ type, editing }: BodyProps) {
         });
       } else {
         const def = await addMetric(payload);
-        // Auto-track the newly created metric. Appending to the existing
-        // tracked-ids list places it right after the user's last
-        // currently-tracked item — Tracked Data Setup renders trackedIds
-        // first in their stored order, so the new metric appears at the
-        // end of the checked group rather than below all the unchecked
-        // built-ins. Fire-and-forget: the metric write already succeeded,
-        // a transient tracked-list update failure shouldn't block the
-        // navigate that follows.
+        // Auto-track the newly created metric. Putting it first in the
+        // tracked-ids list makes it the first row of its section on
+        // Tracked Metrics Setup, which renders trackedIds first in their
+        // stored order.
+        //
+        // The write is not awaited. Firestore's local cache shows the new
+        // order on the setup page at once, but the promise resolves only
+        // when the server confirms. Offline, awaiting it would leave Save
+        // hanging until the device reconnects. The metric itself is
+        // already saved; if the server rejects this write, Firestore
+        // undoes it and the metric shows unchecked in its section, where
+        // the user can check it. So a failure is only logged.
         const profile =
           loadState.status === "loaded" ? loadState.profile : null;
+        const category = draft.metricType;
         const builtIns =
-          type === "health"
+          category === "health"
             ? HEALTH_METRICS
-            : type === "performance"
+            : category === "performance"
               ? PERFORMANCE_METRICS
               : COMPETITION_METRICS;
         const trackedField =
-          type === "health"
+          category === "health"
             ? "trackedHealthMetrics"
-            : type === "performance"
+            : category === "performance"
               ? "trackedPerformanceMetrics"
               : "trackedCompetitionMetrics";
         const currentIds =
-          (type === "health"
+          (category === "health"
             ? profile?.trackedHealthMetrics
-            : type === "performance"
+            : category === "performance"
               ? profile?.trackedPerformanceMetrics
               : profile?.trackedCompetitionMetrics) ??
           builtIns.map((m) => m.id);
-        const next = [...currentIds, def.id];
+        const next = [def.id, ...currentIds];
+        const logTrackFailure = (err: unknown) =>
+          logError(err, {
+            stage: "customMetricForm.trackNewMetric",
+            metricId: def.id,
+            category,
+          });
         if (!profile) {
-          void updateProfile({ [trackedField]: next });
+          updateProfile({ [trackedField]: next }).catch(logTrackFailure);
         } else {
-          void setTrackedMetrics(type, next);
+          setTrackedMetrics(category, next).catch(logTrackFailure);
         }
       }
     } catch (err) {
@@ -693,6 +753,40 @@ function CustomMetricFormBody({ type, editing }: BodyProps) {
         </div>
       </If>
 
+      <div className={clsx(css.categoryField, editing && css.categoryLocked)}>
+        <fieldset
+          className={css.typeChooser}
+          aria-describedby={editing ? "cm-category-hint" : undefined}
+        >
+          <legend className={css.typeChooserLegend}>Category</legend>
+          {METRIC_CATEGORY_ORDER.map((t) => (
+            <label
+              key={t}
+              className={clsx(
+                css.typeOption,
+                editing && draft.metricType !== t && css.typeOptionLocked,
+              )}
+            >
+              <input
+                type="radio"
+                className={radioCss.radio}
+                name="cm-category"
+                value={t}
+                checked={draft.metricType === t}
+                disabled={!!editing}
+                onChange={() => switchCategory(t)}
+              />
+              {METRIC_CATEGORY_LABELS[t]}
+            </label>
+          ))}
+        </fieldset>
+        <If condition={!!editing}>
+          <p id="cm-category-hint" className={css.categoryHint}>
+            Can't be changed after the metric is created.
+          </p>
+        </If>
+      </div>
+
       <TextField
         id="cm-unit"
         label="Unit (optional)"
@@ -702,9 +796,13 @@ function CustomMetricFormBody({ type, editing }: BodyProps) {
       />
 
       <ScheduleField
+        key={scheduleResetCount}
         idPrefix="cm-schedule"
         value={draft.schedule}
-        onChange={(s) => update("schedule", s)}
+        onChange={(s) => {
+          setScheduleTouched(true);
+          update("schedule", s);
+        }}
       />
 
       <fieldset className={css.typeChooser}>

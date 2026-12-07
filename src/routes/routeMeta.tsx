@@ -57,8 +57,15 @@ const STATIC: Record<string, RouteMeta> = {
     icon: <ProfilePersonIcon />,
   },
   "/setup/tracking": {
-    title: "Tracked Data Setup",
+    title: "Tracked Metrics Setup",
     icon: <GearIcon />,
+  },
+  // The "Add Personal Metric" button's create form. Here, not in PATTERNS,
+  // so "/add-metric/:type" can never read "new" as a :type.
+  "/add-metric/new": {
+    title: "New Personal Metric",
+    icon: <PlusCircleIcon />,
+    backTo: "/setup/tracking",
   },
   "/about": {
     title: "About",
@@ -185,14 +192,8 @@ const PATTERNS: Array<{
       if (t !== "health" && t !== "performance" && t !== "competition") {
         return null;
       }
-      const title =
-        t === "health"
-          ? "New Health Metric"
-          : t === "performance"
-            ? "New Performance Metric"
-            : "New Competition Metric";
       return {
-        title,
+        title: "New Personal Metric",
         icon: <PlusCircleIcon />,
         backTo: "/setup/tracking",
       };

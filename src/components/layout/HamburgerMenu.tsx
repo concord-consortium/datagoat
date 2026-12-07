@@ -27,7 +27,7 @@ const ITEMS: MenuItem[] = [
   { label: "Dashboard", to: "/dashboard", Icon: HomeIcon },
   { label: "Metrics Data Entry Log", to: "/log", Icon: CalendarIcon },
   { label: "Profile", to: "/profile", Icon: ProfilePersonIcon },
-  { label: "Tracked Data Setup", to: "/setup/tracking", Icon: GearIcon },
+  { label: "Tracked Metrics Setup", to: "/setup/tracking", Icon: GearIcon },
   { label: "About", to: "/about", Icon: InfoCircleIcon },
 ];
 

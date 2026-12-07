@@ -5,6 +5,7 @@ import { CSS } from "@dnd-kit/utilities";
 import DragDots from "@/icons/drag-dots.svg?react";
 import InfoCircleIcon from "@/icons/info-circle.svg?react";
 import CustomMetricIcon from "@/icons/custom-metric.svg?react";
+import EditIcon from "@/icons/edit.svg?react";
 import { If } from "../common/If";
 import css from "./TrackedMetricsTable.module.css";
 
@@ -20,9 +21,10 @@ interface SortableMetricRowProps {
   // keyboard shortcut summary on focus.
   reorderHintId: string;
   // True for user-defined custom metrics. Affects only the Info-cell
-  // icon (CustomMetricIcon instead of the built-in's Icon). The
-  // edit-pencil cell renders only for checked (tracked) rows.
+  // icon (CustomMetricIcon instead of the built-in's Icon).
   isCustom?: boolean;
+  // Label from `formatLogFrequency`.
+  scheduleLabel: string;
 }
 
 export function SortableMetricRow({
@@ -34,6 +36,7 @@ export function SortableMetricRow({
   onToggleCheck,
   reorderHintId,
   isCustom = false,
+  scheduleLabel,
 }: SortableMetricRowProps) {
   const {
     attributes,
@@ -96,22 +99,9 @@ export function SortableMetricRow({
         >
           {name}
         </Link>
-      </td>
-      <td>
-        {/* Edit-pencil cell: links to the metric's edit form (custom
-            metrics open CustomMetricForm, built-ins open
-            MetricOverrideForm). Shown only for tracked (checked)
-            metrics - editing a goal/axis is meaningless for a metric
-            the user isn't tracking. */}
-        <If condition={checked}>
-          <Link
-            to={`/add-metric/${type}/${id}`}
-            className={css.metricInfoBtn}
-            aria-label={`Edit ${name}`}
-          >
-            ✏︎
-          </Link>
-        </If>
+        {/* Outside the link so the link's accessible name stays the
+            metric name. */}
+        <span className={css.metricSchedule}>Log: {scheduleLabel}</span>
       </td>
       <td>
         {/* Info link: same destination (MetricDetail) for both
@@ -129,6 +119,23 @@ export function SortableMetricRow({
         >
           {isCustom ? <CustomMetricIcon /> : <MetricIcon />}
         </Link>
+      </td>
+      <td>
+        {/* Edit-icon cell: links to the metric's edit form (custom
+            metrics open CustomMetricForm, built-ins open
+            MetricOverrideForm). Shown only for tracked (checked)
+            metrics - editing a goal/axis is meaningless for a metric
+            the user isn't tracking. Untracked rows keep the empty cell
+            so the column still lines up. */}
+        <If condition={checked}>
+          <Link
+            to={`/add-metric/${type}/${id}`}
+            className={css.metricInfoBtn}
+            aria-label={`Edit ${name}`}
+          >
+            <EditIcon aria-hidden="true" />
+          </Link>
+        </If>
       </td>
     </tr>
   );

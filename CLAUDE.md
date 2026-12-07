@@ -226,13 +226,14 @@ Each component has its own CSS Module file next to it. To change how a specific 
 | Loading screen | `src/components/Loading.module.css` |
 | App container | `src/App.module.css` |
 | Shared utilities (visually-hidden, skip link) | `src/components/common.module.css` |
+| Accordion section headers (log and setup pages) | `src/components/accordion.module.css` |
 | Page background, responsive breakpoints, design tokens | `src/index.css` |
 
 ### Matching the prototype
 
 The styled prototype lives in `concord-consortium/demos` (branch `datagoat`). To match it, port its CSS rules directly rather than working from screenshots, then verify with `npm run parity -- <map>`. The tool in `tools/style-parity/` opens the prototype at a pinned commit (`PROTOTYPE_SHA` in `run.mjs`) and a dev-only app page in the installed Chrome, compares `getComputedStyle` for each mapped element pair at 360, 375 and 440px, and writes side-by-side screenshots to `tools/style-parity/out/<map>/`. Styling work is done when the run reports no differences.
 
-Set it up per screen while porting it: add a map in `tools/style-parity/maps/` listing the element pairs and any intentional differences, each with its reason, and a dev-only page at the repo root (named by the map's `appPage`) that renders the real component with fixed data inside the app's containers, wrapped in a `MemoryRouter` if it renders links. Once the screen ships, delete its map and page: from then on the app's own styles are the standard, not the prototype.
+Set it up per screen while porting it: add a map in `tools/style-parity/maps/` listing the element pairs and any intentional differences, each with its reason, and name its app page in `appPage` (for example `parity-setup.html`). The page is a `*.html` file at the repo root plus a `src/parity/*.tsx` file that renders the real components with fixed data inside the app's containers, wrapped in a `MemoryRouter` if they render links. The dev server serves the new page with no config change, and the production build leaves it out. Once the screen ships, delete its map and page: from then on the app's own styles are the standard, not the prototype.
 
 ### How to change a component's style
 

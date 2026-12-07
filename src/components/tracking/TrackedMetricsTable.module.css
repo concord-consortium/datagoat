@@ -3,33 +3,49 @@
    convention they're camelCased here so JSX consumers reference them as
    `css.dataTable`, `css.colDrag`, etc.
 
-   Tracked Data Setup deviates from the prototype HTML: the prototype's
+   Tracked Metrics Setup deviates from the prototype HTML: the prototype's
    per-table edit toggle (which revealed a delete column + hid checkboxes)
-   is dropped. The user's pinned design has no edit affordance — rows
-   stay in their read shape, and unchecking a row is the un-track action. */
+   is dropped. Unchecking a row is the un-track action. */
 
-/* .info-section-heading - prototype lines 683-695. Also used by InfoScreen
-   in a later step; first consumer here. */
-.infoSectionHeading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text);
-  margin: 24px 0 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
+/* Section accordion header. The <h2> only carries the spacing; the button
+   inside it owns the look. No bottom border, as in the prototype. */
+.sectionHeading {
+  font: inherit;
+  margin: 12px 0 4px;
 }
 
-/* Applied to the first section heading when no intro/welcome block
-   precedes it (return users), so the heading's 24px top margin doesn't
-   stack on .screenContent's top padding and leave an empty gap. */
-.tightTop {
-  margin-top: 0;
+/* Shared toggle styles are in ../accordion.module.css. */
+.sectionToggle {
+  letter-spacing: 0.08em;
+}
+
+/* "( [x] 7 of 14 )" beside the section title. text-transform: none keeps
+   "of" in lowercase. */
+.trackedCount {
+  align-items: center;
+  color: var(--subtext);
+  display: inline-flex;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+/* The checked-box glyph in the count: a 16px copy of a checked
+   .trackCheck. */
+.trackedCountCheck {
+  background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23080A0E' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center / 11px 11px no-repeat;
+  border-radius: 4px;
+  flex: none;
+  height: 16px;
+  margin: 0 5px 0 3px;
+  width: 16px;
+}
+
+/* The chevron points down when open, right when closed. */
+.chevronClosed {
+  transform: rotate(-90deg);
 }
 
 /* The reorder-instructions hint is rendered visually hidden (shared
@@ -38,16 +54,16 @@
    and screen-reader users hear the shortcut on focus. */
 
 /* .data-table - prototype lines 1401-1431.
-   table-layout: fixed pairs with the explicit widths on the drag /
-   track / edit / info columns below so the metric-name column absorbs
-   the remaining space and can elide long names without pushing the
-   table past its container. */
+   table-layout: auto. The column widths are minimums. The Info and Edit
+   columns grow to fit their 44px buttons plus padding, and the name
+   column takes the rest. Long names wrap (.definitionLink), so they
+   can't push the table past its container. */
 .dataTable {
   width: 100%;
   border-collapse: collapse;
   font-family: var(--font-body);
   font-size: 16px;
-  table-layout: fixed;
+  table-layout: auto;
 }
 .dataTable thead th {
   font-family: var(--font-display);
@@ -87,35 +103,53 @@
 }
 .metricName {
   font-weight: 600;
-  /* Long-name truncation lives on .definitionLink (the cell's child), not
-     here: the cell deliberately has no overflow/clip, which would clip the
-     link's focus-visible outline. The full name stays in the DOM for screen
-     readers and shows on hover via the cell's title. */
+  /* Anchors the link's ::after touch area (see .definitionLink). */
+  position: relative;
+  /* No overflow/clip on the cell: it would clip the link's focus-visible
+     outline. Long names wrap inside .definitionLink instead. */
 }
 
 /* The name links to the metric's definition (MetricDetail), same
    destination as the info icon. Kept visually identical to the plain
    label (inherits the white text + font-weight 600) so it doesn't read
    as a styled link; only a subtle underline on hover signals it's
-   clickable. Block + line-height (not inline-flex) so the existing
-   ellipsis truncation keeps working; 44px gives the touch target
-   without growing the row past the info icon's height. */
+   clickable. Long names wrap, as in the prototype. The ::after layer
+   stretches the click area over the whole name cell (name plus "Log: ..."
+   line), so the touch target is at least 44px tall. */
 .definitionLink {
   display: block;
   color: inherit;
   text-decoration: none;
-  line-height: 44px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: normal;
+  overflow-wrap: anywhere;
+}
+.definitionLink::after {
+  content: '';
+  inset: 0;
+  position: absolute;
 }
 .definitionLink:hover {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+/* The focus ring goes on the ::after layer, so it outlines the whole tap
+   area, not just the name. The negative offset keeps it inside the cell. */
 .definitionLink:focus-visible {
+  outline: none;
+}
+.definitionLink:focus-visible::after {
   outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline-offset: -2px;
+}
+
+/* "Log: Daily" line under the metric name. */
+.metricSchedule {
+  color: var(--subtext);
+  display: block;
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 400;
+  margin-top: 2px;
 }
 
 /* metric-info-btn - prototype lines 1442-1471 */
@@ -166,6 +200,9 @@
   border-radius: 4px;
   background: var(--surface2);
   cursor: pointer;
+  /* Drop the browser's default checkbox margin so the box sits centered
+     in its column. */
+  margin: 0;
   position: relative;
   vertical-align: middle;
   transition: background var(--dur-quick) var(--ease-default),
@@ -202,49 +239,6 @@
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23080A0E' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .trackCheck:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-/* add-measurement-btn - prototype lines 1536-1566 */
-.addMeasurementBtn {
-  width: 100%;
-  min-height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 16px;
-  padding: 12px 24px;
-  background: transparent;
-  border: 1.5px dashed var(--muted);
-  border-radius: 6px;
-  color: var(--subtext);
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-  text-decoration: none;
-  transition: background var(--dur-base) var(--ease-default),
-              border-color var(--dur-base) var(--ease-default),
-              color var(--dur-base) var(--ease-default);
-}
-.addMeasurementBtn svg {
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-}
-.addMeasurementBtn:hover {
-  background: rgba(0, 179, 192, 0.12);
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.addMeasurementBtn:active {
-  transform: scale(0.98);
-}
-.addMeasurementBtn:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
@@ -295,20 +289,9 @@
   background: var(--surface2);
 }
 
-/* chart-divider - prototype lines 2529-2541. Sits between the health +
-   competition tables on Tracked Data Setup. */
-.chartDivider {
-  width: 60px;
-  height: 3px;
-  background: var(--border);
-  border-radius: 2px;
-  margin: 20px auto;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .metricInfoBtn,
   .trackCheck,
-  .addMeasurementBtn,
   .dragHandle,
   .dataTable thead th,
   .dataTable tbody td {

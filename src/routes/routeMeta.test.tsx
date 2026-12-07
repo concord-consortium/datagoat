@@ -67,13 +67,13 @@ describe("resolveRouteMeta — custom metric routing", () => {
 
   it("titles the create form at /add-metric/:type/new", () => {
     expect(resolveRouteMeta("/add-metric/health/new")?.title).toBe(
-      "New Health Metric",
+      "New Personal Metric",
     );
     expect(resolveRouteMeta("/add-metric/performance/new")?.title).toBe(
-      "New Performance Metric",
+      "New Personal Metric",
     );
     expect(resolveRouteMeta("/add-metric/competition/new")?.title).toBe(
-      "New Competition Metric",
+      "New Personal Metric",
     );
   });
 
@@ -139,7 +139,7 @@ describe("resolveRouteMeta — custom metric routing", () => {
     // be the create-form title, never null, for the literal /new URL.
     const customs = [customDef("new", "Decoy", "health")];
     expect(resolveRouteMeta("/add-metric/health/new", customs)?.title).toBe(
-      "New Health Metric",
+      "New Personal Metric",
     );
   });
 });
@@ -187,5 +187,21 @@ describe("resolveRouteMeta — location-state backTo override", () => {
         backTo: "/setup/tracking",
       }),
     ).toBeNull();
+  });
+});
+
+describe("resolveRouteMeta — setup page", () => {
+  it("titles /setup/tracking as Tracked Metrics Setup", () => {
+    expect(resolveRouteMeta("/setup/tracking", [])?.title).toBe(
+      "Tracked Metrics Setup",
+    );
+  });
+});
+
+describe("resolveRouteMeta — Add Personal Metric", () => {
+  it("titles /add-metric/new as New Personal Metric, back to setup", () => {
+    const meta = resolveRouteMeta("/add-metric/new", []);
+    expect(meta?.title).toBe("New Personal Metric");
+    expect(meta?.backTo).toBe("/setup/tracking");
   });
 });

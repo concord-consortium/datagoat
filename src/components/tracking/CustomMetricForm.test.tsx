@@ -55,6 +55,11 @@ vi.mock("../../contexts/UserContext", () => ({
   useUser: () => userMock,
 }));
 
+// Spy on logError so a test can check that a failed tracked-list write is
+// logged (the real one also sends to Analytics in production builds).
+const logErrorMock = vi.hoisted(() => vi.fn());
+vi.mock("../../utils/logError", () => ({ logError: logErrorMock }));
+
 vi.mock("../../contexts/DataContext", async () => {
   // Import inside the async factory so we get the real
   // emptyHealthEntry — vi.mock factories are hoisted above static
@@ -96,6 +101,7 @@ import {
 import { CustomMetricsProvider } from "../../contexts/CustomMetricsContext";
 import { MetricOverridesProvider } from "../../contexts/MetricOverridesContext";
 import type { CustomMetricDef } from "../../types/customMetrics";
+import { PERFORMANCE_METRICS } from "../../metrics/performanceMetrics";
 import { CustomMetricForm } from "./CustomMetricForm";
 
 // Probe the current route's pathname into the DOM so a redirect can be
@@ -111,6 +117,7 @@ function renderAt(path: string) {
       <CustomMetricsProvider>
         <MetricOverridesProvider initialOverrides={[]}>
           <Routes>
+            <Route path="/add-metric/new" element={<CustomMetricForm />} />
             <Route path="/add-metric/:type/new" element={<CustomMetricForm />} />
             <Route path="/add-metric/:type/:metricId" element={<CustomMetricForm />} />
             <Route path="/setup/tracking" element={<div>back to tracking setup</div>} />
@@ -985,7 +992,7 @@ describe("CustomMetricForm (built-in metric gateway)", () => {
 });
 
 describe("CustomMetricForm (auto-track on create)", () => {
-  it("appends the new metric id to trackedHealthMetrics on the first profile create", async () => {
+  it("adds the new metric id to trackedHealthMetrics on the first profile create", async () => {
     // userMock starts with loadState.status === "missing" (no profile
     // doc yet), so the auto-track flows through updateProfile rather
     // than setTrackedMetrics. Reset the mock so we see only this test's
@@ -1004,10 +1011,9 @@ describe("CustomMetricForm (auto-track on create)", () => {
     const call = userMock.updateProfile.mock.calls.at(-1)?.[0] as
       | { trackedHealthMetrics?: string[] }
       | undefined;
-    // Built-in defaults plus the freshly minted custom-metric id.
-    expect(call?.trackedHealthMetrics).toEqual(
-      expect.arrayContaining([expect.stringMatching(/^c_/)]),
-    );
+    // The freshly minted custom-metric id first, then the built-in defaults.
+    expect(call?.trackedHealthMetrics?.[0]).toMatch(/^c_/);
+    expect(call?.trackedHealthMetrics?.length).toBeGreaterThan(1);
   });
 });
 
@@ -1266,5 +1272,390 @@ describe("CustomMetricForm (performance)", () => {
     expect(
       (screen.getByLabelText(/^Y-axis top/) as HTMLInputElement).placeholder,
     ).toBe("250");
+  });
+});
+
+describe("CustomMetricForm (category)", () => {
+  function categoryRadio(label: string): HTMLInputElement {
+    return screen.getByRole("radio", { name: label }) as HTMLInputElement;
+  }
+  function scheduleSelect(): HTMLSelectElement {
+    return screen.getByLabelText("Schedule") as HTMLSelectElement;
+  }
+
+  it.each([
+    ["health", "Wellness"],
+    ["performance", "Performance"],
+    ["competition", "Competition"],
+  ])("pre-selects the route's category on /add-metric/%s/new", (type, label) => {
+    renderAt(`/add-metric/${type}/new`);
+    expect(
+      screen.getByRole("group", { name: "Category" }),
+    ).toBeInTheDocument();
+    for (const other of ["Wellness", "Performance", "Competition"]) {
+      expect(categoryRadio(other).checked).toBe(other === label);
+    }
+  });
+
+  it("saves the picked category and tracks the metric under it", async () => {
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    userMock.setTrackedMetrics.mockClear();
+    const existingCompetitionIds = ["winningPercentage", "scores"];
+    const savedLoadState = userMock.loadState;
+    // A loaded profile sends the auto-track through setTrackedMetrics.
+    (userMock as { loadState: unknown }).loadState = {
+      status: "loaded",
+      profile: {
+        trackedHealthMetrics: ["sleepTime"],
+        trackedPerformanceMetrics: [],
+        trackedCompetitionMetrics: existingCompetitionIds,
+      },
+    };
+    try {
+      const user = userEvent.setup();
+      renderAt("/add-metric/health/new");
+
+      await user.type(screen.getByLabelText(/name/i), "Rebound Drill");
+      await user.click(categoryRadio("Competition"));
+      await user.click(screen.getByRole("button", { name: /save/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText("back to tracking setup")).toBeInTheDocument();
+      });
+      expect(mockedSetDoc).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          name: "Rebound Drill",
+          metricType: "competition",
+        }),
+      );
+      expect(userMock.setTrackedMetrics).toHaveBeenCalledTimes(1);
+      const [type, ids] = userMock.setTrackedMetrics.mock.calls[0];
+      expect(type).toBe("competition");
+      expect(ids[0]).toMatch(/^c_/);
+      expect(ids.slice(1)).toEqual(existingCompetitionIds);
+    } finally {
+      userMock.loadState = savedLoadState;
+    }
+  });
+
+  it("starts a missing tracked list from the picked category's built-ins", async () => {
+    userMock.setTrackedMetrics.mockClear();
+    const savedLoadState = userMock.loadState;
+    // trackedPerformanceMetrics is optional on a profile. Without it, the
+    // new metric's list starts from the built-in Performance ids.
+    (userMock as { loadState: unknown }).loadState = {
+      status: "loaded",
+      profile: {
+        trackedHealthMetrics: ["sleepTime"],
+        trackedCompetitionMetrics: [],
+      },
+    };
+    try {
+      const user = userEvent.setup();
+      renderAt("/add-metric/health/new");
+
+      await user.type(screen.getByLabelText(/name/i), "Ladder Drill");
+      await user.click(categoryRadio("Performance"));
+      await user.click(screen.getByRole("button", { name: /save/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText("back to tracking setup")).toBeInTheDocument();
+      });
+      expect(userMock.setTrackedMetrics).toHaveBeenCalledTimes(1);
+      const [type, ids] = userMock.setTrackedMetrics.mock.calls[0];
+      expect(type).toBe("performance");
+      expect(ids[0]).toMatch(/^c_/);
+      expect(ids.slice(1)).toEqual(PERFORMANCE_METRICS.map((m) => m.id));
+    } finally {
+      userMock.loadState = savedLoadState;
+    }
+  });
+
+  it("moves the schedule default with the category until the user changes it", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    expect(scheduleSelect().value).toBe("daily");
+
+    await user.click(categoryRadio("Competition"));
+    expect(scheduleSelect().value).toBe("irregular");
+
+    await user.click(categoryRadio("Wellness"));
+    expect(scheduleSelect().value).toBe("daily");
+  });
+
+  it("keeps the count box mounted and focused on the first schedule edit", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    const count = screen.getByLabelText("Times per day") as HTMLInputElement;
+
+    await user.clear(count);
+    // The same element, still focused, still empty: a remount would put a
+    // new input in its place showing "1".
+    expect(screen.getByLabelText("Times per day")).toBe(count);
+    expect(count).toHaveFocus();
+    expect(count.value).toBe("");
+
+    await user.type(count, "3");
+    expect(count.value).toBe("3");
+  });
+
+  it("keeps the user's schedule when the category changes after that", async () => {
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+
+    await user.selectOptions(scheduleSelect(), "weekly");
+    await user.click(categoryRadio("Competition"));
+    expect(scheduleSelect().value).toBe("weekly");
+
+    await user.type(screen.getByLabelText(/name/i), "Film Review");
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(mockedSetDoc).toHaveBeenCalled());
+    expect(mockedSetDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        metricType: "competition",
+        schedule: { period: "weekly", count: 1 },
+      }),
+    );
+  });
+
+  const COMPETITION_METRIC: CustomMetricDef = {
+    id: "c_c",
+    ownerId: "u1",
+    name: "Rebound Drill",
+    metricType: "competition",
+    primitive: "numeric",
+    inputType: "numeric",
+    unit: "",
+    goalRaw: 5,
+    yTopRaw: 10,
+    yBottomRaw: 0,
+    avgDecimals: 1,
+    referenceUrl: "",
+    createdAt: 0,
+    updatedAt: 0,
+  };
+
+  it("shows the category locked, with a hint, on edit", () => {
+    renderEditForm("competition", COMPETITION_METRIC);
+    for (const label of ["Wellness", "Performance", "Competition"]) {
+      expect(categoryRadio(label).disabled).toBe(true);
+    }
+    expect(categoryRadio("Competition").checked).toBe(true);
+    const hint = screen.getByText(
+      "Can't be changed after the metric is created.",
+    );
+    expect(screen.getByRole("group", { name: "Category" })).toHaveAttribute(
+      "aria-describedby",
+      hint.id,
+    );
+  });
+
+  it("marks only the unpicked options as locked on edit", () => {
+    renderEditForm("competition", COMPETITION_METRIC);
+    const label = (name: string) => categoryRadio(name).closest("label")!;
+    expect(label("Wellness").className).toMatch(/typeOptionLocked/);
+    expect(label("Performance").className).toMatch(/typeOptionLocked/);
+    expect(label("Competition").className).not.toMatch(/typeOptionLocked/);
+  });
+
+  it("does not mark any option as locked on create", () => {
+    renderAt("/add-metric/health/new");
+    for (const name of ["Wellness", "Performance", "Competition"]) {
+      expect(categoryRadio(name).closest("label")!.className).not.toMatch(
+        /typeOptionLocked/,
+      );
+    }
+  });
+
+  it("keeps the category unchanged when an edit is saved", async () => {
+    (mockedUpdateDoc as ReturnType<typeof vi.fn>).mockClear();
+    const user = userEvent.setup();
+    renderEditForm("competition", COMPETITION_METRIC);
+
+    await user.clear(screen.getByLabelText(/^metric name$/i));
+    await user.type(screen.getByLabelText(/^metric name$/i), "Rebound Drills");
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => expect(mockedUpdateDoc).toHaveBeenCalled());
+    const patch = (mockedUpdateDoc as ReturnType<typeof vi.fn>).mock.calls.at(
+      -1,
+    )![1];
+    expect(patch.metricType).toBe("competition");
+  });
+});
+
+describe("CustomMetricForm (Add Personal Metric)", () => {
+  function categoryRadio(label: string): HTMLInputElement {
+    return screen.getByRole("radio", { name: label }) as HTMLInputElement;
+  }
+  function scheduleSelect(): HTMLSelectElement {
+    return screen.getByLabelText("Schedule") as HTMLSelectElement;
+  }
+  const LOADED_PROFILE = {
+    status: "loaded",
+    profile: {
+      trackedHealthMetrics: ["sleepTime"],
+      trackedPerformanceMetrics: ["fortyYardDash", "beepTest"],
+      trackedCompetitionMetrics: [],
+    },
+  };
+
+  it("opens the create form at /add-metric/new with Wellness picked", () => {
+    renderAt("/add-metric/new");
+    expect(screen.getByLabelText(/name/i)).toBeInTheDocument();
+    expect(screen.queryByText(/back to tracking setup/i)).toBeNull();
+    expect(categoryRadio("Wellness").checked).toBe(true);
+    expect(categoryRadio("Performance").checked).toBe(false);
+    expect(categoryRadio("Competition").checked).toBe(false);
+  });
+
+  it("saves the picked category and puts the new id first in its tracked list", async () => {
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    userMock.setTrackedMetrics.mockClear();
+    const savedLoadState = userMock.loadState;
+    (userMock as { loadState: unknown }).loadState = LOADED_PROFILE;
+    try {
+      const user = userEvent.setup();
+      renderAt("/add-metric/new");
+
+      await user.type(screen.getByLabelText(/name/i), "Agility Drill");
+      await user.click(categoryRadio("Performance"));
+      await user.click(screen.getByRole("button", { name: /save/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText("back to tracking setup")).toBeInTheDocument();
+      });
+      expect(mockedSetDoc).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          name: "Agility Drill",
+          metricType: "performance",
+        }),
+      );
+      expect(userMock.setTrackedMetrics).toHaveBeenCalledTimes(1);
+      const [type, ids] = userMock.setTrackedMetrics.mock.calls[0];
+      expect(type).toBe("performance");
+      expect(ids[0]).toMatch(/^c_/);
+      expect(ids.slice(1)).toEqual(["fortyYardDash", "beepTest"]);
+    } finally {
+      userMock.loadState = savedLoadState;
+    }
+  });
+
+  it("logs a failed tracked-list write and still returns to the setup page", async () => {
+    logErrorMock.mockClear();
+    userMock.setTrackedMetrics.mockClear();
+    const failure = new Error("permission-denied");
+    userMock.setTrackedMetrics.mockImplementationOnce(async () => {
+      throw failure;
+    });
+    const savedLoadState = userMock.loadState;
+    (userMock as { loadState: unknown }).loadState = LOADED_PROFILE;
+    try {
+      const user = userEvent.setup();
+      renderAt("/add-metric/new");
+
+      await user.type(screen.getByLabelText(/name/i), "Recovery Walk");
+      await user.click(screen.getByRole("button", { name: /save/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText("back to tracking setup")).toBeInTheDocument();
+      });
+      // An unhandled rejection would fail the run, so this also shows the
+      // rejection was caught.
+      await waitFor(() => {
+        expect(logErrorMock).toHaveBeenCalledWith(
+          failure,
+          expect.objectContaining({
+            stage: "customMetricForm.trackNewMetric",
+            category: "health",
+          }),
+        );
+      });
+    } finally {
+      userMock.loadState = savedLoadState;
+    }
+  });
+
+  it.each([
+    ["health", "daily", undefined],
+    ["performance", "yearly", "4"],
+    ["competition", "irregular", undefined],
+  ])(
+    "defaults a new %s metric's schedule to %s",
+    (type, period, count) => {
+      renderAt(`/add-metric/${type}/new`);
+      expect(scheduleSelect().value).toBe(period);
+      if (count) {
+        expect(
+          (screen.getByLabelText("Times per year") as HTMLInputElement).value,
+        ).toBe(count);
+      }
+    },
+  );
+
+  it("shows a count of 4 when an untouched schedule moves from Wellness to Performance", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/new");
+    expect(scheduleSelect().value).toBe("daily");
+
+    await user.click(categoryRadio("Performance"));
+
+    expect(scheduleSelect().value).toBe("yearly");
+    expect(
+      (screen.getByLabelText("Times per year") as HTMLInputElement).value,
+    ).toBe("4");
+  });
+
+  it.each([
+    ["Wellness", "health", { period: "daily" }],
+    ["Performance", "performance", { period: "yearly", count: 4 }],
+    ["Competition", "competition", { period: "irregular" }],
+  ])(
+    "saves the default schedule for a new %s metric",
+    async (label, metricType, schedule) => {
+      (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+      const user = userEvent.setup();
+      renderAt("/add-metric/new");
+
+      await user.type(screen.getByLabelText(/name/i), "Shuttle Run");
+      await user.click(categoryRadio(label));
+      await user.click(screen.getByRole("button", { name: /save/i }));
+
+      await waitFor(() => expect(mockedSetDoc).toHaveBeenCalled());
+      expect(mockedSetDoc).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ metricType, schedule }),
+      );
+    },
+  );
+
+  it("moves an untouched schedule from Performance back to Wellness", async () => {
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    const user = userEvent.setup();
+    renderAt("/add-metric/new");
+
+    await user.type(screen.getByLabelText(/name/i), "Shuttle Run");
+    await user.click(categoryRadio("Performance"));
+    expect(
+      (screen.getByLabelText("Times per year") as HTMLInputElement).value,
+    ).toBe("4");
+
+    await user.click(categoryRadio("Wellness"));
+    expect(scheduleSelect().value).toBe("daily");
+    expect(screen.queryByLabelText("Times per year")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(mockedSetDoc).toHaveBeenCalled());
+    expect(mockedSetDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        metricType: "health",
+        schedule: { period: "daily" },
+      }),
+    );
   });
 });

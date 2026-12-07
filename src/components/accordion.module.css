@@ -1,0 +1,68 @@
+/* Shared accordion header styles, used by the Metrics Data Entry Log
+   (LogSection) and Tracked Metrics Setup (TrackedMetricsTable).
+
+   Each component adds its own class next to these (with clsx) for what
+   differs: letter spacing and chevron direction.
+   Keep any property a component sets for itself out of this file. Two
+   CSS Modules files have no fixed load order, so if both set the same
+   property, either one could win. */
+
+/* The toggle button inside each section's <h2>. */
+.toggle {
+  align-items: center;
+  appearance: none;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  gap: 8px;
+  /* Tight line spacing for a title that wraps to two lines. A one-line
+     header is 44px tall either way (min-height). */
+  line-height: 1.1;
+  min-height: 44px;
+  padding: 8px;
+  text-align: left;
+  text-transform: uppercase;
+  transition: background 0.15s;
+  width: 100%;
+}
+
+/* Full-header hover highlight (the whole button, not just the chevron),
+   matching the prototype's .log-sched-toggle: accent tint at 12%, 20% while
+   pressed. */
+.toggle:hover {
+  background: rgba(0, 179, 192, 0.12);
+}
+.toggle:active {
+  background: rgba(0, 179, 192, 0.2);
+}
+.toggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Right-aligned chevron. Each component sets its own rotation. */
+.chevron {
+  color: var(--subtext);
+  flex: none;
+  margin-left: auto;
+  transition: transform 150ms ease;
+}
+
+/* Chevron brightens from subtext to accent on header hover (matches the
+   date-nav prev/next chevrons). */
+.toggle:hover .chevron {
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle,
+  .chevron {
+    transition: none;
+  }
+}

@@ -1,7 +1,9 @@
 import { useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import clsx from "clsx";
 import { useUser } from "../../contexts/UserContext";
 import { useCustomMetrics } from "../../contexts/CustomMetricsContext";
+import { useMetricOverrides } from "../../contexts/MetricOverridesContext";
 import { HEALTH_METRICS } from "../../metrics/healthMetrics";
 import { COMPETITION_METRICS } from "../../metrics/competitionMetrics";
 import { PERFORMANCE_METRICS } from "../../metrics/performanceMetrics";
@@ -11,16 +13,22 @@ import {
   ADDABLE_COMPETITION,
 } from "../../metrics/addableMetrics";
 import { customAsMetricDefinition } from "../../metrics/customMetricDefinition";
+import type { MetricDefinition } from "../../metrics/types";
+import { resolveSchedule } from "../../types/metricSchedule";
 import { TrackedMetricsTable } from "./TrackedMetricsTable";
 import DashboardIcon from "@/icons/dashboard.svg?react";
+import PlusCircleIcon from "@/icons/plus-circle.svg?react";
 import buttons from "../form/buttons.module.css";
-import css from "./TrackedMetricsTable.module.css";
 import screenCss from "./TrackedDataSetup.module.css";
 
 export function TrackedDataSetup() {
   const navigate = useNavigate();
   const { loadState, updateProfile, setTrackedMetrics } = useUser();
   const { metrics: allCustom } = useCustomMetrics();
+  const { getOverride } = useMetricOverrides();
+
+  const scheduleFor = (def: MetricDefinition) =>
+    resolveSchedule(def.schedule, getOverride(def.id)?.schedule);
 
   const profile =
     loadState.status === "loaded" ? loadState.profile : null;
@@ -66,9 +74,7 @@ export function TrackedDataSetup() {
   // Combined registries (built-ins + addables + customs) handed to
   // TrackedMetricsTable so users can browse every metric — default-on
   // entries appear pre-checked; default-off (addable) entries appear
-  // unchecked. Custom ids are tracked in a Set so each row's
-  // right-edge affordance switches from info link → edit pencil for
-  // customs.
+  // unchecked. Custom ids go in a Set for the table's `customIds`.
   const healthRegistry = useMemo(
     () => [...HEALTH_METRICS, ...ADDABLE_HEALTH, ...customHealth],
     [customHealth],
@@ -153,9 +159,8 @@ export function TrackedDataSetup() {
     navigate("/dashboard");
   }
 
-  // The intro/welcome block renders only before tracking setup is
-  // complete. When it's absent (return users), tighten the first
-  // heading's top margin so it doesn't leave an empty gap.
+  // The welcome block shows only before tracking setup is complete.
+  // Without it, the button uses .tightTop.
   const showWelcome = !!profile && !profile.trackingSetupComplete;
 
   return (
@@ -170,10 +175,22 @@ export function TrackedDataSetup() {
         </div>
       )}
 
+      {/* One add button for all three sections. The form asks which
+          category the new metric belongs to (Wellness by default). */}
+      <Link
+        to="/add-metric/new"
+        className={clsx(
+          screenCss.addMeasurementBtn,
+          !showWelcome && screenCss.tightTop,
+        )}
+      >
+        <PlusCircleIcon />
+        Add Personal Metric
+      </Link>
+
       <TrackedMetricsTable
         type="health"
-        heading="Health Log"
-        tightTop={!showWelcome}
+        heading="Wellness Metrics"
         registry={healthRegistry}
         customIds={customHealthIds}
         trackedIds={healthIds}
@@ -181,15 +198,12 @@ export function TrackedDataSetup() {
         onToggleCheck={(id, checked) =>
           void handleToggleCheck("health", id, checked)
         }
-        addToHref="/add-metric/health/new"
-        addToLabel="Add Health Metric"
+        scheduleFor={scheduleFor}
       />
-
-      <div className={css.chartDivider} aria-hidden="true" />
 
       <TrackedMetricsTable
         type="performance"
-        heading="Performance Log"
+        heading="Performance Metrics"
         registry={performanceRegistry}
         customIds={customPerformanceIds}
         trackedIds={performanceIds}
@@ -197,15 +211,12 @@ export function TrackedDataSetup() {
         onToggleCheck={(id, checked) =>
           void handleToggleCheck("performance", id, checked)
         }
-        addToHref="/add-metric/performance/new"
-        addToLabel="Add Performance Metric"
+        scheduleFor={scheduleFor}
       />
-
-      <div className={css.chartDivider} aria-hidden="true" />
 
       <TrackedMetricsTable
         type="competition"
-        heading="Competition Log"
+        heading="Competition Metrics"
         registry={competitionRegistry}
         customIds={customCompetitionIds}
         trackedIds={competitionIds}
@@ -213,8 +224,7 @@ export function TrackedDataSetup() {
         onToggleCheck={(id, checked) =>
           void handleToggleCheck("competition", id, checked)
         }
-        addToHref="/add-metric/competition/new"
-        addToLabel="Add Competition Metric"
+        scheduleFor={scheduleFor}
       />
 
       <div className={screenCss.dashboardBtnWrap}>

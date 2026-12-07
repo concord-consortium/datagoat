@@ -55,6 +55,7 @@ import { MetricOverridesProvider } from "../../contexts/MetricOverridesContext";
 import { HEALTH_METRICS } from "../../metrics/healthMetrics";
 import { ADDABLE_PERFORMANCE } from "../../metrics/addableMetrics";
 import type { MetricOverride } from "../../types/metricOverrides";
+import { getBaseMetricChartConfig } from "../../charts/metricChartConfig";
 
 const mockedSetDoc = vi.mocked(setDoc);
 
@@ -599,6 +600,43 @@ describe("MetricOverrideForm — chart preview", () => {
       target: { value: "70" },
     });
     expect(previewChart(sleepTime.name)).toHaveAccessibleDescription(before!);
+  });
+
+  // With a saved override, the preview keeps the metric's current axis
+  // while an edit is incomplete, and shows the built-in axis only when
+  // both fields are cleared (Save then removes the override).
+  describe("with a saved y-axis override", () => {
+    const builtIn = getBaseMetricChartConfig("leanMass");
+    const saved = { top: 90, bottom: 40 };
+    const override: MetricOverride = {
+      id: "leanMass",
+      ownerId: "u1",
+      metricId: "leanMass",
+      yTopRaw: saved.top,
+      yBottomRaw: saved.bottom,
+      createdAt: 0,
+      updatedAt: 0,
+    };
+    const builtInAxis = { top: builtIn.yTopRaw, bottom: builtIn.yBottomRaw };
+
+    it.each([
+      ["no edit", "90", "40", saved],
+      ["one bound cleared", "90", "", saved],
+      ["the pair reversed", "40", "90", saved],
+      ["both bounds cleared", "", "", builtInAxis],
+      ["a new valid pair", "80", "20", { top: 80, bottom: 20 }],
+    ])("draws the right axis after %s", (_case, top, bottom, expected) => {
+      renderForm(leanMass, [override]);
+      setField(/^Y-axis top/, top);
+      setField(/^Y-axis bottom/, bottom);
+      const fmt = builtIn.formatValue;
+      const description = document.getElementById(
+        previewChart("Lean Mass").getAttribute("aria-describedby")!,
+      )!.textContent;
+      expect(description).toMatch(
+        new RegExp(`y-axis from ${fmt(expected.bottom)} to ${fmt(expected.top)}\\.$`),
+      );
+    });
   });
 
   it("keeps an upside-down axis (Urine Color) the right way round", () => {

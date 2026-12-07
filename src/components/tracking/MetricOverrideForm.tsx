@@ -176,21 +176,36 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
   const setTimeFieldError = (id: string, hasError: boolean) =>
     setTimeFieldErrors((prev) => ({ ...prev, [id]: hasError }));
 
-  // Chart preview: the base config, with the typed y-axis pair when it's
-  // complete and keeps the base orientation. Sample data comes from the
-  // metric's own generator, so the axis changes how it's drawn, not the
-  // values. A time field with an invalid entry counts as blank, so the
-  // preview never shows the last valid value next to an error.
+  // Chart preview. Sample data comes from the metric's own generator, so
+  // the axis changes how it's drawn, not the values. The y-axis is:
+  // - the built-in axis when both fields are blank (Save then removes the
+  //   override);
+  // - the typed pair when it's complete and keeps the base orientation;
+  // - otherwise the metric's current axis (the saved override, or the
+  //   built-in axis), while the user is part-way through an edit.
+  // A time field with an invalid entry counts as an incomplete edit, so
+  // the preview never shows the last valid value next to an error.
   const axisTimeError = timeFieldErrors["mo-ytop"] || timeFieldErrors["mo-ybot"];
-  const previewAxis = axisTimeError
+  const bothAxisBlank =
+    !axisTimeError && yTopRaw.trim() === "" && yBottomRaw.trim() === "";
+  const savedAxis =
+    existing?.yTopRaw !== undefined && existing.yBottomRaw !== undefined
+      ? { top: existing.yTopRaw, bottom: existing.yBottomRaw }
+      : { top: base.yTopRaw, bottom: base.yBottomRaw };
+  const typedAxis = axisTimeError
     ? undefined
     : parseAxisPair(yTopRaw, yBottomRaw, base.yTopRaw > base.yBottomRaw);
+  const previewAxis = bothAxisBlank
+    ? { top: base.yTopRaw, bottom: base.yBottomRaw }
+    : (typedAxis ?? savedAxis);
   const previewGoal = timeFieldErrors["mo-goal"]
     ? undefined
     : parseOptionalNumber(goalRaw);
-  const previewConfig = previewAxis
-    ? { ...base, yTopRaw: previewAxis.top, yBottomRaw: previewAxis.bottom }
-    : base;
+  const previewConfig = {
+    ...base,
+    yTopRaw: previewAxis.top,
+    yBottomRaw: previewAxis.bottom,
+  };
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();

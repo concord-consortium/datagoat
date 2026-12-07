@@ -82,6 +82,11 @@ const OVERRIDE_FORM_ORDER: Array<[string, () => HTMLElement]> = [
   ["Y-axis bottom", () => screen.getByLabelText(/^Y-axis bottom/)],
 ];
 
+// A time field's boxes, found by the field label that names their group.
+function timeGroup(label: string) {
+  return screen.getByRole("group", { name: label });
+}
+
 function renderForm(metric = leanMass, overrides: MetricOverride[] = []) {
   return render(
     <MemoryRouter>
@@ -324,14 +329,14 @@ describe("MetricOverrideForm — time metric", () => {
 
   it("renders the goal as a time input (multiple fields) for a time metric", () => {
     renderForm(sleepTime);
-    const goal = screen.getByTestId("mo-goal");
+    const goal = timeGroup("Goal");
     expect(goal.querySelectorAll("input").length).toBeGreaterThanOrEqual(2);
   });
 
   it("describes each time sub-field of Goal with the recommended goal", () => {
     renderForm(sleepTime);
     const recommended = screen.getByText(/^Recommended goal:/);
-    const inputs = screen.getByTestId("mo-goal").querySelectorAll("input");
+    const inputs = within(timeGroup("Goal")).getAllByRole("textbox");
     expect(inputs.length).toBeGreaterThanOrEqual(2);
     for (const input of inputs) {
       expect(input).toHaveAccessibleDescription(recommended.textContent!);
@@ -345,15 +350,15 @@ describe("MetricOverrideForm — time metric", () => {
 
   it("renders the y-axis bounds as time inputs for a time metric", () => {
     renderForm(sleepTime);
-    const top = screen.getByTestId("mo-ytop");
-    const bottom = screen.getByTestId("mo-ybot");
+    const top = timeGroup("Y-axis top (optional)");
+    const bottom = timeGroup("Y-axis bottom (optional)");
     expect(top.querySelectorAll("input").length).toBeGreaterThanOrEqual(2);
     expect(bottom.querySelectorAll("input").length).toBeGreaterThanOrEqual(2);
   });
 
   it("blocks Save while a time field holds an invalid entry", async () => {
     renderForm(sleepTime);
-    const goal = within(screen.getByTestId("mo-goal"));
+    const goal = within(timeGroup("Goal"));
     // An ambiguous 8.5hr + 40min entry never propagates to goalRaw; the
     // form must refuse to save the stale last-committed value.
     fireEvent.change(goal.getByLabelText("Goal Total Sleep Time min"), {
@@ -370,7 +375,7 @@ describe("MetricOverrideForm — time metric", () => {
 
   it("shows the base y-axis bound as a placeholder on time fields", () => {
     renderForm(sleepTime);
-    const top = within(screen.getByTestId("mo-ytop"));
+    const top = within(timeGroup("Y-axis top (optional)"));
     // The coarsest sub-field's placeholder is the base bound's value, not
     // the unit-label fallback - restoring the default hint time metrics
     // lost.
@@ -385,17 +390,17 @@ describe("MetricOverrideForm — time metric", () => {
     // The three TimeInputs share one metric; the field-label prefix keeps
     // their per-unit inputs distinguishable for screen readers.
     expect(
-      within(screen.getByTestId("mo-goal")).getByLabelText(
+      within(timeGroup("Goal")).getByLabelText(
         "Goal Total Sleep Time hr",
       ),
     ).toBeInTheDocument();
     expect(
-      within(screen.getByTestId("mo-ytop")).getByLabelText(
+      within(timeGroup("Y-axis top (optional)")).getByLabelText(
         "Y-axis top (optional) Total Sleep Time hr",
       ),
     ).toBeInTheDocument();
     expect(
-      within(screen.getByTestId("mo-ybot")).getByLabelText(
+      within(timeGroup("Y-axis bottom (optional)")).getByLabelText(
         "Y-axis bottom (optional) Total Sleep Time hr",
       ),
     ).toBeInTheDocument();
@@ -403,7 +408,7 @@ describe("MetricOverrideForm — time metric", () => {
 
   it("round-trips a 7h30m goal entry to decimal 7.5 on save", async () => {
     renderForm(sleepTime);
-    const goal = within(screen.getByTestId("mo-goal"));
+    const goal = within(timeGroup("Goal"));
     fireEvent.change(goal.getByLabelText("Goal Total Sleep Time hr"), {
       target: { value: "7" },
     });
@@ -474,14 +479,14 @@ describe("MetricOverrideForm — performance metric with seconds-only timePrecis
 
   it("renders fortyYardDash's Goal as a (single-field) time input, not a plain number field", () => {
     renderForm(fortyYardDash);
-    const goal = screen.getByTestId("mo-goal");
+    const goal = timeGroup("Goal");
     expect(goal.querySelector("input")).not.toBeNull();
     expect(goal.querySelector('input[type="number"]')).toBeNull();
   });
 
   it("saves a valid fortyYardDash override via its time input and navigates back", async () => {
     renderForm(fortyYardDash);
-    const goal = within(screen.getByTestId("mo-goal"));
+    const goal = within(timeGroup("Goal"));
     fireEvent.change(goal.getByLabelText("Goal 40-Yard Dash sec"), {
       target: { value: "4.5" },
     });
@@ -566,7 +571,7 @@ describe("MetricOverrideForm — chart preview", () => {
 
   it("hides the goal line while the time Goal holds an invalid entry", () => {
     renderForm(sleepTime);
-    const goal = within(screen.getByTestId("mo-goal"));
+    const goal = within(timeGroup("Goal"));
     fireEvent.change(goal.getByLabelText("Goal Total Sleep Time hr"), {
       target: { value: "7" },
     });
@@ -587,8 +592,8 @@ describe("MetricOverrideForm — chart preview", () => {
     renderForm(sleepTime);
     const baseDescription = previewChart(sleepTime.name).getAttribute("aria-describedby");
     const before = document.getElementById(baseDescription!)!.textContent;
-    const top = within(screen.getByTestId("mo-ytop"));
-    const bottom = within(screen.getByTestId("mo-ybot"));
+    const top = within(timeGroup("Y-axis top (optional)"));
+    const bottom = within(timeGroup("Y-axis bottom (optional)"));
     fireEvent.change(top.getByLabelText("Y-axis top (optional) Total Sleep Time hr"), {
       target: { value: "10" },
     });

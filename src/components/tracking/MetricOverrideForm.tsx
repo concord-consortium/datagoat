@@ -36,8 +36,8 @@ interface MetricOverrideFormProps {
 interface OverrideFieldProps {
   metric: MetricDefinition;
   isTime: boolean;
-  // Doubles as the field id (number branch) and testid (time branch);
-  // the time label derives its id as `${id}-label`.
+  // The field id (number branch); the time label derives its id as
+  // `${id}-label`.
   id: string;
   label: string;
   value: string;
@@ -75,7 +75,7 @@ function OverrideField({
   if (isTime) {
     const labelId = `${id}-label`;
     return (
-      <div className={fields.fieldWrap} data-testid={id}>
+      <div className={fields.fieldWrap}>
         <label className={fields.fieldLabel} id={labelId}>
           {label}
         </label>

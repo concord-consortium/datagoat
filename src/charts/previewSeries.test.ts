@@ -56,6 +56,16 @@ describe("previewRandomForCustomNumeric", () => {
     }
   });
 
+  it("does not round when rounding would move values out of the axis", () => {
+    // With 0 decimals, an axis of 0.1 to 0.2 would round every value to 0.
+    const random = previewRandomForCustomNumeric(0.1, 0.2, 0);
+    const series = generatePreviewSeries(random, 30, "frac");
+    for (const { value } of series) {
+      expect(value).toBeGreaterThanOrEqual(0.14);
+      expect(value).toBeLessThanOrEqual(0.19);
+    }
+  });
+
   it("rounds to the given decimals", () => {
     const random = previewRandomForCustomNumeric(0, 1, 2);
     const series = generatePreviewSeries(random, 30, "dec");

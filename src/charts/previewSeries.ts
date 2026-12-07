@@ -3,7 +3,7 @@
 // made-up data, so it must never show an error and its bars must not move
 // while the goal changes.
 
-import { hashSeed, randomFloat, seededRng } from "./randomValues";
+import { hashSeed, seededRng } from "./randomValues";
 import { isoAtDaysAgo } from "../utils/dates";
 
 // One value per day for the last `rangeDays` days, ending today. Unlike
@@ -26,6 +26,9 @@ export function generatePreviewSeries(
 // rounded to `decimals`. Used for custom numeric metrics, which have no
 // known typical range. Leave `decimals` out for time metrics: their
 // decimals are for seconds, and the time formatter rounds the value.
+// If rounding moves a value out of the 40-90% band, the value is not
+// rounded. For example, with an axis from 0.1 to 0.2 and 0 decimals,
+// rounding would make every value 0, below the axis.
 export function previewRandomForCustomNumeric(
   yBottom: number,
   yTop: number,
@@ -34,8 +37,15 @@ export function previewRandomForCustomNumeric(
   const span = yTop - yBottom;
   const low = yBottom + span * 0.4;
   const high = yBottom + span * 0.9;
-  if (decimals === undefined) return (rng) => low + rng() * (high - low);
-  return (rng) => randomFloat(rng, low, high, decimals);
+  const bandMin = Math.min(low, high);
+  const bandMax = Math.max(low, high);
+  return (rng) => {
+    const value = low + rng() * (high - low);
+    if (decimals === undefined) return value;
+    const factor = 10 ** decimals;
+    const rounded = Math.round(value * factor) / factor;
+    return rounded >= bandMin && rounded <= bandMax ? rounded : value;
+  };
 }
 
 // The number typed in a field, or undefined when the field is blank or

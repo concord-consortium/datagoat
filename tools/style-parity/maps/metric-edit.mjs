@@ -1,7 +1,7 @@
 // Prototype Edit Metric screen (index.html 5674-5902) vs the app's lock
-// badge and chart preview. Only these two pieces are mapped; the rest of
-// the prototype screen (field order, Log Preview, icon picker) is out of
-// scope. `allow` lists properties expected to differ, each with a reason.
+// badge, chart preview, and the Type and Scale levels headings. Only these
+// pieces are mapped; the rest of the prototype screen (field order, Log
+// Preview, icon picker) is out of scope. `allow` lists properties expected to differ, each with a reason.
 
 // Prototype body uses 'Barlow', sans-serif; the app inherits the
 // --font-body/--font-display token stacks. Same first family.
@@ -32,6 +32,8 @@ export default {
     document.querySelectorAll(".screen.active").forEach((el) => el.classList.remove("active"));
     document.getElementById("edit-metric-screen").classList.add("active");
     window.syncGraphPreview("Hydration", "Hydration");
+    // The levels section shows only for the Categorical type.
+    document.querySelector("#edit-metric-content .levels-section").hidden = false;
     const phone = document.querySelector(".phone");
     phone.classList.add("desktop-mode");
     phone.style.height = "auto";
@@ -51,6 +53,18 @@ export default {
       prototype: "#edit-metric-content .locked-input .field-lock-icon",
       app: '[class*="lockedWrap"] svg',
       allow: [FONT_STACK],
+    },
+    {
+      name: "type-label",
+      prototype: "#edit-type-label",
+      app: "#parity-type-legend",
+      allow: [FONT_STACK, COLUMN_WIDTH],
+    },
+    {
+      name: "levels-label",
+      prototype: "#edit-metric-content .levels-section > .field-label",
+      app: "#parity-levels-label",
+      allow: [FONT_STACK, COLUMN_WIDTH],
     },
     {
       name: "preview-label",

@@ -45,6 +45,7 @@ import type {
   CustomMetricInputType,
   CustomMetricLevel,
 } from "../../types/customMetrics";
+import fields from "../form/fields.module.css";
 import css from "./CustomMetricForm.module.css";
 import LockIcon from "@/icons/lock.svg?react";
 
@@ -830,7 +831,7 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
           className={css.typeChooser}
           aria-describedby={editing ? "cm-category-hint" : undefined}
         >
-          <legend className={css.typeChooserLegend}>
+          <legend className={clsx(fields.fieldLabel, css.typeChooserLegend)}>
             Category
             <If condition={!!editing}>
               <LockIcon className={css.legendLockIcon} aria-hidden="true" />
@@ -883,7 +884,7 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
       />
 
       <fieldset className={css.typeChooser}>
-        <legend className={css.typeChooserLegend}>Type</legend>
+        <legend className={clsx(fields.fieldLabel, css.typeChooserLegend)}>Type</legend>
         <label className={css.typeOption}>
           <input
             type="radio"
@@ -921,7 +922,7 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
 
       <If condition={draft.topLevel === "numeric"}>
         <fieldset className={css.typeChooser}>
-          <legend className={css.typeChooserLegend}>Format</legend>
+          <legend className={clsx(fields.fieldLabel, css.typeChooserLegend)}>Format</legend>
           <label className={css.typeOption}>
             <input
               type="radio"
@@ -987,7 +988,7 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
 
       <If condition={draft.topLevel === "categorical"}>
         <div className={css.levelsBlock}>
-          <label className={css.fieldLabel}>Scale levels</label>
+          <label className={fields.fieldLabel}>Scale levels</label>
           <CustomMetricLevelsEditor
             levels={effectiveLevels}
             onChange={(next) => update("levels", next)}

@@ -26,6 +26,7 @@ import {
   type MetricSchedule,
 } from "../../types/metricSchedule";
 import type { MetricDefinition } from "../../metrics/types";
+import fields from "../form/fields.module.css";
 import css from "./CustomMetricForm.module.css";
 
 interface MetricOverrideFormProps {
@@ -74,8 +75,8 @@ function OverrideField({
   if (isTime) {
     const labelId = `${id}-label`;
     return (
-      <div data-testid={id}>
-        <label className={css.fieldLabel} id={labelId}>
+      <div className={fields.fieldWrap} data-testid={id}>
+        <label className={fields.fieldLabel} id={labelId}>
           {label}
         </label>
         <TimeInput

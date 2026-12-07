@@ -6,7 +6,6 @@ import DragDots from "@/icons/drag-dots.svg?react";
 import InfoCircleIcon from "@/icons/info-circle.svg?react";
 import CustomMetricIcon from "@/icons/custom-metric.svg?react";
 import EditIcon from "@/icons/edit.svg?react";
-import { If } from "../common/If";
 import css from "./TrackedMetricsTable.module.css";
 
 interface SortableMetricRowProps {
@@ -123,19 +122,15 @@ export function SortableMetricRow({
       <td>
         {/* Edit-icon cell: links to the metric's edit form (custom
             metrics open CustomMetricForm, built-ins open
-            MetricOverrideForm). Shown only for tracked (checked)
-            metrics - editing a goal/axis is meaningless for a metric
-            the user isn't tracking. Untracked rows keep the empty cell
-            so the column still lines up. */}
-        <If condition={checked}>
-          <Link
-            to={`/add-metric/${type}/${id}`}
-            className={css.metricInfoBtn}
-            aria-label={`Edit ${name}`}
-          >
-            <EditIcon aria-hidden="true" />
-          </Link>
-        </If>
+            MetricOverrideForm). Shown on every row, tracked or not, so
+            the user can set up a metric before tracking it. */}
+        <Link
+          to={`/add-metric/${type}/${id}`}
+          className={css.metricInfoBtn}
+          aria-label={`Edit ${name}`}
+        >
+          <EditIcon aria-hidden="true" />
+        </Link>
       </td>
     </tr>
   );

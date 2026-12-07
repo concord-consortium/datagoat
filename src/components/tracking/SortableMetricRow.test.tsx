@@ -52,7 +52,7 @@ describe("SortableMetricRow edit icon", () => {
     ).toHaveAttribute("href", "/add-metric/health/leanMass");
   });
 
-  it("renders an Edit link for a performance metric row when tracked", () => {
+  it("renders an Edit link for a performance metric row", () => {
     renderRow(false, "performance", true, "fortyYardDash", "40-Yard Dash");
     const link = screen.getByRole("link", { name: "Edit 40-Yard Dash" });
     expect(link).toHaveAttribute(
@@ -61,9 +61,11 @@ describe("SortableMetricRow edit icon", () => {
     );
   });
 
-  it("does not render an Edit link for an unchecked (untracked) row", () => {
+  it("renders an Edit link for an unchecked (untracked) row", () => {
     renderRow(false, "health", false);
-    expect(screen.queryByRole("link", { name: /^Edit / })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Edit Lean Mass" }),
+    ).toHaveAttribute("href", "/add-metric/health/leanMass");
   });
 
   it("renders the edit icon as an SVG", () => {
@@ -82,11 +84,6 @@ describe("SortableMetricRow edit icon", () => {
     const editIdx = cells.findIndex((c) => c.contains(edit));
     expect(infoIdx).toBeGreaterThanOrEqual(0);
     expect(editIdx).toBe(infoIdx + 1);
-  });
-
-  it("keeps an empty Edit cell on an untracked row so the columns line up", () => {
-    renderRow(false, "health", false);
-    expect(screen.getAllByRole("cell")).toHaveLength(5);
   });
 });
 

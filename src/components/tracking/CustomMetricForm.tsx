@@ -826,6 +826,24 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
         onChange={(e) => update("goalRaw", e.target.value)}
       />
 
+      <TextField
+        id="cm-unit"
+        label="Unit (optional)"
+        value={draft.unit}
+        disabled={unitDisabled}
+        onChange={(e) => update("unit", e.target.value)}
+      />
+
+      <ScheduleField
+        key={scheduleResetCount}
+        idPrefix="cm-schedule"
+        value={draft.schedule}
+        onChange={(s) => {
+          setScheduleTouched(true);
+          update("schedule", s);
+        }}
+      />
+
       <div className={clsx(css.categoryField, editing && css.categoryLocked)}>
         <fieldset
           className={css.typeChooser}
@@ -864,24 +882,6 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
           </p>
         </If>
       </div>
-
-      <TextField
-        id="cm-unit"
-        label="Unit (optional)"
-        value={draft.unit}
-        disabled={unitDisabled}
-        onChange={(e) => update("unit", e.target.value)}
-      />
-
-      <ScheduleField
-        key={scheduleResetCount}
-        idPrefix="cm-schedule"
-        value={draft.schedule}
-        onChange={(s) => {
-          setScheduleTouched(true);
-          update("schedule", s);
-        }}
-      />
 
       <fieldset className={css.typeChooser}>
         <legend className={clsx(fields.fieldLabel, css.typeChooserLegend)}>Type</legend>

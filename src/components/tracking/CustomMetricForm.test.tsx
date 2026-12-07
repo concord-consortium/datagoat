@@ -1666,9 +1666,9 @@ describe("CustomMetricForm (Add Personal Metric)", () => {
 const CUSTOM_FORM_ORDER: Array<[string, () => HTMLElement]> = [
   ["Metric Name", () => screen.getByLabelText("Metric Name")],
   ["Goal", () => screen.getByLabelText("Goal")],
-  ["Category", () => screen.getByRole("group", { name: "Category" })],
   ["Unit", () => screen.getByLabelText("Unit (optional)")],
   ["Schedule", () => screen.getByLabelText("Schedule")],
+  ["Category", () => screen.getByRole("group", { name: "Category" })],
   ["Type", () => screen.getByRole("group", { name: "Type" })],
   ["Y-axis top", () => screen.getByLabelText("Y-axis top")],
   ["Y-axis bottom", () => screen.getByLabelText("Y-axis bottom")],

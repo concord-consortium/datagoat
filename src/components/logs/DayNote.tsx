@@ -8,15 +8,9 @@ import css from "./DayNote.module.css";
 const NOTE_MAX_LENGTH = 10000;
 const COUNTER_FROM = 9000;
 
-export type DayNoteFields = Pick<HealthEntry, "note" | "dayEmoji">;
-
 export interface DayNoteProps {
   entry: HealthEntry;
-  save: (partial: DayNoteFields) => void;
-}
-
-function storedNote(draft: string): string | undefined {
-  return draft.trim() === "" ? undefined : draft;
+  save: (partial: Pick<HealthEntry, "note" | "dayEmoji">) => void;
 }
 
 const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
@@ -27,10 +21,9 @@ function emojisIn(text: string): string[] {
   return [...segments].map((s) => s.segment).filter((g) => EMOJI.test(g));
 }
 
-// The note and its Save button, plus the day's emoji. The note keeps a local
-// draft and saves when focus leaves the note block or the component unmounts
-// (the page keys it by date), so nothing typed is lost and nothing is written
-// per keystroke.
+// The note keeps a local draft and saves it when focus leaves the note block
+// or the component unmounts (the page keys it by date), so nothing typed is
+// lost and nothing is written per keystroke.
 export function DayNote({ entry, save }: DayNoteProps) {
   const noteId = useId();
   const labelId = useId();
@@ -48,7 +41,8 @@ export function DayNote({ entry, save }: DayNoteProps) {
   const savedRef = useRef(entry.note);
 
   function commit() {
-    const next = storedNote(draftRef.current);
+    const draft = draftRef.current;
+    const next = draft.trim() === "" ? undefined : draft;
     if (next === savedRef.current) return;
     savedRef.current = next;
     saveRef.current({ note: next });

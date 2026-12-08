@@ -33,6 +33,8 @@
   height: 44px;
   padding: 0;
   text-align: center;
+  transition: border-color var(--dur-base) var(--ease-default),
+              box-shadow var(--dur-base) var(--ease-default);
   width: 44px;
 }
 .emoji:placeholder-shown {
@@ -42,8 +44,12 @@
 .emoji:hover {
   border-color: var(--accent);
 }
-.emoji:focus-visible {
+/* Same focus treatment as fields.fieldInput, the note box beside it. */
+.emoji:focus {
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0, 179, 192, 0.18);
+}
+.emoji:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }

@@ -1268,8 +1268,8 @@ describe("CustomMetricForm (performance)", () => {
   it("routes a built-in perf metric id (oneRepMaxBench) to MetricOverrideForm", () => {
     renderAt("/add-metric/performance/oneRepMaxBench");
     // MetricOverrideForm shows Name and Unit locked (read-only). Unit
-    // reads the MetricDefinition.unit ("kg or lbs"), not the chart CONFIG
-    // unit.
+    // reads the MetricDefinition (`displayUnit ?? unit`, here "kg or lbs"),
+    // not the chart CONFIG unit.
     expect(screen.getByLabelText("Name")).toHaveAttribute("readonly");
     expect(screen.getByLabelText("Unit")).toHaveAttribute("readonly");
     expect(

@@ -222,8 +222,8 @@ function canonicalTimeUnit(unit: string | undefined): "hr" | "min" | "sec" {
 const PREVIEW_NEW_ID = "preview-new";
 
 // What the chart preview draws: the goal and y-axis typed so far, over
-// sample data. A blank, half-blank, or reversed y-axis pair falls back to
-// the saved axis (edit) or 0-10 (create), never to a half-typed pair.
+// sample data. Any y-axis pair parseAxisPair rejects falls back to the
+// saved axis (edit) or 0-10 (create), never to a half-typed pair.
 function buildCustomPreview(
   draft: DraftState,
   editing: CustomMetricDef | undefined,

@@ -56,7 +56,7 @@ describe("previewRandomForCustomNumeric", () => {
     }
   });
 
-  it("does not round when rounding would move values out of the axis", () => {
+  it("does not round when rounding would move values out of the sample band", () => {
     // With 0 decimals, an axis of 0.1 to 0.2 would round every value to 0.
     const random = previewRandomForCustomNumeric(0.1, 0.2, 0);
     const series = generatePreviewSeries(random, 30, "frac");
@@ -89,7 +89,7 @@ describe("parseOptionalNumber", () => {
 });
 
 describe("parseAxisPair", () => {
-  it("returns a complete pair the right way round", () => {
+  it("returns a complete pair the right way around", () => {
     expect(parseAxisPair("200", "0", true)).toEqual({ top: 200, bottom: 0 });
   });
 
@@ -106,6 +106,10 @@ describe("parseAxisPair", () => {
   it("rejects a reversed or equal pair on an ascending axis", () => {
     expect(parseAxisPair("0", "200", true)).toBeUndefined();
     expect(parseAxisPair("5", "5", true)).toBeUndefined();
+  });
+
+  it("rejects a pair too far apart to subtract", () => {
+    expect(parseAxisPair("1e308", "-1e308", true)).toBeUndefined();
   });
 
   it("wants top below bottom on an upside-down axis", () => {

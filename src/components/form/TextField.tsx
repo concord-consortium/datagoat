@@ -41,7 +41,7 @@ export interface TextFieldProps {
   disabled?: boolean;
   // A value fixed for this record: read-only (not disabled, so screen
   // readers still announce it and it stays in the tab order), with a
-  // lock badge on the input's left edge. Wins over `disabled`.
+  // lock icon on the input's left edge. Wins over `disabled`.
   locked?: boolean;
 }
 

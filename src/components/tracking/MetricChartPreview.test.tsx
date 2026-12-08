@@ -72,7 +72,8 @@ describe("MetricChartPreview", () => {
         leanMass.yBottomRaw,
       )} to ${leanMass.formatValue(leanMass.yTopRaw)}.`,
     );
-    // The same text as the visible average badge.
+    // The same text as the visible goal and average badges.
+    expect(screen.getByText("65 kg")).toBeInTheDocument();
     expect(screen.getByText(`Avg: ${avgText}`)).toBeInTheDocument();
   });
 
@@ -195,7 +196,7 @@ describe("MetricChartPreview", () => {
     expect(within(renderPreview(undefined)).queryByText(OUTSIDE)).toBeNull();
   });
 
-  it("checks an upside-down axis the right way round", () => {
+  it("checks an upside-down axis the right way around", () => {
     // Top 1, bottom 8: 3 is inside, 0 and 9 are outside.
     expect(
       within(renderPreview(3, hydration, "Urine Color")).queryByText(OUTSIDE),

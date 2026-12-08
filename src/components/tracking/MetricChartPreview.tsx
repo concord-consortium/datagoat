@@ -56,8 +56,8 @@ export function MetricChartPreview({
   const withUnit = (value: number) =>
     config.unit ? `${fmt(value)} ${config.unit}` : fmt(value);
   // The screen-reader text says what the chart shows, so it includes the
-  // average. Round it the same way as the chart's average badge: to
-  // avgDecimals, except time values, which formatValue rounds itself.
+  // average, rounded the same way as the average badge (see roundedAverage
+  // in MetricBarChart.tsx).
   const shownAverage =
     average === undefined || config.timeLayout
       ? average

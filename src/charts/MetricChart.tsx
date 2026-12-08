@@ -31,7 +31,7 @@ export interface MetricChartProps {
   // toggle stays outside it.
   href?: string;
   linkLabel?: string;
-  // Draw with these settings instead of the metric's registered config.
+  // Passed to MetricBarChart.
   config?: MetricChartConfig;
   // Leave out the "Show data" button and the data table (for sample
   // data, which isn't worth reading as a table).

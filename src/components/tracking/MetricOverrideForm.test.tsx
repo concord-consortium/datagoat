@@ -32,19 +32,16 @@ vi.mock("../../firebase", () => ({ db: {} }));
 vi.mock("../../contexts/AuthContext", () => ({
   useAuth: () => ({ user: { uid: "u1" } }),
 }));
-// Mutable so a test can unload the profile (no goal guidance). Tests
-// that change `loadState` set it back to `LOADED_PROFILE` afterwards.
-const userMock = vi.hoisted(() => {
-  const LOADED_PROFILE = {
+const userMock = vi.hoisted(() => ({
+  loadState: {
     status: "loaded",
     profile: {
       gender: "male",
       athleteType: "endurance",
       competitionTerm: "match",
     },
-  };
-  return { LOADED_PROFILE, loadState: LOADED_PROFILE as unknown };
-});
+  },
+}));
 vi.mock("../../contexts/UserContext", () => ({
   useUser: () => ({ loadState: userMock.loadState }),
 }));
@@ -568,7 +565,7 @@ describe("MetricOverrideForm — chart preview", () => {
     // here; parseAxisPair's own tests cover the text itself.
     ["whitespace-only", "90", "  "],
     ["reversed", "10", "50"],
-  ])("keeps the base y-axis for a %s pair", (_kind, top, bottom) => {
+  ])("keeps the current y-axis for a %s pair", (_kind, top, bottom) => {
     renderForm(leanMass);
     setField(/^Y-axis top/, top);
     setField(/^Y-axis bottom/, bottom);
@@ -596,7 +593,7 @@ describe("MetricOverrideForm — chart preview", () => {
     expect(previewChart(sleepTime.name)).not.toHaveAccessibleDescription(/Goal/);
   });
 
-  it("keeps the base y-axis while a time y-axis field holds an invalid entry", () => {
+  it("keeps the current y-axis while a time y-axis field holds an invalid entry", () => {
     renderForm(sleepTime);
     const baseDescription = previewChart(sleepTime.name).getAttribute("aria-describedby");
     const before = document.getElementById(baseDescription!)!.textContent;
@@ -652,7 +649,7 @@ describe("MetricOverrideForm — chart preview", () => {
     });
   });
 
-  it("keeps an upside-down axis (Urine Color) the right way round", () => {
+  it("keeps an upside-down axis (Urine Color) the right way around", () => {
     renderForm(hydration);
     setField(/^Y-axis top/, "2");
     setField(/^Y-axis bottom/, "6");

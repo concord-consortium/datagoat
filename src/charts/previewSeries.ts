@@ -59,8 +59,9 @@ export function parseOptionalNumber(text: string): number | undefined {
 }
 
 // The typed y-axis pair, or undefined unless both fields hold numbers and
-// they are the right way round: top above bottom when `ascending`, top
-// below bottom otherwise (an upside-down axis).
+// they are the right way around: top above bottom when `ascending`, top
+// below bottom otherwise (an upside-down axis). A pair too far apart to
+// subtract (for example 1e308 and -1e308) is rejected too.
 export function parseAxisPair(
   topText: string,
   bottomText: string,
@@ -70,5 +71,6 @@ export function parseAxisPair(
   const bottom = parseOptionalNumber(bottomText);
   if (top === undefined || bottom === undefined) return undefined;
   if (ascending ? top <= bottom : top >= bottom) return undefined;
+  if (!Number.isFinite(top - bottom)) return undefined;
   return { top, bottom };
 }

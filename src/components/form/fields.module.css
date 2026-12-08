@@ -120,7 +120,7 @@
   width: 22px;
 }
 
-/* Center the badge on the input's left edge, so it straddles the border. */
+/* Center the lock icon on the input's left edge, so it straddles the border. */
 .lockedWrap .fieldLockIcon {
   left: -11px;
   pointer-events: none;

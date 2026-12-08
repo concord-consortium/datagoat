@@ -302,7 +302,7 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
         locked
       />
       {/* Goal sits right after Name so the athlete sees it's theirs to
-          set. The guidance that explains it stays above the y-axis
+          set. The guidance that explains the goal is above the y-axis
           fields; the recommended goal describes the field. */}
       <OverrideField
         metric={metric}

@@ -127,6 +127,37 @@ describe("MetricsDataEntryLog", () => {
     expect(screen.getByRole("link", { name: /Urine Color/ })).toBeTruthy();
   });
 
+  it("puts the day note between the date bar and Daily Metrics", () => {
+    renderPage();
+    const note = screen.getByRole("textbox", { name: "Notes" });
+    const daily = screen.getByRole("button", { name: /Daily Metrics/ });
+    expect(note.compareDocumentPosition(daily) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Next date" }).compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows the displayed day's note and saves edits to that day", () => {
+    ctx.health = {
+      status: "loaded",
+      entries: [{ version: 1, date: todayIso(), availability: {}, note: "Felt strong" }],
+    } as DataLoadState<HealthEntry>;
+    renderPage();
+    const note = screen.getByRole("textbox", { name: "Notes" }) as HTMLTextAreaElement;
+    expect(note.value).toBe("Felt strong");
+    act(() => note.focus());
+    fireEvent.change(note, { target: { value: "Felt great" } });
+    act(() => note.blur());
+    expect(ctx.setHealthEntry).toHaveBeenCalledWith(todayIso(), { note: "Felt great" });
+  });
+
+  it("doesn't count a note as an entered metric", () => {
+    ctx.health = {
+      status: "loaded",
+      entries: [{ version: 1, date: todayIso(), availability: {}, note: "Rest day", dayEmoji: "😴" }],
+    } as DataLoadState<HealthEntry>;
+    renderPage();
+    expect(screen.getByRole("status").textContent).toMatch(/No metrics entered/);
+  });
+
   it("groups a quarterly performance metric under Quarterly", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /Quarterly Metrics/ }));

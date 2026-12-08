@@ -3,6 +3,7 @@ import { Navigate, useSearchParams } from "react-router-dom";
 import { DateNav } from "../layout/DateNav";
 import { LogMetricRow } from "./LogMetricRow";
 import { LogSection } from "./LogSection";
+import { DayNote } from "./DayNote";
 import { competitionTotal, winningPercentageRate } from "./CompetitionTotals";
 import { isTimeMetric } from "./timeMetrics";
 import { useChartConfigSync } from "../../charts/metricChartConfig";
@@ -150,6 +151,12 @@ export function MetricsDataEntryLog() {
     <>
       <DateNav offset={offset} withChip chipState={chipState} />
       <div className={css.screenContent}>
+        <DayNote
+          // A new day starts a new draft; unmounting saves the old one.
+          key={dateIso}
+          entry={healthEntry}
+          save={(partial) => setHealthEntry(dateIso, partial)}
+        />
         {SECTIONS.map((section) => {
           const rows = tracked.filter((m) => m.section === section);
           return (

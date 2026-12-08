@@ -55,7 +55,9 @@ export function MetricChartPreview({
       ? average
       : Number(average.toFixed(config.avgDecimals ?? 1));
   const parts = [
-    goal !== undefined ? `goal ${withUnit(goal)}` : null,
+    goal !== undefined
+      ? `goal ${withUnit(goal)}${goalOutside ? " (outside the y-axis, not shown)" : ""}`
+      : null,
     shownAverage !== undefined ? `average ${withUnit(shownAverage)}` : null,
     `y-axis from ${fmt(config.yBottomRaw)} to ${fmt(config.yTopRaw)}`,
   ].filter((part) => part !== null);
@@ -82,13 +84,17 @@ export function MetricChartPreview({
           config={config}
           hideDataTable
         />
-        <If condition={goalOutside}>
-          <p className={css.note}>
-            Your goal ({goal !== undefined ? fmt(goal) : ""}) is outside the
-            y-axis range, so it won't show on the chart. Widen the y-axis to
-            see it.
-          </p>
-        </If>
+        {/* Always in the DOM, so a screen reader announces the note when
+            it appears as the user types. */}
+        <div role="status">
+          <If condition={goalOutside}>
+            <p className={css.note}>
+              Your goal ({goal !== undefined ? withUnit(goal) : ""}) is outside
+              the y-axis range, so it won't show on the chart. Widen the y-axis
+              to see it.
+            </p>
+          </If>
+        </div>
         <TimeRangePicker
           value={range}
           onChange={setRange}

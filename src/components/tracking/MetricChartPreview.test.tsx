@@ -107,6 +107,56 @@ describe("MetricChartPreview", () => {
     );
   });
 
+  it("says in the description that an off-axis goal isn't shown", () => {
+    const region = renderPreview(120);
+    expect(
+      within(region).getByRole("img", { name: "Sleep Efficiency chart preview" }),
+    ).toHaveAccessibleDescription(
+      `Sample data. Goal 120% (outside the y-axis, not shown), average ${sleepEffAverage()}, y-axis from 0% to 100%.`,
+    );
+  });
+
+  it("puts the note in a status region that is there before the note", () => {
+    const { rerender } = render(
+      <MetricChartPreview
+        metricId="sleepEfficiency"
+        name="Sleep Efficiency"
+        config={sleepEff}
+        random={sleepEff.random}
+        goal={85}
+      />,
+    );
+    const status = screen.getByRole("status");
+    expect(status).toBeEmptyDOMElement();
+
+    rerender(
+      <MetricChartPreview
+        metricId="sleepEfficiency"
+        name="Sleep Efficiency"
+        config={sleepEff}
+        random={sleepEff.random}
+        goal={120}
+      />,
+    );
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status).toHaveTextContent(OUTSIDE);
+  });
+
+  it("gives the goal's unit in the note", () => {
+    render(
+      <MetricChartPreview
+        metricId="leanMass"
+        name="Lean Mass"
+        config={leanMass}
+        random={leanMass.random}
+        goal={leanMass.yTopRaw + 100}
+      />,
+    );
+    expect(screen.getByText(OUTSIDE)).toHaveTextContent(
+      `Your goal (${leanMass.formatValue(leanMass.yTopRaw + 100)} kg) is outside`,
+    );
+  });
+
   it("has no note for a goal inside the range", () => {
     expect(within(renderPreview(85)).queryByText(OUTSIDE)).toBeNull();
   });

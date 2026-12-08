@@ -56,6 +56,13 @@ import { HEALTH_METRICS } from "../../metrics/healthMetrics";
 import { ADDABLE_PERFORMANCE } from "../../metrics/addableMetrics";
 import type { MetricOverride } from "../../types/metricOverrides";
 import { getBaseMetricChartConfig } from "../../charts/metricChartConfig";
+import {
+  expectFormOrder,
+  preview,
+  previewChart,
+  previewGoalLine,
+  type FormOrder,
+} from "../../test/editFormHelpers";
 
 const mockedSetDoc = vi.mocked(setDoc);
 
@@ -68,7 +75,7 @@ const sleepTime = HEALTH_METRICS.find((m) => m.id === "sleepTime")!;
 
 // The form's layout, top to bottom. A reorder only edits this list; no
 // other test depends on field order.
-const OVERRIDE_FORM_ORDER: Array<[string, () => HTMLElement]> = [
+const OVERRIDE_FORM_ORDER: FormOrder = [
   ["Name", () => screen.getByLabelText("Name")],
   ["Goal", () => screen.getByLabelText("Goal")],
   ["Unit", () => screen.getByLabelText("Unit")],
@@ -107,16 +114,7 @@ describe("MetricOverrideForm", () => {
 
   it("lays out the fields in OVERRIDE_FORM_ORDER", () => {
     renderForm();
-    const els = OVERRIDE_FORM_ORDER.map(([, find]) => find());
-    for (let i = 1; i < els.length; i++) {
-      const follows =
-        els[i - 1].compareDocumentPosition(els[i]) &
-        Node.DOCUMENT_POSITION_FOLLOWING;
-      expect(
-        follows,
-        `${OVERRIDE_FORM_ORDER[i][0]} should come after ${OVERRIDE_FORM_ORDER[i - 1][0]}`,
-      ).toBeTruthy();
-    }
+    expectFormOrder(OVERRIDE_FORM_ORDER);
   });
 
   it("renders Name and Unit locked (read-only, not disabled)", () => {
@@ -517,16 +515,6 @@ describe("MetricOverrideForm — performance metric with seconds-only timePrecis
   });
 });
 
-// Chart preview. Found by its label, never by its place in the form.
-function preview() {
-  return screen.getByRole("region", { name: "Chart Preview" });
-}
-function previewChart(name: string) {
-  return within(preview()).getByRole("img", { name: `${name} chart preview` });
-}
-function goalLine() {
-  return preview().querySelector('line[class*="goalLine"]');
-}
 // Each bar's height and tooltip (value and date).
 function bars() {
   return Array.from(preview().querySelectorAll("rect")).flatMap((r) => {
@@ -547,10 +535,10 @@ describe("MetricOverrideForm — chart preview", () => {
   it("moves the goal line as the goal changes, without changing the bars", () => {
     renderForm(leanMass);
     setField("Goal", "40");
-    const y40 = goalLine()!.getAttribute("y1");
+    const y40 = previewGoalLine()!.getAttribute("y1");
     const barsAt40 = bars();
     setField("Goal", "60");
-    expect(goalLine()!.getAttribute("y1")).not.toBe(y40);
+    expect(previewGoalLine()!.getAttribute("y1")).not.toBe(y40);
     expect(previewChart("Lean Mass")).toHaveAccessibleDescription(/Goal 60 kg,/);
     // Same heights and values; only the bar colors may change.
     expect(bars()).toEqual(barsAt40);
@@ -559,9 +547,9 @@ describe("MetricOverrideForm — chart preview", () => {
 
   it("removes the goal line when the Goal field is cleared", () => {
     renderForm(leanMass);
-    expect(goalLine()).not.toBeNull();
+    expect(previewGoalLine()).not.toBeNull();
     setField("Goal", "");
-    expect(goalLine()).toBeNull();
+    expect(previewGoalLine()).toBeNull();
     expect(previewChart("Lean Mass")).not.toHaveAccessibleDescription(/Goal/);
   });
 
@@ -598,13 +586,13 @@ describe("MetricOverrideForm — chart preview", () => {
     fireEvent.change(goal.getByLabelText("Goal Total Sleep Time min"), {
       target: { value: "30" },
     });
-    expect(goalLine()).not.toBeNull();
+    expect(previewGoalLine()).not.toBeNull();
     // 70 minutes is out of range: the field shows an error and keeps the
     // last valid goal (7h30m) in the form.
     fireEvent.change(goal.getByLabelText("Goal Total Sleep Time min"), {
       target: { value: "70" },
     });
-    expect(goalLine()).toBeNull();
+    expect(previewGoalLine()).toBeNull();
     expect(previewChart(sleepTime.name)).not.toHaveAccessibleDescription(/Goal/);
   });
 

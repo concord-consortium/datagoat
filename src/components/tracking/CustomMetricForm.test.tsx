@@ -103,6 +103,13 @@ import { MetricOverridesProvider } from "../../contexts/MetricOverridesContext";
 import type { CustomMetricDef } from "../../types/customMetrics";
 import { PERFORMANCE_METRICS } from "../../metrics/performanceMetrics";
 import { CustomMetricForm } from "./CustomMetricForm";
+import {
+  expectFormOrder,
+  preview,
+  previewChart,
+  previewGoalLine,
+  type FormOrder,
+} from "../../test/editFormHelpers";
 
 // Probe the current route's pathname into the DOM so a redirect can be
 // asserted by reading testid="loc" rather than spying on history.
@@ -1663,7 +1670,7 @@ describe("CustomMetricForm (Add Personal Metric)", () => {
 
 // The form's layout, top to bottom, for the fields every type shows. A
 // reorder only edits this list; no other test depends on field order.
-const CUSTOM_FORM_ORDER: Array<[string, () => HTMLElement]> = [
+const CUSTOM_FORM_ORDER: FormOrder = [
   ["Metric Name", () => screen.getByLabelText("Metric Name")],
   ["Goal", () => screen.getByLabelText("Goal")],
   ["Unit", () => screen.getByLabelText("Unit (optional)")],
@@ -1676,18 +1683,6 @@ const CUSTOM_FORM_ORDER: Array<[string, () => HTMLElement]> = [
   ["Reference URL", () => screen.getByLabelText("Reference URL (optional)")],
 ];
 
-function expectCustomFormOrder() {
-  const els = CUSTOM_FORM_ORDER.map(([, find]) => find());
-  for (let i = 1; i < els.length; i++) {
-    const follows =
-      els[i - 1].compareDocumentPosition(els[i]) &
-      Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(
-      follows,
-      `${CUSTOM_FORM_ORDER[i][0]} should come after ${CUSTOM_FORM_ORDER[i - 1][0]}`,
-    ).toBeTruthy();
-  }
-}
 
 describe("CustomMetricForm (layout and locks)", () => {
   const EDITED_METRIC: CustomMetricDef = {
@@ -1715,12 +1710,12 @@ describe("CustomMetricForm (layout and locks)", () => {
 
   it("lays out the fields in CUSTOM_FORM_ORDER on create", () => {
     renderAt("/add-metric/health/new");
-    expectCustomFormOrder();
+    expectFormOrder(CUSTOM_FORM_ORDER);
   });
 
   it("lays out the fields in CUSTOM_FORM_ORDER on edit", () => {
     renderEditForm("health", EDITED_METRIC);
-    expectCustomFormOrder();
+    expectFormOrder(CUSTOM_FORM_ORDER);
   });
 
   it("shows a lock icon by the Category legend on edit", () => {
@@ -1739,17 +1734,7 @@ describe("CustomMetricForm (layout and locks)", () => {
   });
 });
 
-// Chart preview. Found by its label, never by its place in the form.
-function preview() {
-  return screen.getByRole("region", { name: "Chart Preview" });
-}
-function previewChart() {
-  return within(preview()).getByRole("img", { name: /chart preview$/ });
-}
-function previewGoalLine() {
-  return preview().querySelector('line[class*="goalLine"]');
-}
-// The sample values, read from each bar's tooltip ("123.4 on May 5").
+// The preview's sample values, read from each bar's tooltip ("123.4 on May 5").
 function previewValues() {
   return Array.from(preview().querySelectorAll("rect > title")).map((t) =>
     parseFloat(t.textContent ?? ""),

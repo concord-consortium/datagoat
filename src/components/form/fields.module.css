@@ -105,6 +105,49 @@
   box-shadow: none;
 }
 
+/* Locked (read-only) field: a value fixed for this record. Unlike
+   :disabled, the value keeps the full text color so it stays easy to read.
+   It stays focusable, so the :focus-visible ring is kept; only the hover
+   and focus border highlights are cancelled. */
+.lockedWrap {
+  cursor: not-allowed;
+  position: relative;
+}
+
+.fieldLockIcon {
+  color: var(--subtext);
+  height: 22px;
+  width: 22px;
+}
+
+/* Center the lock icon on the input's left edge, so it straddles the border. */
+.lockedWrap .fieldLockIcon {
+  left: -11px;
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.fieldInput.lockedInput {
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--text);
+  cursor: not-allowed;
+}
+
+/* Keep the resting border on hover and focus: the base border, or the
+   filled-field border when the field has a value. */
+.fieldInput.lockedInput:hover,
+.fieldInput.lockedInput:focus {
+  border-color: #546888;
+  box-shadow: none;
+}
+
+.fieldInput.lockedInput.hasValue:hover,
+.fieldInput.lockedInput.hasValue:focus {
+  border-color: rgba(0, 179, 192, 0.4);
+}
+
 .fieldInput.short {
   max-width: 120px;
 }

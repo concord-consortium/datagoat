@@ -1,0 +1,120 @@
+import { useId, useState } from "react";
+import clsx from "clsx";
+import { MetricChart } from "../../charts/MetricChart";
+import { computeAverage } from "../../charts/chartSeries";
+import { isOnAxis, type MetricChartConfig } from "../../charts/metricChartConfig";
+import { generatePreviewSeries } from "../../charts/previewSeries";
+import { TIME_RANGE_DAYS, type TimeRangeKey } from "../../charts/timeRanges";
+import { TimeRangePicker } from "../dashboard/TimeRangePicker";
+import { ChartHeading } from "../../charts/ChartHeading";
+import { If } from "../common/If";
+import fields from "../form/fields.module.css";
+import css from "./MetricChartPreview.module.css";
+
+interface MetricChartPreviewProps {
+  // Seeds the sample data, so it must stay the same while the user types.
+  metricId: string;
+  name: string;
+  // The settings to draw with, including the final y-axis.
+  config: MetricChartConfig;
+  // Makes one sample value from a seeded random number source.
+  random: (rng: () => number) => number;
+  goal?: number;
+  // The goal values Save accepts, when the metric limits them. A goal
+  // outside this range gets the range in the note instead of y-axis advice.
+  goalRange?: { min: number; max: number };
+}
+
+// The chart as it will look with the goal and y-axis on the form, drawn
+// over sample data. The axis is never stretched to fit the goal; a note
+// says when the goal is outside it.
+export function MetricChartPreview({
+  metricId,
+  name,
+  config,
+  random,
+  goal,
+  goalRange,
+}: MetricChartPreviewProps) {
+  const labelId = useId();
+  const [range, setRange] = useState<TimeRangeKey>("7d");
+
+  const series = generatePreviewSeries(random, TIME_RANGE_DAYS[range], metricId);
+  const average = computeAverage(series, {
+    nullsCountAsZero: config.nullsCountAsZero,
+  });
+
+  const goalOutside = goal !== undefined && !isOnAxis(goal, config);
+  const goalOutsideRange =
+    goal !== undefined &&
+    goalRange !== undefined &&
+    (goal < goalRange.min || goal > goalRange.max);
+
+  const fmt = config.formatValue;
+  // A value as the goal and average badges show it: with the unit
+  // ("65 kg") when the metric has one.
+  const withUnit = (value: number) =>
+    config.unit ? `${fmt(value)} ${config.unit}` : fmt(value);
+  // The screen-reader text says what the chart shows, so it includes the
+  // average, rounded the same way as the average badge (see roundedAverage
+  // in MetricBarChart.tsx).
+  const shownAverage =
+    average === undefined || config.timeLayout
+      ? average
+      : Number(average.toFixed(config.avgDecimals ?? 1));
+  const parts = [
+    goal !== undefined
+      ? `goal ${withUnit(goal)}${goalOutside ? " (outside the y-axis, not shown)" : ""}`
+      : null,
+    shownAverage !== undefined ? `average ${withUnit(shownAverage)}` : null,
+    `y-axis from ${fmt(config.yBottomRaw)} to ${fmt(config.yTopRaw)}`,
+  ].filter((part) => part !== null);
+  const summary = parts.join(", ");
+  const description =
+    `Sample data. ${summary[0].toUpperCase()}${summary.slice(1)}.`;
+
+  return (
+    <section className={css.preview} aria-labelledby={labelId}>
+      <h2 id={labelId} className={clsx(fields.fieldLabel, css.label)}>
+        Chart Preview
+      </h2>
+      <div className={css.card}>
+        <ChartHeading title={name} range={range} />
+        <MetricChart
+          type={config.chartType}
+          metricId={metricId}
+          data={series}
+          goalLine={goal}
+          averageLine={average}
+          title={`${name} chart preview`}
+          description={description}
+          rangeKey={range}
+          config={config}
+          hideDataTable
+        />
+        {/* Always in the DOM, so a screen reader announces the note when
+            it appears as the user types. */}
+        <div role="status">
+          <If condition={goalOutsideRange}>
+            <p className={css.note}>
+              Your goal ({goal !== undefined ? withUnit(goal) : ""}) must be
+              between {goalRange?.min} and {goalRange?.max}.
+            </p>
+          </If>
+          <If condition={goalOutside && !goalOutsideRange}>
+            <p className={css.note}>
+              Your goal ({goal !== undefined ? withUnit(goal) : ""}) is outside
+              the y-axis range, so it won't show on the chart. Widen the y-axis
+              to see it.
+            </p>
+          </If>
+        </div>
+        <TimeRangePicker
+          value={range}
+          onChange={setRange}
+          ariaLabel={`${name} preview time range`}
+        />
+      </div>
+    </section>
+  );
+}

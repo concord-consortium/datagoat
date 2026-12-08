@@ -32,17 +32,18 @@ vi.mock("../../firebase", () => ({ db: {} }));
 vi.mock("../../contexts/AuthContext", () => ({
   useAuth: () => ({ user: { uid: "u1" } }),
 }));
-vi.mock("../../contexts/UserContext", () => ({
-  useUser: () => ({
-    loadState: {
-      status: "loaded",
-      profile: {
-        gender: "male",
-        athleteType: "endurance",
-        competitionTerm: "match",
-      },
+const userMock = vi.hoisted(() => ({
+  loadState: {
+    status: "loaded",
+    profile: {
+      gender: "male",
+      athleteType: "endurance",
+      competitionTerm: "match",
     },
-  }),
+  },
+}));
+vi.mock("../../contexts/UserContext", () => ({
+  useUser: () => ({ loadState: userMock.loadState }),
 }));
 
 import { setDoc } from "firebase/firestore";
@@ -51,6 +52,14 @@ import { MetricOverridesProvider } from "../../contexts/MetricOverridesContext";
 import { HEALTH_METRICS } from "../../metrics/healthMetrics";
 import { ADDABLE_PERFORMANCE } from "../../metrics/addableMetrics";
 import type { MetricOverride } from "../../types/metricOverrides";
+import { getBaseMetricChartConfig } from "../../charts/metricChartConfig";
+import {
+  expectFormOrder,
+  preview,
+  previewChart,
+  previewGoalLine,
+  type FormOrder,
+} from "../../test/editFormHelpers";
 
 const mockedSetDoc = vi.mocked(setDoc);
 
@@ -60,6 +69,27 @@ const availability = HEALTH_METRICS.find((m) => m.id === "availability")!;
 const fortyYardDash = ADDABLE_PERFORMANCE.find((m) => m.id === "fortyYardDash")!;
 const oneRepMaxBench = ADDABLE_PERFORMANCE.find((m) => m.id === "oneRepMaxBench")!;
 const sleepTime = HEALTH_METRICS.find((m) => m.id === "sleepTime")!;
+
+// The form's layout, top to bottom. A reorder only edits this list; no
+// other test depends on field order.
+const OVERRIDE_FORM_ORDER: FormOrder = [
+  ["Name", () => screen.getByLabelText("Name")],
+  ["Goal", () => screen.getByLabelText("Goal")],
+  ["Unit", () => screen.getByLabelText("Unit")],
+  ["Schedule", () => screen.getByLabelText("Schedule")],
+  [
+    "goal guidance",
+    () => screen.getByText(/^As an Endurance athlete, your Lean Mass target/),
+  ],
+  ["Recommended goal", () => screen.getByText(/^Recommended goal:/)],
+  ["Y-axis top", () => screen.getByLabelText(/^Y-axis top/)],
+  ["Y-axis bottom", () => screen.getByLabelText(/^Y-axis bottom/)],
+];
+
+// A time field's boxes, found by the field label that names their group.
+function timeGroup(label: string) {
+  return screen.getByRole("group", { name: label });
+}
 
 function renderForm(metric = leanMass, overrides: MetricOverride[] = []) {
   return render(
@@ -79,10 +109,35 @@ describe("MetricOverrideForm", () => {
     navigateSpy.mockClear();
   });
 
-  it("renders Name and Unit disabled", () => {
+  it("lays out the fields in OVERRIDE_FORM_ORDER", () => {
     renderForm();
-    expect(screen.getByLabelText("Name")).toBeDisabled();
-    expect(screen.getByLabelText("Unit")).toBeDisabled();
+    expectFormOrder(OVERRIDE_FORM_ORDER);
+  });
+
+  it("renders Name and Unit locked (read-only, not disabled)", () => {
+    renderForm();
+    for (const label of ["Name", "Unit"]) {
+      const input = screen.getByLabelText(label) as HTMLInputElement;
+      expect(input.readOnly).toBe(true);
+      expect(input).toHaveAttribute("aria-readonly", "true");
+      expect(input).not.toBeDisabled();
+    }
+  });
+
+  it("describes the Goal field with the recommended goal", () => {
+    renderForm();
+    const recommended = screen.getByText(/^Recommended goal:/);
+    const goal = screen.getByLabelText("Goal");
+    expect(goal).toHaveAttribute("aria-describedby", recommended.id);
+    expect(goal).toHaveAccessibleDescription(recommended.textContent!);
+  });
+
+  it("gives the Goal field no description when there is no recommended goal", () => {
+    // A perf metric has goal-setting text (the profile is loaded) but no
+    // recommended goal.
+    renderForm(oneRepMaxBench);
+    expect(screen.queryByText(/^Recommended goal:/)).toBeNull();
+    expect(screen.getByLabelText("Goal")).not.toHaveAttribute("aria-describedby");
   });
 
   it("leaves Goal and the y-axis fields editable", () => {
@@ -140,8 +195,28 @@ describe("MetricOverrideForm", () => {
       target: { value: "99" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByText(/between 1 and 8/i)).toBeInTheDocument();
+    expect(screen.getByText("Goal must be between 1 and 8.")).toBeInTheDocument();
     expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it("gives the goal range in the preview note for a goal Save rejects", () => {
+    renderForm(hydration);
+    fireEvent.change(screen.getByLabelText("Goal"), {
+      target: { value: "9" },
+    });
+    expect(
+      screen.getByText("Your goal (9) must be between 1 and 8."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Widen the y-axis/)).toBeNull();
+  });
+
+  it("keeps the y-axis advice for a metric with no goal range", () => {
+    renderForm(leanMass);
+    fireEvent.change(screen.getByLabelText("Goal"), {
+      target: { value: "5000" },
+    });
+    expect(screen.getByText(/Widen the y-axis/)).toBeInTheDocument();
+    expect(screen.queryByText(/must be between/)).toBeNull();
   });
 
   it("rejects y-axis top <= bottom for an ascending metric", () => {
@@ -269,8 +344,18 @@ describe("MetricOverrideForm — time metric", () => {
 
   it("renders the goal as a time input (multiple fields) for a time metric", () => {
     renderForm(sleepTime);
-    const goal = screen.getByTestId("mo-goal");
+    const goal = timeGroup("Goal");
     expect(goal.querySelectorAll("input").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("describes each time sub-field of Goal with the recommended goal", () => {
+    renderForm(sleepTime);
+    const recommended = screen.getByText(/^Recommended goal:/);
+    const inputs = within(timeGroup("Goal")).getAllByRole("textbox");
+    expect(inputs.length).toBeGreaterThanOrEqual(2);
+    for (const input of inputs) {
+      expect(input).toHaveAccessibleDescription(recommended.textContent!);
+    }
   });
 
   it("renders the goal as a single number input for a non-time metric", () => {
@@ -280,15 +365,15 @@ describe("MetricOverrideForm — time metric", () => {
 
   it("renders the y-axis bounds as time inputs for a time metric", () => {
     renderForm(sleepTime);
-    const top = screen.getByTestId("mo-ytop");
-    const bottom = screen.getByTestId("mo-ybot");
+    const top = timeGroup("Y-axis top (optional)");
+    const bottom = timeGroup("Y-axis bottom (optional)");
     expect(top.querySelectorAll("input").length).toBeGreaterThanOrEqual(2);
     expect(bottom.querySelectorAll("input").length).toBeGreaterThanOrEqual(2);
   });
 
   it("blocks Save while a time field holds an invalid entry", async () => {
     renderForm(sleepTime);
-    const goal = within(screen.getByTestId("mo-goal"));
+    const goal = within(timeGroup("Goal"));
     // An ambiguous 8.5hr + 40min entry never propagates to goalRaw; the
     // form must refuse to save the stale last-committed value.
     fireEvent.change(goal.getByLabelText("Goal Total Sleep Time min"), {
@@ -305,7 +390,7 @@ describe("MetricOverrideForm — time metric", () => {
 
   it("shows the base y-axis bound as a placeholder on time fields", () => {
     renderForm(sleepTime);
-    const top = within(screen.getByTestId("mo-ytop"));
+    const top = within(timeGroup("Y-axis top (optional)"));
     // The coarsest sub-field's placeholder is the base bound's value, not
     // the unit-label fallback - restoring the default hint time metrics
     // lost.
@@ -320,17 +405,17 @@ describe("MetricOverrideForm — time metric", () => {
     // The three TimeInputs share one metric; the field-label prefix keeps
     // their per-unit inputs distinguishable for screen readers.
     expect(
-      within(screen.getByTestId("mo-goal")).getByLabelText(
+      within(timeGroup("Goal")).getByLabelText(
         "Goal Total Sleep Time hr",
       ),
     ).toBeInTheDocument();
     expect(
-      within(screen.getByTestId("mo-ytop")).getByLabelText(
+      within(timeGroup("Y-axis top (optional)")).getByLabelText(
         "Y-axis top (optional) Total Sleep Time hr",
       ),
     ).toBeInTheDocument();
     expect(
-      within(screen.getByTestId("mo-ybot")).getByLabelText(
+      within(timeGroup("Y-axis bottom (optional)")).getByLabelText(
         "Y-axis bottom (optional) Total Sleep Time hr",
       ),
     ).toBeInTheDocument();
@@ -338,7 +423,7 @@ describe("MetricOverrideForm — time metric", () => {
 
   it("round-trips a 7h30m goal entry to decimal 7.5 on save", async () => {
     renderForm(sleepTime);
-    const goal = within(screen.getByTestId("mo-goal"));
+    const goal = within(timeGroup("Goal"));
     fireEvent.change(goal.getByLabelText("Goal Total Sleep Time hr"), {
       target: { value: "7" },
     });
@@ -409,20 +494,167 @@ describe("MetricOverrideForm — performance metric with seconds-only timePrecis
 
   it("renders fortyYardDash's Goal as a (single-field) time input, not a plain number field", () => {
     renderForm(fortyYardDash);
-    const goal = screen.getByTestId("mo-goal");
+    const goal = timeGroup("Goal");
     expect(goal.querySelector("input")).not.toBeNull();
     expect(goal.querySelector('input[type="number"]')).toBeNull();
   });
 
   it("saves a valid fortyYardDash override via its time input and navigates back", async () => {
     renderForm(fortyYardDash);
-    const goal = within(screen.getByTestId("mo-goal"));
+    const goal = within(timeGroup("Goal"));
     fireEvent.change(goal.getByLabelText("Goal 40-Yard Dash sec"), {
       target: { value: "4.5" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(navigateSpy).toHaveBeenCalledWith("/setup/tracking"),
+    );
+  });
+});
+
+// Each bar's height and tooltip (value and date).
+function bars() {
+  return Array.from(preview().querySelectorAll("rect")).flatMap((r) => {
+    const title = r.querySelector("title");
+    return title ? [`${r.getAttribute("height")} ${title.textContent}`] : [];
+  });
+}
+function setField(label: string | RegExp, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+describe("MetricOverrideForm — chart preview", () => {
+  it("shows the metric's name", () => {
+    renderForm(leanMass);
+    expect(within(preview()).getByText("Lean Mass")).toBeInTheDocument();
+  });
+
+  it("moves the goal line as the goal changes, without changing the bars", () => {
+    renderForm(leanMass);
+    setField("Goal", "40");
+    const y40 = previewGoalLine()!.getAttribute("y1");
+    const barsAt40 = bars();
+    setField("Goal", "60");
+    expect(previewGoalLine()!.getAttribute("y1")).not.toBe(y40);
+    expect(previewChart("Lean Mass")).toHaveAccessibleDescription(/Goal 60 kg,/);
+    // Same heights and values; only the bar colors may change.
+    expect(bars()).toEqual(barsAt40);
+    expect(barsAt40.length).toBe(7);
+  });
+
+  it("removes the goal line when the Goal field is cleared", () => {
+    renderForm(leanMass);
+    expect(previewGoalLine()).not.toBeNull();
+    setField("Goal", "");
+    expect(previewGoalLine()).toBeNull();
+    expect(previewChart("Lean Mass")).not.toHaveAccessibleDescription(/Goal/);
+  });
+
+  it("draws a complete, valid y-axis pair", () => {
+    renderForm(leanMass);
+    setField(/^Y-axis top/, "90");
+    setField(/^Y-axis bottom/, "40");
+    expect(previewChart("Lean Mass")).toHaveAccessibleDescription(
+      /y-axis from 40 to 90\.$/,
+    );
+  });
+
+  it.each([
+    ["half-blank", "90", ""],
+    // A number input drops whitespace-only text, so this reads as blank
+    // here; parseAxisPair's own tests cover the text itself.
+    ["whitespace-only", "90", "  "],
+    ["reversed", "10", "50"],
+  ])("keeps the current y-axis for a %s pair", (_kind, top, bottom) => {
+    renderForm(leanMass);
+    setField(/^Y-axis top/, top);
+    setField(/^Y-axis bottom/, bottom);
+    expect(previewChart("Lean Mass")).toHaveAccessibleDescription(
+      /y-axis from 0 to 100\.$/,
+    );
+  });
+
+  it("hides the goal line while the time Goal holds an invalid entry", () => {
+    renderForm(sleepTime);
+    const goal = within(timeGroup("Goal"));
+    fireEvent.change(goal.getByLabelText("Goal Total Sleep Time hr"), {
+      target: { value: "7" },
+    });
+    fireEvent.change(goal.getByLabelText("Goal Total Sleep Time min"), {
+      target: { value: "30" },
+    });
+    expect(previewGoalLine()).not.toBeNull();
+    // 70 minutes is out of range: the field shows an error and keeps the
+    // last valid goal (7h30m) in the form.
+    fireEvent.change(goal.getByLabelText("Goal Total Sleep Time min"), {
+      target: { value: "70" },
+    });
+    expect(previewGoalLine()).toBeNull();
+    expect(previewChart(sleepTime.name)).not.toHaveAccessibleDescription(/Goal/);
+  });
+
+  it("keeps the current y-axis while a time y-axis field holds an invalid entry", () => {
+    renderForm(sleepTime);
+    const baseDescription = previewChart(sleepTime.name).getAttribute("aria-describedby");
+    const before = document.getElementById(baseDescription!)!.textContent;
+    const top = within(timeGroup("Y-axis top (optional)"));
+    const bottom = within(timeGroup("Y-axis bottom (optional)"));
+    fireEvent.change(top.getByLabelText("Y-axis top (optional) Total Sleep Time hr"), {
+      target: { value: "10" },
+    });
+    fireEvent.change(bottom.getByLabelText("Y-axis bottom (optional) Total Sleep Time hr"), {
+      target: { value: "4" },
+    });
+    expect(previewChart(sleepTime.name)).not.toHaveAccessibleDescription(before!);
+    fireEvent.change(top.getByLabelText("Y-axis top (optional) Total Sleep Time min"), {
+      target: { value: "70" },
+    });
+    expect(previewChart(sleepTime.name)).toHaveAccessibleDescription(before!);
+  });
+
+  // With a saved override, the preview keeps the metric's current axis
+  // while an edit is incomplete, and shows the built-in axis only when
+  // both fields are cleared (Save then removes the override).
+  describe("with a saved y-axis override", () => {
+    const builtIn = getBaseMetricChartConfig("leanMass");
+    const saved = { top: 90, bottom: 40 };
+    const override: MetricOverride = {
+      id: "leanMass",
+      ownerId: "u1",
+      metricId: "leanMass",
+      yTopRaw: saved.top,
+      yBottomRaw: saved.bottom,
+      createdAt: 0,
+      updatedAt: 0,
+    };
+    const builtInAxis = { top: builtIn.yTopRaw, bottom: builtIn.yBottomRaw };
+
+    it.each([
+      ["no edit", "90", "40", saved],
+      ["one bound cleared", "90", "", saved],
+      ["the pair reversed", "40", "90", saved],
+      ["both bounds cleared", "", "", builtInAxis],
+      ["a new valid pair", "80", "20", { top: 80, bottom: 20 }],
+    ])("draws the right axis after %s", (_case, top, bottom, expected) => {
+      renderForm(leanMass, [override]);
+      setField(/^Y-axis top/, top);
+      setField(/^Y-axis bottom/, bottom);
+      const fmt = builtIn.formatValue;
+      const description = document.getElementById(
+        previewChart("Lean Mass").getAttribute("aria-describedby")!,
+      )!.textContent;
+      expect(description).toMatch(
+        new RegExp(`y-axis from ${fmt(expected.bottom)} to ${fmt(expected.top)}\\.$`),
+      );
+    });
+  });
+
+  it("keeps an upside-down axis (Urine Color) the right way around", () => {
+    renderForm(hydration);
+    setField(/^Y-axis top/, "2");
+    setField(/^Y-axis bottom/, "6");
+    expect(previewChart(hydration.name)).toHaveAccessibleDescription(
+      /y-axis from 6 to 2\.$/,
     );
   });
 });

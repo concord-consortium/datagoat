@@ -11,12 +11,14 @@ import {
   lookupGoalLine,
 } from "../../charts/chartSeries";
 import { getBaseMetricChartConfig } from "../../charts/metricChartConfig";
+import { parseAxisPair, parseOptionalNumber } from "../../charts/previewSeries";
 import { getCompTermPlural } from "../../data/competitionTerms";
 import { goalDeterminationText, resolveGoalText } from "../../data/metricGoals";
 import { If } from "../common/If";
 import { TextField } from "../form/TextField";
 import { ScheduleField } from "../form/ScheduleField";
 import { TimeInput } from "../logs/TimeInput";
+import { MetricChartPreview } from "./MetricChartPreview";
 import { resolveTimeLayout } from "../../utils/timeValue";
 import {
   resolveSchedule,
@@ -24,6 +26,7 @@ import {
   type MetricSchedule,
 } from "../../types/metricSchedule";
 import type { MetricDefinition } from "../../metrics/types";
+import fields from "../form/fields.module.css";
 import css from "./CustomMetricForm.module.css";
 
 interface MetricOverrideFormProps {
@@ -33,8 +36,8 @@ interface MetricOverrideFormProps {
 interface OverrideFieldProps {
   metric: MetricDefinition;
   isTime: boolean;
-  // Doubles as the field id (number branch) and testid (time branch);
-  // the time label derives its id as `${id}-label`.
+  // The field id (number branch); the time label derives its id as
+  // `${id}-label`.
   id: string;
   label: string;
   value: string;
@@ -48,6 +51,9 @@ interface OverrideFieldProps {
   secondsDecimals?: number;
   // Time branch only: notified when the in-progress entry's validity flips.
   onErrorChange?: (hasError: boolean) => void;
+  // IDs of the text that describes the field, linked to the input with
+  // aria-describedby.
+  describedBy?: string;
 }
 
 // One labelled editable field for the override form. Time metrics render
@@ -64,12 +70,13 @@ function OverrideField({
   placeholderValue,
   secondsDecimals,
   onErrorChange,
+  describedBy,
 }: OverrideFieldProps) {
   if (isTime) {
     const labelId = `${id}-label`;
     return (
-      <div data-testid={id}>
-        <label className={css.fieldLabel} id={labelId}>
+      <div className={fields.fieldWrap}>
+        <label className={fields.fieldLabel} id={labelId}>
           {label}
         </label>
         <TimeInput
@@ -81,6 +88,7 @@ function OverrideField({
           secondsDecimals={secondsDecimals}
           onErrorChange={onErrorChange}
           labelPrefix={label}
+          describedBy={describedBy}
         />
       </div>
     );
@@ -94,13 +102,14 @@ function OverrideField({
       step="any"
       value={value}
       placeholder={placeholderValue !== undefined ? String(placeholderValue) : undefined}
+      describedBy={describedBy}
       onChange={(e) => onChange(e.target.value)}
     />
   );
 }
 
-// Edit form for a built-in metric: only the goal and the chart y-axis
-// bounds are editable. Everything else is shown disabled / read-only.
+// Edit form for a built-in metric: the goal, schedule, and chart y-axis
+// bounds are editable. Name and Unit are locked (read-only).
 export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
   const navigate = useNavigate();
   const { getOverride, saveOverride } = useMetricOverrides();
@@ -129,6 +138,10 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
         metric.name,
       )
     : null;
+  // The Goal field is described by the recommended goal, which sits
+  // further down the form, so a screen reader reads it when the user
+  // reaches Goal.
+  const recommendedGoalId = "mo-recommended-goal";
 
   // Initial values. Goal is required, so it always shows the current
   // effective goal (override > profile-keyed > static default). Y-axis
@@ -162,6 +175,37 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
   >({});
   const setTimeFieldError = (id: string, hasError: boolean) =>
     setTimeFieldErrors((prev) => ({ ...prev, [id]: hasError }));
+
+  // Chart preview. Sample data comes from the metric's own generator, so
+  // the axis changes how it's drawn, not the values. The y-axis is:
+  // - the built-in axis when both fields are blank (Save then removes the
+  //   override);
+  // - the typed pair when it's complete and keeps the base orientation;
+  // - otherwise the metric's current axis (the saved override, or the
+  //   built-in axis), while the user is part-way through an edit.
+  // A time field with an invalid entry counts as an incomplete edit, so
+  // the preview never shows the last valid value next to an error.
+  const axisTimeError = timeFieldErrors["mo-ytop"] || timeFieldErrors["mo-ybot"];
+  const bothAxisBlank =
+    !axisTimeError && yTopRaw.trim() === "" && yBottomRaw.trim() === "";
+  const savedAxis =
+    existing?.yTopRaw !== undefined && existing.yBottomRaw !== undefined
+      ? { top: existing.yTopRaw, bottom: existing.yBottomRaw }
+      : { top: base.yTopRaw, bottom: base.yBottomRaw };
+  const typedAxis = axisTimeError
+    ? undefined
+    : parseAxisPair(yTopRaw, yBottomRaw, base.yTopRaw > base.yBottomRaw);
+  const previewAxis = bothAxisBlank
+    ? { top: base.yTopRaw, bottom: base.yBottomRaw }
+    : (typedAxis ?? savedAxis);
+  const previewGoal = timeFieldErrors["mo-goal"]
+    ? undefined
+    : parseOptionalNumber(goalRaw);
+  const previewConfig = {
+    ...base,
+    yTopRaw: previewAxis.top,
+    yBottomRaw: previewAxis.bottom,
+  };
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -255,13 +299,27 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
         id="mo-name"
         label="Name"
         value={metric.name}
-        disabled
+        locked
+      />
+      {/* Goal sits right after Name so the athlete sees it's theirs to
+          set. The guidance that explains the goal is above the y-axis
+          fields; the recommended goal describes the field. */}
+      <OverrideField
+        metric={metric}
+        isTime={isTime}
+        id="mo-goal"
+        label="Goal"
+        value={goalRaw}
+        onChange={setGoalRaw}
+        secondsDecimals={base.avgDecimals ?? 2}
+        onErrorChange={(hasError) => setTimeFieldError("mo-goal", hasError)}
+        describedBy={goalText !== null ? recommendedGoalId : undefined}
       />
       <TextField
         id="mo-unit"
         label="Unit"
         value={metric.displayUnit ?? metric.unit}
-        disabled
+        locked
       />
 
       <ScheduleField
@@ -280,19 +338,10 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
         <p className={css.hint}>{determinationText}</p>
       </If>
       <If condition={goalText !== null}>
-        <p className={css.hint}>Recommended goal: {goalText}.</p>
+        <p id={recommendedGoalId} className={css.hint}>
+          Recommended goal: {goalText}.
+        </p>
       </If>
-
-      <OverrideField
-        metric={metric}
-        isTime={isTime}
-        id="mo-goal"
-        label="Goal"
-        value={goalRaw}
-        onChange={setGoalRaw}
-        secondsDecimals={base.avgDecimals ?? 2}
-        onErrorChange={(hasError) => setTimeFieldError("mo-goal", hasError)}
-      />
 
       <div className={css.row}>
         <OverrideField
@@ -318,6 +367,19 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
           onErrorChange={(hasError) => setTimeFieldError("mo-ybot", hasError)}
         />
       </div>
+
+      <MetricChartPreview
+        metricId={metric.id}
+        name={metric.name}
+        config={previewConfig}
+        random={base.random}
+        goal={previewGoal}
+        goalRange={
+          metric.min !== undefined && metric.max !== undefined
+            ? { min: metric.min, max: metric.max }
+            : undefined
+        }
+      />
 
       {error && <p className={css.error}>{error}</p>}
 

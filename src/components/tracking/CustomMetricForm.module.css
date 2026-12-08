@@ -142,11 +142,12 @@
   margin: 0 0 0.75rem 0;
 }
 
+/* Composed with the shared .fieldLabel. Unlike a <label>, a <legend> gets
+   side padding from the browser and is only as wide as its text; match
+   the other field labels. */
 .typeChooserLegend {
-  font-size: 0.875rem;
-  font-weight: 600;
-  margin-bottom: 0.25rem;
-  color: #555;
+  padding: 0;
+  width: 100%;
 }
 
 .typeOption {
@@ -187,6 +188,17 @@
   border-color: rgba(84, 104, 136, 0.45);
 }
 
+/* Lock icon after the "Category" legend on edit. Same size and color as
+   the locked-input lock icon (fields.module.css .fieldLockIcon); the radios
+   aren't a text box, so it can't straddle an input edge. */
+.legendLockIcon {
+  color: var(--subtext);
+  height: 22px;
+  margin-left: 8px;
+  vertical-align: middle;
+  width: 22px;
+}
+
 /* A locked option the metric doesn't use. Matches a disabled text field
    (fields.module.css .fieldInput:disabled). */
 .typeOptionLocked {
@@ -201,14 +213,7 @@
 .levelsBlock {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
   margin-bottom: 18px;
-}
-
-.fieldLabel {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: #555;
 }
 
 .hint {

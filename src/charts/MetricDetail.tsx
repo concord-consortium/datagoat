@@ -1,9 +1,9 @@
 import { useId, useState } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import { MetricChart } from "./MetricChart";
+import { ChartHeading } from "./ChartHeading";
 import {
   TimeRangePicker,
-  rangeLabel,
   rangeDescriptionPhrase,
 } from "../components/dashboard/TimeRangePicker";
 import { TIME_RANGE_DAYS, type TimeRangeKey } from "./timeRanges";
@@ -176,8 +176,7 @@ export function MetricDetail({ type }: MetricDetailProps) {
   return (
     <div className={css.detailScreen}>
       <div className={css.chartSection}>
-        <div className={css.chartTitle}>Your {metric.name}</div>
-        <div className={css.chartDate}>{rangeLabel(range)}</div>
+        <ChartHeading title={`Your ${metric.name}`} range={range} />
         <MetricChart
           type={getMetricChartConfig(metric.id).chartType}
           metricId={metric.id}

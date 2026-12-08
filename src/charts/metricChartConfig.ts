@@ -416,6 +416,17 @@ export function getMetricChartConfig(metricId: string): MetricChartConfig {
   return override ? { ...base, ...override } : base;
 }
 
+// True when `value` is on the y-axis, bounds included. Works for an
+// upside-down axis (yTopRaw below yBottomRaw) too.
+export function isOnAxis(
+  value: number,
+  config: Pick<MetricChartConfig, "yTopRaw" | "yBottomRaw">,
+): boolean {
+  const low = Math.min(config.yTopRaw, config.yBottomRaw);
+  const high = Math.max(config.yTopRaw, config.yBottomRaw);
+  return value >= low && value <= high;
+}
+
 // Build a MetricChartConfig from a user-authored CustomMetricDef.
 // Inseparable percent suffix is folded into formatValue (matching the
 // existing built-in pattern); other units render as the separable

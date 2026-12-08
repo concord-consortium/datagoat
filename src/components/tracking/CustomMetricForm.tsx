@@ -25,6 +25,13 @@ import {
 } from "../../metrics/category";
 import { useMetricOverrides } from "../../contexts/MetricOverridesContext";
 import { MetricOverrideForm } from "./MetricOverrideForm";
+import { MetricChartPreview } from "./MetricChartPreview";
+import { customDefToChartConfig } from "../../charts/metricChartConfig";
+import {
+  parseAxisPair,
+  parseOptionalNumber,
+  previewRandomForCustomNumeric,
+} from "../../charts/previewSeries";
 import { TextField } from "../form/TextField";
 import { SelectField } from "../form/SelectField";
 import { ScheduleField } from "../form/ScheduleField";
@@ -38,7 +45,9 @@ import type {
   CustomMetricInputType,
   CustomMetricLevel,
 } from "../../types/customMetrics";
+import fields from "../form/fields.module.css";
 import css from "./CustomMetricForm.module.css";
+import LockIcon from "@/icons/lock.svg?react";
 
 const NAME_MAX = 128;
 
@@ -98,6 +107,10 @@ function buildPayload(
   trimmedRef: string,
   type: AuthorableCustomMetricType,
 ): Omit<CustomMetricDef, "id" | "ownerId" | "createdAt" | "updatedAt"> {
+  // A blank field is never read as 0. Number("") is 0, so check first.
+  if (draft.avgDecimals.trim() === "") {
+    throw new Error("Decimals is required.");
+  }
   const avgDecimals = Number(draft.avgDecimals);
   if (
     !Number.isInteger(avgDecimals) ||
@@ -108,6 +121,9 @@ function buildPayload(
   }
 
   if (draft.topLevel === "numeric") {
+    if (draft.goalRaw.trim() === "") {
+      throw new Error("Goal is required.");
+    }
     const goalRaw = Number(draft.goalRaw);
     const yTopRaw = Number(draft.yTopRaw);
     const yBottomRaw = Number(draft.yBottomRaw);
@@ -168,10 +184,9 @@ function buildPayload(
     }),
     avgDecimals,
     // For Y/N: goal is greyed and omitted. For Categorical: goal is editable
-    // and meaningful. Empty string defaults to 0; anything that parses to
-    // a non-finite number (NaN, Infinity from `1e500`) is rejected
-    // explicitly so it can't leak through `|| 0` short-circuit logic and
-    // corrupt chart scaling/formatting downstream.
+    // and required. A non-finite number (NaN, Infinity from `1e500`) is
+    // rejected explicitly so it can't corrupt chart scaling/formatting
+    // downstream.
     ...(draft.topLevel === "yn" ? {} : { goalRaw: parseCategoricalGoal(draft.goalRaw) }),
     // Display style is a Categorical-only choice; Y/N is always a radio pair.
     ...(draft.topLevel === "yn" ? {} : { scaleDisplay: draft.scaleDisplay }),
@@ -182,7 +197,9 @@ function buildPayload(
 }
 
 function parseCategoricalGoal(raw: string): number {
-  if (raw.trim() === "") return 0;
+  if (raw.trim() === "") {
+    throw new Error("Goal is required.");
+  }
   const n = Number(raw);
   if (!Number.isFinite(n)) {
     throw new Error("Goal must be a finite number.");
@@ -207,6 +224,60 @@ function canonicalTimeUnit(unit: string | undefined): "hr" | "min" | "sec" {
     default:
       return "min";
   }
+}
+
+// Seeds the preview's sample data for a metric that has no id yet.
+const PREVIEW_NEW_ID = "preview-new";
+
+// What the chart preview draws: the goal and y-axis typed so far, over
+// sample data. Any y-axis pair parseAxisPair rejects falls back to the
+// saved axis (edit) or 0-10 (create), never to a half-typed pair.
+function buildCustomPreview(
+  draft: DraftState,
+  editing: CustomMetricDef | undefined,
+  yRangeDisplay: { top: string; bottom: string },
+  levels: CustomMetricLevel[],
+) {
+  const isNumeric = draft.topLevel === "numeric";
+  const isTime = isNumeric && draft.numericFormat === "time";
+  const axis = parseAxisPair(yRangeDisplay.top, yRangeDisplay.bottom, true) ??
+    (editing
+      ? { top: editing.yTopRaw, bottom: editing.yBottomRaw }
+      : { top: 10, bottom: 0 });
+  const config = customDefToChartConfig({
+    id: editing?.id ?? PREVIEW_NEW_ID,
+    ownerId: "",
+    name: draft.name,
+    metricType: draft.metricType,
+    primitive: isNumeric ? "numeric" : "ordinal",
+    inputType: draft.inputType,
+    unit: isTime ? draft.timeUnit : draft.unit.trim(),
+    timePrecision: isTime ? draft.timePrecision : undefined,
+    yTopRaw: axis.top,
+    yBottomRaw: axis.bottom,
+    avgDecimals: parseOptionalNumber(draft.avgDecimals),
+    levels: isNumeric ? undefined : levels,
+    referenceUrl: "",
+    createdAt: 0,
+    updatedAt: 0,
+  });
+  return {
+    metricId: editing?.id ?? PREVIEW_NEW_ID,
+    name: draft.name.trim() || "New Metric",
+    config,
+    // Numeric customs have no known typical range, so keep the sample
+    // inside the axis. Time samples are not rounded here (see
+    // previewRandomForCustomNumeric). Scale and Y/N sample their level
+    // values.
+    random: isNumeric
+      ? previewRandomForCustomNumeric(
+          config.yBottomRaw,
+          config.yTopRaw,
+          isTime ? undefined : (config.avgDecimals ?? 1),
+        )
+      : config.random,
+    goal: draft.topLevel === "yn" ? undefined : parseOptionalNumber(draft.goalRaw),
+  };
 }
 
 interface DraftState {
@@ -753,12 +824,47 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
         </div>
       </If>
 
+      {/* Goal sits right after Name so the athlete sees it's theirs to
+          set. */}
+      <TextField
+        id="cm-goal"
+        label="Goal"
+        type="number"
+        inputMode="decimal"
+        value={draft.goalRaw}
+        disabled={goalDisabled}
+        onChange={(e) => update("goalRaw", e.target.value)}
+      />
+
+      <TextField
+        id="cm-unit"
+        label="Unit (optional)"
+        value={draft.unit}
+        disabled={unitDisabled}
+        onChange={(e) => update("unit", e.target.value)}
+      />
+
+      <ScheduleField
+        key={scheduleResetCount}
+        idPrefix="cm-schedule"
+        value={draft.schedule}
+        onChange={(s) => {
+          setScheduleTouched(true);
+          update("schedule", s);
+        }}
+      />
+
       <div className={clsx(css.categoryField, editing && css.categoryLocked)}>
         <fieldset
           className={css.typeChooser}
           aria-describedby={editing ? "cm-category-hint" : undefined}
         >
-          <legend className={css.typeChooserLegend}>Category</legend>
+          <legend className={clsx(fields.fieldLabel, css.typeChooserLegend)}>
+            Category
+            <If condition={!!editing}>
+              <LockIcon className={css.legendLockIcon} aria-hidden="true" />
+            </If>
+          </legend>
           {METRIC_CATEGORY_ORDER.map((t) => (
             <label
               key={t}
@@ -787,26 +893,8 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
         </If>
       </div>
 
-      <TextField
-        id="cm-unit"
-        label="Unit (optional)"
-        value={draft.unit}
-        disabled={unitDisabled}
-        onChange={(e) => update("unit", e.target.value)}
-      />
-
-      <ScheduleField
-        key={scheduleResetCount}
-        idPrefix="cm-schedule"
-        value={draft.schedule}
-        onChange={(s) => {
-          setScheduleTouched(true);
-          update("schedule", s);
-        }}
-      />
-
       <fieldset className={css.typeChooser}>
-        <legend className={css.typeChooserLegend}>Type</legend>
+        <legend className={clsx(fields.fieldLabel, css.typeChooserLegend)}>Type</legend>
         <label className={css.typeOption}>
           <input
             type="radio"
@@ -844,7 +932,7 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
 
       <If condition={draft.topLevel === "numeric"}>
         <fieldset className={css.typeChooser}>
-          <legend className={css.typeChooserLegend}>Format</legend>
+          <legend className={clsx(fields.fieldLabel, css.typeChooserLegend)}>Format</legend>
           <label className={css.typeOption}>
             <input
               type="radio"
@@ -910,7 +998,7 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
 
       <If condition={draft.topLevel === "categorical"}>
         <div className={css.levelsBlock}>
-          <label className={css.fieldLabel}>Scale levels</label>
+          <label className={fields.fieldLabel}>Scale levels</label>
           <CustomMetricLevelsEditor
             levels={effectiveLevels}
             onChange={(next) => update("levels", next)}
@@ -930,16 +1018,6 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
           }
         />
       </If>
-
-      <TextField
-        id="cm-goal"
-        label="Goal"
-        type="number"
-        inputMode="decimal"
-        value={draft.goalRaw}
-        disabled={goalDisabled}
-        onChange={(e) => update("goalRaw", e.target.value)}
-      />
 
       <div className={css.row}>
         <TextField
@@ -979,6 +1057,10 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
         inputMode="url"
         value={draft.referenceUrl}
         onChange={(e) => update("referenceUrl", e.target.value)}
+      />
+
+      <MetricChartPreview
+        {...buildCustomPreview(draft, editing, yRangeDisplay, effectiveLevels)}
       />
 
       {error && <p className={css.error}>{error}</p>}

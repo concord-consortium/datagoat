@@ -85,7 +85,7 @@ vi.mock("../../contexts/DataContext", async () => {
   };
 });
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   MemoryRouter,
@@ -103,6 +103,13 @@ import { MetricOverridesProvider } from "../../contexts/MetricOverridesContext";
 import type { CustomMetricDef } from "../../types/customMetrics";
 import { PERFORMANCE_METRICS } from "../../metrics/performanceMetrics";
 import { CustomMetricForm } from "./CustomMetricForm";
+import {
+  expectFormOrder,
+  preview,
+  previewChart,
+  previewGoalLine,
+  type FormOrder,
+} from "../../test/editFormHelpers";
 
 // Probe the current route's pathname into the DOM so a redirect can be
 // asserted by reading testid="loc" rather than spying on history.
@@ -770,6 +777,58 @@ describe("CustomMetricForm — submit shape per top-level type", () => {
     expect(await screen.findByText(/level values must be unique/i)).toBeTruthy();
     expect(mockedSetDoc).not.toHaveBeenCalled();
   });
+
+  it("rejects a blank Goal on a Numeric metric instead of saving 0", async () => {
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    const user = userEvent.setup();
+    renderCreateForm("health");
+    await user.type(screen.getByLabelText(/^metric name$/i), "Push-ups");
+    await user.clear(screen.getByLabelText("Goal"));
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    expect(await screen.findByText("Goal is required.")).toBeInTheDocument();
+    expect(mockedSetDoc).not.toHaveBeenCalled();
+  });
+
+  it("rejects a blank Goal on a Scale metric instead of saving 0", async () => {
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    const user = userEvent.setup();
+    renderCreateForm("health");
+    await user.type(screen.getByLabelText(/^metric name$/i), "Energy");
+    await user.click(screen.getByRole("radio", { name: /scale/i }));
+    const labels = screen.getAllByLabelText(/^label/i);
+    const values = screen.getAllByLabelText(/^value/i);
+    await user.type(labels[0], "Low");
+    await user.type(values[0], "1");
+    await user.type(labels[1], "High");
+    await user.type(values[1], "2");
+    await user.clear(screen.getByLabelText("Goal"));
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    expect(await screen.findByText("Goal is required.")).toBeInTheDocument();
+    expect(mockedSetDoc).not.toHaveBeenCalled();
+  });
+
+  it("saves a Y/N metric when Goal is blank (Y/N has no goal)", async () => {
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    const user = userEvent.setup();
+    renderCreateForm("health");
+    await user.type(screen.getByLabelText(/^metric name$/i), "Stretched");
+    await user.clear(screen.getByLabelText("Goal"));
+    await user.click(screen.getByRole("radio", { name: /y\/n/i }));
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(mockedSetDoc).toHaveBeenCalled());
+    expect(screen.queryByText("Goal is required.")).toBeNull();
+  });
+
+  it("rejects a blank Decimals field instead of saving 0", async () => {
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    const user = userEvent.setup();
+    renderCreateForm("health");
+    await user.type(screen.getByLabelText(/^metric name$/i), "Push-ups");
+    await user.clear(screen.getByLabelText("Decimals"));
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    expect(await screen.findByText("Decimals is required.")).toBeInTheDocument();
+    expect(mockedSetDoc).not.toHaveBeenCalled();
+  });
 });
 
 // Helper: renders the edit form for an existing metric seeded into the
@@ -983,10 +1042,10 @@ describe("CustomMetricForm — edit-mode inference", () => {
 describe("CustomMetricForm (built-in metric gateway)", () => {
   it("renders the override form for a built-in metric id", async () => {
     // leanMass is a built-in health metric — the gateway should route to
-    // MetricOverrideForm, which shows a disabled Name field.
+    // MetricOverrideForm, which shows a locked (read-only) Name field.
     renderAt("/add-metric/health/leanMass");
     const name = await screen.findByLabelText("Name");
-    expect(name).toBeDisabled();
+    expect(name).toHaveAttribute("readonly");
     expect((name as HTMLInputElement).value).toBe("Lean Mass");
   });
 });
@@ -1260,10 +1319,11 @@ describe("CustomMetricForm (performance)", () => {
 
   it("routes a built-in perf metric id (oneRepMaxBench) to MetricOverrideForm", () => {
     renderAt("/add-metric/performance/oneRepMaxBench");
-    // MetricOverrideForm shows Name and Unit disabled. Unit reads the
-    // MetricDefinition.unit ("kg or lbs"), not the chart CONFIG unit.
-    expect(screen.getByLabelText("Name")).toBeDisabled();
-    expect(screen.getByLabelText("Unit")).toBeDisabled();
+    // MetricOverrideForm shows Name and Unit locked (read-only). Unit
+    // reads the MetricDefinition (`displayUnit ?? unit`, here "kg or lbs"),
+    // not the chart CONFIG unit.
+    expect(screen.getByLabelText("Name")).toHaveAttribute("readonly");
+    expect(screen.getByLabelText("Unit")).toHaveAttribute("readonly");
     expect(
       (screen.getByLabelText("Unit") as HTMLInputElement).value,
     ).toBe("kg or lbs");
@@ -1657,5 +1717,195 @@ describe("CustomMetricForm (Add Personal Metric)", () => {
         schedule: { period: "daily" },
       }),
     );
+  });
+});
+
+// The form's layout, top to bottom, for the fields every type shows. A
+// reorder only edits this list; no other test depends on field order.
+const CUSTOM_FORM_ORDER: FormOrder = [
+  ["Metric Name", () => screen.getByLabelText("Metric Name")],
+  ["Goal", () => screen.getByLabelText("Goal")],
+  ["Unit", () => screen.getByLabelText("Unit (optional)")],
+  ["Schedule", () => screen.getByLabelText("Schedule")],
+  ["Category", () => screen.getByRole("group", { name: "Category" })],
+  ["Type", () => screen.getByRole("group", { name: "Type" })],
+  ["Y-axis top", () => screen.getByLabelText("Y-axis top")],
+  ["Y-axis bottom", () => screen.getByLabelText("Y-axis bottom")],
+  ["Decimals", () => screen.getByLabelText("Decimals")],
+  ["Reference URL", () => screen.getByLabelText("Reference URL (optional)")],
+];
+
+
+describe("CustomMetricForm (layout and locks)", () => {
+  const EDITED_METRIC: CustomMetricDef = {
+    id: "c_l",
+    ownerId: "u1",
+    name: "Stretch Minutes",
+    metricType: "health",
+    primitive: "numeric",
+    inputType: "numeric",
+    unit: "min",
+    goalRaw: 15,
+    yTopRaw: 30,
+    yBottomRaw: 0,
+    avgDecimals: 0,
+    referenceUrl: "",
+    createdAt: 0,
+    updatedAt: 0,
+  };
+
+  function categoryLegendLock() {
+    return screen
+      .getByRole("group", { name: "Category" })
+      .querySelector("legend svg");
+  }
+
+  it("lays out the fields in CUSTOM_FORM_ORDER on create", () => {
+    renderAt("/add-metric/health/new");
+    expectFormOrder(CUSTOM_FORM_ORDER);
+  });
+
+  it("lays out the fields in CUSTOM_FORM_ORDER on edit", () => {
+    renderEditForm("health", EDITED_METRIC);
+    expectFormOrder(CUSTOM_FORM_ORDER);
+  });
+
+  it("shows a lock icon by the Category legend on edit", () => {
+    renderEditForm("health", EDITED_METRIC);
+    const lock = categoryLegendLock();
+    expect(lock).not.toBeNull();
+    expect(lock).toHaveAttribute("aria-hidden", "true");
+    // The icon is hidden from screen readers, so the group's name is
+    // still just "Category".
+    expect(screen.getByRole("group", { name: "Category" })).toBeInTheDocument();
+  });
+
+  it("shows no lock icon by the Category legend on create", () => {
+    renderAt("/add-metric/health/new");
+    expect(categoryLegendLock()).toBeNull();
+  });
+});
+
+// The preview's sample values, read from each bar's tooltip ("123.4 on May 5").
+function previewValues() {
+  return Array.from(preview().querySelectorAll("rect > title")).map((t) =>
+    parseFloat(t.textContent ?? ""),
+  );
+}
+
+describe("CustomMetricForm (chart preview)", () => {
+  it("titles a new metric 'New Metric' until a name is typed", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    expect(within(preview()).getByText("New Metric")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Metric Name"), "Stretch Minutes");
+    expect(within(preview()).getByText("Stretch Minutes")).toBeInTheDocument();
+    expect(within(preview()).queryByText("New Metric")).toBeNull();
+  });
+
+  it("keeps Numeric sample values from 40% to 90% of a 0-200 axis", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    await user.clear(screen.getByLabelText("Y-axis top"));
+    await user.type(screen.getByLabelText("Y-axis top"), "200");
+    expect(previewChart()).toHaveAccessibleDescription(/y-axis from 0 to 200\.$/);
+    const values = previewValues();
+    expect(values).toHaveLength(7);
+    for (const v of values) {
+      expect(v).toBeGreaterThanOrEqual(80);
+      expect(v).toBeLessThanOrEqual(180);
+    }
+  });
+
+  it("keeps the fallback axis when the bottom is blank", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    await user.clear(screen.getByLabelText("Y-axis bottom"));
+    await user.clear(screen.getByLabelText("Y-axis top"));
+    await user.type(screen.getByLabelText("Y-axis top"), "200");
+    // Not 0 to 200: a blank bottom isn't read as 0.
+    expect(previewChart()).toHaveAccessibleDescription(/y-axis from 0 to 10\.$/);
+  });
+
+  it("keeps the saved axis on edit when the pair is incomplete", async () => {
+    const user = userEvent.setup();
+    renderEditForm("health", {
+      id: "c_p",
+      ownerId: "u1",
+      name: "Push-ups",
+      metricType: "health",
+      primitive: "numeric",
+      inputType: "numeric",
+      unit: "",
+      goalRaw: 40,
+      yTopRaw: 60,
+      yBottomRaw: 20,
+      avgDecimals: 0,
+      referenceUrl: "",
+      createdAt: 0,
+      updatedAt: 0,
+    });
+    await user.clear(screen.getByLabelText("Y-axis bottom"));
+    expect(previewChart()).toHaveAccessibleDescription(/y-axis from 20 to 60\.$/);
+  });
+
+  it("uses the level range for the axis of a Scale metric", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    await user.click(screen.getByRole("radio", { name: /scale/i }));
+    await user.type(screen.getByLabelText(/^Value for row 1$/i), "1");
+    await user.type(screen.getByLabelText(/^Value for row 2$/i), "9");
+    expect(previewChart()).toHaveAccessibleDescription(/y-axis from 1 to 9\.$/);
+    for (const v of previewValues()) {
+      expect([1, 9]).toContain(v);
+    }
+  });
+
+  it("draws no goal line for a Y/N metric", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    expect(previewGoalLine()).not.toBeNull();
+    await user.click(screen.getByRole("radio", { name: /y\/n/i }));
+    expect(previewGoalLine()).toBeNull();
+    expect(previewChart()).not.toHaveAccessibleDescription(/Goal/);
+  });
+
+  it("draws a Time metric in its time unit, with unrounded samples", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    await user.click(screen.getByRole("radio", { name: /^time$/i }));
+    expect((screen.getByLabelText("Unit") as HTMLSelectElement).value).toBe("min");
+    await user.clear(screen.getByLabelText("Goal"));
+    await user.type(screen.getByLabelText("Goal"), "90");
+    await user.clear(screen.getByLabelText("Y-axis top"));
+    await user.type(screen.getByLabelText("Y-axis top"), "120");
+
+    // Minutes, shown as m:ss.
+    expect(previewChart()).toHaveAccessibleDescription(
+      /^Sample data\. Goal 90:00, average [\d:.]+, y-axis from 0:00 to 120:00\.$/,
+    );
+    // Rounded to Decimals (1 by default), every sample would be a whole
+    // number of tenths of a minute: a multiple of 6 seconds.
+    const seconds = Array.from(preview().querySelectorAll("rect > title")).map(
+      (t) => {
+        const [min, sec] = (t.textContent ?? "").split(" ")[0].split(":");
+        return Number(min) * 60 + Number(sec);
+      },
+    );
+    expect(seconds).toHaveLength(7);
+    expect(seconds.some((s) => Math.abs(s / 6 - Math.round(s / 6)) > 1e-6)).toBe(
+      true,
+    );
+  });
+
+  it("removes the goal line when the Goal field is cleared", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    await user.clear(screen.getByLabelText("Goal"));
+    await user.type(screen.getByLabelText("Goal"), "5");
+    expect(previewChart()).toHaveAccessibleDescription(/Goal 5,/);
+    await user.clear(screen.getByLabelText("Goal"));
+    expect(previewGoalLine()).toBeNull();
+    expect(previewChart()).not.toHaveAccessibleDescription(/Goal/);
   });
 });

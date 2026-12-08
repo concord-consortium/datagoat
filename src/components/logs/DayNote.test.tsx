@@ -108,3 +108,49 @@ describe("DayNote note", () => {
     expect(note.value).toBe("Mine");
   });
 });
+
+describe("DayNote emoji", () => {
+  const emojiSlot = () => screen.getByRole("textbox", { name: "Day emoji" }) as HTMLInputElement;
+
+  it("saves a typed emoji", () => {
+    const { save } = setup();
+    type(emojiSlot(), "🔥");
+    expect(save.mock.calls[0][0]).toStrictEqual({ dayEmoji: "🔥" });
+  });
+
+  it("replaces the current emoji with a newly typed one, wherever the cursor was", () => {
+    const { save } = setup({ dayEmoji: "😀" });
+    type(emojiSlot(), "😀🔥");
+    type(emojiSlot(), "🔥😀");
+    expect(save.mock.calls[0][0]).toStrictEqual({ dayEmoji: "🔥" });
+    expect(save.mock.calls[1][0]).toStrictEqual({ dayEmoji: "🔥" });
+  });
+
+  it("keeps skin tones and flags whole", () => {
+    const { save } = setup();
+    type(emojiSlot(), "👍🏽");
+    type(emojiSlot(), "🇺🇸");
+    expect(save.mock.calls[0][0]).toStrictEqual({ dayEmoji: "👍🏽" });
+    expect(save.mock.calls[1][0]).toStrictEqual({ dayEmoji: "🇺🇸" });
+  });
+
+  it("ignores text that isn't an emoji", () => {
+    const { save } = setup();
+    type(emojiSlot(), "a");
+    expect(save).not.toHaveBeenCalled();
+    expect(emojiSlot().value).toBe("");
+  });
+
+  it("clears the emoji by deleting it or with the clear button", () => {
+    const { save } = setup({ dayEmoji: "😀" });
+    type(emojiSlot(), "");
+    fireEvent.click(screen.getByRole("button", { name: "Clear day emoji" }));
+    expect(save.mock.calls[0][0]).toStrictEqual({ dayEmoji: undefined });
+    expect(save.mock.calls[1][0]).toStrictEqual({ dayEmoji: undefined });
+  });
+
+  it("offers the clear button only when an emoji is set", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "Clear day emoji" })).toBeNull();
+  });
+});

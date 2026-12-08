@@ -19,6 +19,14 @@ function storedNote(draft: string): string | undefined {
   return draft.trim() === "" ? undefined : draft;
 }
 
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+
+// Whole graphemes, so a skin-toned thumb or a flag counts as one emoji.
+function emojisIn(text: string): string[] {
+  const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text);
+  return [...segments].map((s) => s.segment).filter((g) => EMOJI.test(g));
+}
+
 // The note and its Save button, plus the day's emoji. The note keeps a local
 // draft and saves when focus leaves the note block or the component unmounts
 // (the page keys it by date), so nothing typed is lost and nothing is written
@@ -68,6 +76,17 @@ export function DayNote({ entry, save }: DayNoteProps) {
     }
   }, [editing, draft]);
 
+  // The slot holds one emoji, so a new one arrives next to the current one;
+  // keep whichever is new.
+  function onEmojiChange(text: string) {
+    if (text === "") {
+      if (entry.dayEmoji !== undefined) save({ dayEmoji: undefined });
+      return;
+    }
+    const picked = emojisIn(text).find((g) => g !== entry.dayEmoji);
+    if (picked) save({ dayEmoji: picked });
+  }
+
   function onBlur(e: FocusEvent<HTMLDivElement>) {
     if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
     commit();
@@ -80,6 +99,28 @@ export function DayNote({ entry, save }: DayNoteProps) {
         <label id={labelId} htmlFor={noteId} className={css.label}>
           Notes
         </label>
+        <input
+          type="text"
+          className={css.emoji}
+          aria-label="Day emoji"
+          placeholder="🙂"
+          value={entry.dayEmoji ?? ""}
+          onChange={(e) => onEmojiChange(e.target.value)}
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="done"
+        />
+        <If condition={entry.dayEmoji !== undefined}>
+          <button
+            type="button"
+            className={css.clearEmoji}
+            aria-label="Clear day emoji"
+            onClick={() => save({ dayEmoji: undefined })}
+          >
+            ×
+          </button>
+        </If>
       </div>
       <div className={css.noteBlock} onFocus={() => setEditing(true)} onBlur={onBlur}>
         <div className={clsx(css.noteFrame, !editing && css.collapsed, overflowing && css.overflowing)}>

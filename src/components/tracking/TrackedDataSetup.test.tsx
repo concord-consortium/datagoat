@@ -66,8 +66,7 @@ function customDef(
 }
 
 // A loaded-profile load state whose tracked-health list is exactly the
-// given ids. Used to render a custom metric in the *tracked* state so
-// its edit icon shows.
+// given ids.
 function loadedProfileTracking(trackedHealthMetrics: string[]): ProfileLoadState {
   return {
     status: "loaded",
@@ -173,7 +172,6 @@ describe("TrackedDataSetup — custom-metric integration", () => {
   });
 
   it("gives tracked custom rows an edit-icon link to the create/edit form", () => {
-    // The custom metric must be tracked (checked) for its edit icon to render.
     userMock.loadState = loadedProfileTracking(["c_w"]);
     renderWith([customDef("c_w", "Stretch Time", "health")]);
     const editLink = screen.getByRole("link", { name: /edit stretch time/i });
@@ -181,13 +179,16 @@ describe("TrackedDataSetup — custom-metric integration", () => {
     expect(editLink.querySelector("svg")).not.toBeNull();
   });
 
-  it("does not give an untracked custom row an edit-icon link", () => {
+  it("gives untracked custom rows an edit-icon link too", () => {
     // Missing profile -> only built-in defaults are tracked, so the
-    // seeded custom metric is untracked and gets no edit icon.
+    // seeded custom metric is untracked.
     renderWith([customDef("c_w", "Stretch Time", "health")]);
     expect(
-      screen.queryByRole("link", { name: /edit stretch time/i }),
-    ).toBeNull();
+      screen.getByRole("checkbox", { name: /stretch time/i }),
+    ).not.toBeChecked();
+    expect(
+      screen.getByRole("link", { name: /edit stretch time/i }),
+    ).toHaveAttribute("href", "/add-metric/health/c_w");
   });
 
   it("renders an info link to MetricDetail for custom rows (parallel to built-ins)", () => {

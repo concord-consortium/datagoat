@@ -107,6 +107,10 @@ function buildPayload(
   trimmedRef: string,
   type: AuthorableCustomMetricType,
 ): Omit<CustomMetricDef, "id" | "ownerId" | "createdAt" | "updatedAt"> {
+  // A blank field is never read as 0. Number("") is 0, so check first.
+  if (draft.avgDecimals.trim() === "") {
+    throw new Error("Decimals is required.");
+  }
   const avgDecimals = Number(draft.avgDecimals);
   if (
     !Number.isInteger(avgDecimals) ||
@@ -117,6 +121,9 @@ function buildPayload(
   }
 
   if (draft.topLevel === "numeric") {
+    if (draft.goalRaw.trim() === "") {
+      throw new Error("Goal is required.");
+    }
     const goalRaw = Number(draft.goalRaw);
     const yTopRaw = Number(draft.yTopRaw);
     const yBottomRaw = Number(draft.yBottomRaw);
@@ -177,10 +184,9 @@ function buildPayload(
     }),
     avgDecimals,
     // For Y/N: goal is greyed and omitted. For Categorical: goal is editable
-    // and meaningful. Empty string defaults to 0; anything that parses to
-    // a non-finite number (NaN, Infinity from `1e500`) is rejected
-    // explicitly so it can't leak through `|| 0` short-circuit logic and
-    // corrupt chart scaling/formatting downstream.
+    // and required. A non-finite number (NaN, Infinity from `1e500`) is
+    // rejected explicitly so it can't corrupt chart scaling/formatting
+    // downstream.
     ...(draft.topLevel === "yn" ? {} : { goalRaw: parseCategoricalGoal(draft.goalRaw) }),
     // Display style is a Categorical-only choice; Y/N is always a radio pair.
     ...(draft.topLevel === "yn" ? {} : { scaleDisplay: draft.scaleDisplay }),
@@ -191,7 +197,9 @@ function buildPayload(
 }
 
 function parseCategoricalGoal(raw: string): number {
-  if (raw.trim() === "") return 0;
+  if (raw.trim() === "") {
+    throw new Error("Goal is required.");
+  }
   const n = Number(raw);
   if (!Number.isFinite(n)) {
     throw new Error("Goal must be a finite number.");

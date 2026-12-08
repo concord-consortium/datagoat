@@ -777,6 +777,58 @@ describe("CustomMetricForm — submit shape per top-level type", () => {
     expect(await screen.findByText(/level values must be unique/i)).toBeTruthy();
     expect(mockedSetDoc).not.toHaveBeenCalled();
   });
+
+  it("rejects a blank Goal on a Numeric metric instead of saving 0", async () => {
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    const user = userEvent.setup();
+    renderCreateForm("health");
+    await user.type(screen.getByLabelText(/^metric name$/i), "Push-ups");
+    await user.clear(screen.getByLabelText("Goal"));
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    expect(await screen.findByText("Goal is required.")).toBeInTheDocument();
+    expect(mockedSetDoc).not.toHaveBeenCalled();
+  });
+
+  it("rejects a blank Goal on a Scale metric instead of saving 0", async () => {
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    const user = userEvent.setup();
+    renderCreateForm("health");
+    await user.type(screen.getByLabelText(/^metric name$/i), "Energy");
+    await user.click(screen.getByRole("radio", { name: /scale/i }));
+    const labels = screen.getAllByLabelText(/^label/i);
+    const values = screen.getAllByLabelText(/^value/i);
+    await user.type(labels[0], "Low");
+    await user.type(values[0], "1");
+    await user.type(labels[1], "High");
+    await user.type(values[1], "2");
+    await user.clear(screen.getByLabelText("Goal"));
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    expect(await screen.findByText("Goal is required.")).toBeInTheDocument();
+    expect(mockedSetDoc).not.toHaveBeenCalled();
+  });
+
+  it("saves a Y/N metric when Goal is blank (Y/N has no goal)", async () => {
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    const user = userEvent.setup();
+    renderCreateForm("health");
+    await user.type(screen.getByLabelText(/^metric name$/i), "Stretched");
+    await user.clear(screen.getByLabelText("Goal"));
+    await user.click(screen.getByRole("radio", { name: /y\/n/i }));
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(mockedSetDoc).toHaveBeenCalled());
+    expect(screen.queryByText("Goal is required.")).toBeNull();
+  });
+
+  it("rejects a blank Decimals field instead of saving 0", async () => {
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    const user = userEvent.setup();
+    renderCreateForm("health");
+    await user.type(screen.getByLabelText(/^metric name$/i), "Push-ups");
+    await user.clear(screen.getByLabelText("Decimals"));
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    expect(await screen.findByText("Decimals is required.")).toBeInTheDocument();
+    expect(mockedSetDoc).not.toHaveBeenCalled();
+  });
 });
 
 // Helper: renders the edit form for an existing metric seeded into the

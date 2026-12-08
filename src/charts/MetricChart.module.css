@@ -17,6 +17,20 @@
   background: var(--surface2);
 }
 
+.plotLink {
+  display: block;
+  cursor: pointer;
+}
+
+.plotLink:hover {
+  filter: brightness(1.2);
+}
+
+.plotLink:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 /* Loading skeleton fills the chart area while DataContext resolves. */
 .skeletonRect {
   fill: var(--surface);

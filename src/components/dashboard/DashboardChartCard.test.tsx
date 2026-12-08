@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, within } from "@testing-library/react";
+import { render as rtlRender, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 
 import type { ProfileLoadState, UserProfile } from "../../types/profile";
 import { isoAtDaysAgo } from "../../utils/dates";
@@ -74,7 +75,7 @@ function setProfile(partial: Partial<UserProfile>) {
   };
 }
 
-import { useState, type ComponentProps } from "react";
+import { useState, type ComponentProps, type ReactElement } from "react";
 import CustomMetricIcon from "@/icons/custom-metric.svg?react";
 import { DashboardChartCard } from "./DashboardChartCard";
 
@@ -89,6 +90,9 @@ function Card({
   const [id, setId] = useState(initialMetric ?? props.tracked[0]?.id ?? "");
   return <DashboardChartCard {...props} selectedMetricId={id} onSelect={setId} />;
 }
+
+// The plot is a link, so the card needs a router.
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 function getSelect(container: HTMLElement): HTMLSelectElement {
   const select = container.querySelector("select");
@@ -416,6 +420,37 @@ describe("DashboardChartCard - metric pick and range", () => {
     );
     const labels = Array.from(getSelect(container).options).map((o) => o.textContent);
     expect(labels).toEqual(["Urine Color", expect.stringMatching(/Goals/)]);
+  });
+
+  it("links the plot to logging the selected metric, and follows the picker", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <Card
+        tracked={trackedOf("health", ["hydration", "sleepTime"])}
+        healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
+      />,
+    );
+    const link = () => within(container).getByRole("link");
+    expect(link().getAttribute("href")).toBe("/log?metric=hydration");
+    expect(link().getAttribute("aria-label")).toBe("Log Urine Color data");
+    await user.selectOptions(getSelect(container), "sleepTime");
+    expect(link().getAttribute("href")).toBe("/log?metric=sleepTime");
+  });
+
+  it("keeps the picker and Show data toggle outside the link", () => {
+    const { container } = render(
+      <Card
+        tracked={trackedOf("health", ["hydration"])}
+        healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
+      />,
+    );
+    const link = within(container).getByRole("link");
+    expect(link.contains(getSelect(container))).toBe(false);
+    expect(link.contains(within(container).getByRole("button", { name: "Show data" }))).toBe(false);
   });
 
   it("reports a pick to the parent through onSelect", async () => {

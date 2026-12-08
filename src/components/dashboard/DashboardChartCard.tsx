@@ -167,6 +167,8 @@ export function DashboardChartCard({
         description={description}
         rangeKey={range}
         loading={loading}
+        href={`/log?metric=${encodeURIComponent(metric.id)}`}
+        linkLabel={`Log ${metric.name} data`}
       />
       <TimeRangePicker
         value={range}

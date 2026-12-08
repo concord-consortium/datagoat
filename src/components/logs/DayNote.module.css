@@ -1,12 +1,140 @@
-.dayNote {}
-.header {}
-.label {}
-.noteBlock {}
-.noteFrame {}
-.collapsed {}
-.overflowing {}
-.note {}
-.counter {}
-.save {}
-.emoji {}
-.clearEmoji {}
+.dayNote {
+  margin-bottom: 16px;
+}
+
+/* Lines up with the accordion headers below, which pad their label 8px. */
+.header {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 8px;
+}
+
+/* Same type as the section headers (accordion .toggle + LogSection .header). */
+.label {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.emoji {
+  appearance: none;
+  background: var(--surface2);
+  border: 1.5px solid #546888;
+  border-radius: 6px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 22px;
+  height: 44px;
+  padding: 0;
+  text-align: center;
+  width: 44px;
+}
+.emoji:placeholder-shown {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.emoji:hover {
+  border-color: var(--accent);
+}
+.emoji:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.clearEmoji {
+  appearance: none;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: var(--subtext);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 22px;
+  height: 44px;
+  line-height: 1;
+  width: 44px;
+}
+.clearEmoji:hover {
+  color: var(--accent);
+}
+.clearEmoji:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.noteBlock {
+  display: flex;
+  flex-direction: column;
+}
+
+.noteFrame {
+  position: relative;
+}
+
+.note {
+  display: block;
+  line-height: 1.4;
+  resize: none;
+}
+
+/* Two lines when not editing. Keyed on the component's editing state, not
+   :focus, so the note stays open while focus is on Save. 14px top + 14px
+   bottom padding and 1.5px borders come from fields.fieldInput. */
+.collapsed .note {
+  max-height: calc(2 * 1.4em + 31px);
+  overflow: hidden;
+}
+
+/* Fades cut-off text without fading the border (a mask would). */
+.overflowing::after {
+  background: linear-gradient(to bottom, transparent, var(--surface2));
+  border-radius: 0 0 6px 6px;
+  bottom: 1.5px;
+  content: "";
+  height: 1.4em;
+  left: 1.5px;
+  pointer-events: none;
+  position: absolute;
+  right: 1.5px;
+}
+
+.counter {
+  color: var(--subtext);
+  font-family: var(--font-body);
+  font-size: 14px;
+  margin: 6px 0 0;
+  text-align: right;
+}
+
+.save {
+  align-self: flex-end;
+  appearance: none;
+  background: var(--accent);
+  border: none;
+  border-radius: 6px;
+  color: #080A0E;
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  margin-top: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  text-transform: uppercase;
+  transition: filter var(--dur-quick) var(--ease-default);
+}
+.save:hover {
+  filter: brightness(1.1);
+}
+.save:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MetricChartPreview } from "./MetricChartPreview";
 import { getBaseMetricChartConfig } from "../../charts/metricChartConfig";
 import { computeAverage } from "../../charts/chartSeries";
@@ -95,6 +95,19 @@ describe("MetricChartPreview", () => {
     expect(
       within(region).getByRole("group", { name: "Sleep Efficiency preview time range" }),
     ).toBeInTheDocument();
+  });
+
+  it("redraws the sample data and the date line for another time range", () => {
+    const region = renderPreview(85);
+    const bars = () => region.querySelectorAll("rect > title");
+    expect(bars()).toHaveLength(7);
+    expect(within(region).getByText("Last 7 days")).toBeInTheDocument();
+
+    fireEvent.click(within(region).getByRole("button", { name: /^2w/ }));
+
+    expect(bars()).toHaveLength(14);
+    expect(within(region).getByText("Last 2 weeks")).toBeInTheDocument();
+    expect(within(region).queryByText("Last 7 days")).toBeNull();
   });
 
   it.each([

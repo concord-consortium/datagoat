@@ -1818,6 +1818,34 @@ describe("CustomMetricForm (chart preview)", () => {
     expect(previewChart()).not.toHaveAccessibleDescription(/Goal/);
   });
 
+  it("draws a Time metric in its time unit, with unrounded samples", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    await user.click(screen.getByRole("radio", { name: /^time$/i }));
+    expect((screen.getByLabelText("Unit") as HTMLSelectElement).value).toBe("min");
+    await user.clear(screen.getByLabelText("Goal"));
+    await user.type(screen.getByLabelText("Goal"), "90");
+    await user.clear(screen.getByLabelText("Y-axis top"));
+    await user.type(screen.getByLabelText("Y-axis top"), "120");
+
+    // Minutes, shown as m:ss.
+    expect(previewChart()).toHaveAccessibleDescription(
+      /^Sample data\. Goal 90:00, average [\d:.]+, y-axis from 0:00 to 120:00\.$/,
+    );
+    // Rounded to Decimals (1 by default), every sample would be a whole
+    // number of tenths of a minute: a multiple of 6 seconds.
+    const seconds = Array.from(preview().querySelectorAll("rect > title")).map(
+      (t) => {
+        const [min, sec] = (t.textContent ?? "").split(" ")[0].split(":");
+        return Number(min) * 60 + Number(sec);
+      },
+    );
+    expect(seconds).toHaveLength(7);
+    expect(seconds.some((s) => Math.abs(s / 6 - Math.round(s / 6)) > 1e-6)).toBe(
+      true,
+    );
+  });
+
   it("removes the goal line when the Goal field is cleared", async () => {
     const user = userEvent.setup();
     renderAt("/add-metric/health/new");

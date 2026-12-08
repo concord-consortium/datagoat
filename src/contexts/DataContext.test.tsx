@@ -987,6 +987,26 @@ describe("DataContext reconciliation against onSnapshot", () => {
     );
     expect(entry?.hydration).toBe(5);
   });
+
+  it("drops a confirmed day note from the overlay so a later server change shows", () => {
+    const { result } = renderHook(() => useData(), { wrapper });
+    driveLoaded(result, "u1");
+    act(() => {
+      result.current.setHealthEntry(HEALTH_DATE, { note: "Felt strong" });
+    });
+    const path = `users/u1/healthEntries/${HEALTH_DATE}`;
+    emit(latestSub(state.healthSubs), [
+      { path, data: { version: 1, date: HEALTH_DATE, availability: {}, note: "Felt strong" } },
+    ]);
+    // Another device clears the note. A pending entry that was never
+    // reconciled would keep overlaying the old text.
+    emit(latestSub(state.healthSubs), [
+      { path, data: { version: 1, date: HEALTH_DATE, availability: {} } },
+    ]);
+    if (result.current.health.status !== "loaded") throw new Error("expected loaded");
+    const entry = result.current.health.entries.find((e) => e.date === HEALTH_DATE);
+    expect(entry?.note).toBeUndefined();
+  });
 });
 
 describe("DataContext deleteField sentinels (DGT-53)", () => {
@@ -1111,6 +1131,30 @@ describe("DataContext deleteField sentinels (DGT-53)", () => {
     const payload = state.setDoc.mock.calls[0][1] as Record<string, unknown>;
     const customs = payload.customMetrics as Record<string, unknown>;
     expect(customs.c_stretch).toBeInstanceOf(DeleteFieldSentinel);
+  });
+
+  it("writes a day note and emoji, and deletes them when cleared", () => {
+    const { result } = renderHook(() => useData(), { wrapper });
+    driveLoaded(result, "u1");
+
+    act(() => {
+      result.current.setHealthEntry(HEALTH_DATE, { note: "Felt strong", dayEmoji: "🔥" });
+    });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(state.setDoc.mock.calls[0][1]).toMatchObject({ note: "Felt strong", dayEmoji: "🔥" });
+    state.setDoc.mockClear();
+
+    act(() => {
+      result.current.setHealthEntry(HEALTH_DATE, { note: undefined, dayEmoji: undefined });
+    });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    const payload = state.setDoc.mock.calls[0][1] as Record<string, unknown>;
+    expect(payload.note).toBeInstanceOf(DeleteFieldSentinel);
+    expect(payload.dayEmoji).toBeInstanceOf(DeleteFieldSentinel);
   });
 });
 

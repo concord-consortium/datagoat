@@ -248,7 +248,8 @@ function buildCustomPreview(
     id: editing?.id ?? PREVIEW_NEW_ID,
     ownerId: "",
     name: draft.name,
-    metricType: draft.metricType,
+    // The preview doesn't use the category.
+    metricType: draft.metricType ?? "health",
     primitive: isNumeric ? "numeric" : "ordinal",
     inputType: draft.inputType,
     unit: isTime ? draft.timeUnit : draft.unit.trim(),
@@ -281,8 +282,9 @@ function buildCustomPreview(
 }
 
 interface DraftState {
-  // Fixed after creation; see metrics/category.ts.
-  metricType: AuthorableCustomMetricType;
+  // Fixed after creation; see metrics/category.ts. null only on a new
+  // metric before the user picks one: there is no default category.
+  metricType: AuthorableCustomMetricType | null;
   topLevel: TopLevelKind;
   name: string;
   inputType: CustomMetricInputType;
@@ -321,10 +323,9 @@ function defaultScheduleForType(
 }
 
 // Schedule and metricType are omitted here: every construction site
-// supplies them explicitly (new metrics via initialType and
-// defaultScheduleForType(initialType), edits via the saved metric), so a
-// literal here would be dead and could contradict defaultScheduleForType
-// for non-health types.
+// supplies them explicitly (new metrics start with no category and the
+// Wellness schedule, edits use the saved metric), so a literal here
+// would be dead.
 const EMPTY_DRAFT: Omit<DraftState, "schedule" | "metricType"> = {
   topLevel: "numeric",
   name: "",
@@ -356,9 +357,9 @@ export function CustomMetricForm() {
   const { loading: overridesLoading } = useMetricOverrides();
   const { health, performance, competition } = useData();
 
-  // /add-metric/new (the "Add Personal Metric" button) has no :type. It
-  // opens the create form with Wellness (health) picked; the user can
-  // change the category in the form.
+  // /add-metric/new (the "Add Personal Metric" button) has no :type, so
+  // treat it as "health" to pass the check below. The create form starts
+  // with no category picked, whatever the route's :type.
   const routeType =
     type === undefined && metricId === undefined ? "health" : type;
 
@@ -421,7 +422,7 @@ export function CustomMetricForm() {
     ) {
       return <p className={css.loading}>Loading…</p>;
     }
-    return <CustomMetricFormBody initialType={routeType} editing={editing} />;
+    return <CustomMetricFormBody editing={editing} />;
   }
 
   // Create path. Gate on the custom-metric snapshot the same way the edit
@@ -435,16 +436,14 @@ export function CustomMetricForm() {
   if (loading) {
     return <p className={css.loading}>Loading…</p>;
   }
-  return <CustomMetricFormBody initialType={routeType} editing={undefined} />;
+  return <CustomMetricFormBody editing={undefined} />;
 }
 
 interface BodyProps {
-  // The route's category. Only the starting value of draft.metricType.
-  initialType: AuthorableCustomMetricType;
   editing: CustomMetricDef | undefined;
 }
 
-function CustomMetricFormBody({ initialType, editing }: BodyProps) {
+function CustomMetricFormBody({ editing }: BodyProps) {
   const navigate = useNavigate();
   const { metrics, addMetric, updateMetric, deleteMetric } = useCustomMetrics();
   const { health, performance, competition } = useData();
@@ -460,8 +459,9 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
     if (!editing) {
       return {
         ...EMPTY_DRAFT,
-        metricType: initialType,
-        schedule: defaultScheduleForType(initialType),
+        metricType: null,
+        // Until a category is picked, start with Wellness's schedule.
+        schedule: defaultScheduleForType("health"),
       };
     }
     const topLevel = inferTopLevel(editing);
@@ -593,6 +593,12 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
     if (isDuplicateName) {
       return;
     }
+    // An edit never changes the category, even if the draft somehow did.
+    const category = editing ? editing.metricType : draft.metricType;
+    if (!category) {
+      setError("Choose a category before saving.");
+      return;
+    }
     const referenceUrl = draft.referenceUrl.trim();
     if (referenceUrl) {
       // Two-step validation:
@@ -622,13 +628,7 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
 
     let payload: Omit<CustomMetricDef, "id" | "ownerId" | "createdAt" | "updatedAt">;
     try {
-      // An edit never changes the category, even if the draft somehow did.
-      payload = buildPayload(
-        draft,
-        trimmed,
-        referenceUrl,
-        editing ? editing.metricType : draft.metricType,
-      );
+      payload = buildPayload(draft, trimmed, referenceUrl, category);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Invalid form.");
       return;
@@ -702,7 +702,6 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
         // the user can check it. So a failure is only logged.
         const profile =
           loadState.status === "loaded" ? loadState.profile : null;
-        const category = draft.metricType;
         const builtIns =
           category === "health"
             ? HEALTH_METRICS

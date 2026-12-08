@@ -93,28 +93,30 @@ export function DayNote({ entry, save }: DayNoteProps) {
         <label id={labelId} htmlFor={noteId} className={css.label}>
           Notes
         </label>
-        <input
-          type="text"
-          className={css.emoji}
-          aria-label="Day emoji"
-          placeholder="🙂"
-          value={entry.dayEmoji ?? ""}
-          onChange={(e) => onEmojiChange(e.target.value)}
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          enterKeyHint="done"
-        />
-        <If condition={entry.dayEmoji !== undefined}>
-          <button
-            type="button"
-            className={css.clearEmoji}
-            aria-label="Clear day emoji"
-            onClick={() => save({ dayEmoji: undefined })}
-          >
-            ×
-          </button>
-        </If>
+        <span className={css.emojiSlot}>
+          <input
+            type="text"
+            className={css.emoji}
+            aria-label="Day emoji"
+            placeholder="🙂"
+            value={entry.dayEmoji ?? ""}
+            onChange={(e) => onEmojiChange(e.target.value)}
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="done"
+          />
+          <If condition={entry.dayEmoji !== undefined}>
+            <button
+              type="button"
+              className={css.clearEmoji}
+              aria-label="Clear day emoji"
+              onClick={() => save({ dayEmoji: undefined })}
+            >
+              ×
+            </button>
+          </If>
+        </span>
       </div>
       <div className={css.noteBlock} onFocus={() => setEditing(true)} onBlur={onBlur}>
         <div className={clsx(css.noteFrame, !editing && css.collapsed, overflowing && css.overflowing)}>

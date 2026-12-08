@@ -857,7 +857,7 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
       <div className={clsx(css.categoryField, editing && css.categoryLocked)}>
         <fieldset
           className={css.typeChooser}
-          aria-describedby={editing ? "cm-category-hint" : undefined}
+          aria-describedby="cm-category-hint"
         >
           <legend className={clsx(fields.fieldLabel, css.typeChooserLegend)}>
             Category
@@ -886,11 +886,9 @@ function CustomMetricFormBody({ initialType, editing }: BodyProps) {
             </label>
           ))}
         </fieldset>
-        <If condition={!!editing}>
-          <p id="cm-category-hint" className={css.categoryHint}>
-            Can't be changed after the metric is created.
-          </p>
-        </If>
+        <p id="cm-category-hint" className={css.categoryHint}>
+          Can't be changed once metric is saved.
+        </p>
       </div>
 
       <fieldset className={css.typeChooser}>

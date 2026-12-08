@@ -1504,9 +1504,7 @@ describe("CustomMetricForm (category)", () => {
       expect(categoryRadio(label).disabled).toBe(true);
     }
     expect(categoryRadio("Competition").checked).toBe(true);
-    const hint = screen.getByText(
-      "Can't be changed after the metric is created.",
-    );
+    const hint = screen.getByText("Can't be changed once metric is saved.");
     expect(screen.getByRole("group", { name: "Category" })).toHaveAttribute(
       "aria-describedby",
       hint.id,
@@ -1519,6 +1517,15 @@ describe("CustomMetricForm (category)", () => {
     expect(label("Wellness").className).toMatch(/typeOptionLocked/);
     expect(label("Performance").className).toMatch(/typeOptionLocked/);
     expect(label("Competition").className).not.toMatch(/typeOptionLocked/);
+  });
+
+  it("shows the category hint on create", () => {
+    renderAt("/add-metric/new");
+    const hint = screen.getByText("Can't be changed once metric is saved.");
+    expect(screen.getByRole("group", { name: "Category" })).toHaveAttribute(
+      "aria-describedby",
+      hint.id,
+    );
   });
 
   it("does not mark any option as locked on create", () => {

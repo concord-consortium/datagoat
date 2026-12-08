@@ -149,6 +149,15 @@ describe("DayNote emoji", () => {
     expect(save.mock.calls[1][0]).toStrictEqual({ dayEmoji: undefined });
   });
 
+  it("says how to reach the emoji keyboard while the box has focus", () => {
+    setup();
+    expect(emojiSlot()).not.toHaveAccessibleDescription();
+    focus(emojiSlot());
+    expect(emojiSlot()).toHaveAccessibleDescription(/emoji/i);
+    blur(emojiSlot());
+    expect(emojiSlot()).not.toHaveAccessibleDescription();
+  });
+
   it("offers the clear button only when an emoji is set", () => {
     setup();
     expect(screen.queryByRole("button", { name: "Clear day emoji" })).toBeNull();

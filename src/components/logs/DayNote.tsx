@@ -21,16 +21,26 @@ function emojisIn(text: string): string[] {
   return [...segments].map((s) => s.segment).filter((g) => EMOJI.test(g));
 }
 
+// Browsers can't open the emoji keyboard for the student, so say how to reach it.
+function emojiHint(): string {
+  if (window.matchMedia("(pointer: coarse)").matches) return "Switch to your keyboard's emoji pane";
+  if (/Mac/.test(navigator.platform)) return "Press Control+Command+Space for emoji";
+  if (/Win/.test(navigator.platform)) return "Press Windows+. for emoji";
+  return "Use your keyboard's emoji picker";
+}
+
 // The note keeps a local draft and saves it when focus leaves the note block
 // or the component unmounts (the page keys it by date), so nothing typed is
 // lost and nothing is written per keystroke.
 export function DayNote({ entry, save }: DayNoteProps) {
   const noteId = useId();
   const labelId = useId();
+  const hintId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState(entry.note ?? "");
   const [editing, setEditing] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
+  const [choosingEmoji, setChoosingEmoji] = useState(false);
 
   // Read by the unmount save, which must see the latest values.
   const draftRef = useRef(draft);
@@ -98,9 +108,12 @@ export function DayNote({ entry, save }: DayNoteProps) {
             type="text"
             className={css.emoji}
             aria-label="Day emoji"
+            aria-describedby={choosingEmoji ? hintId : undefined}
             placeholder="🙂"
             value={entry.dayEmoji ?? ""}
             onChange={(e) => onEmojiChange(e.target.value)}
+            onFocus={() => setChoosingEmoji(true)}
+            onBlur={() => setChoosingEmoji(false)}
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
@@ -118,6 +131,11 @@ export function DayNote({ entry, save }: DayNoteProps) {
           </If>
         </span>
       </div>
+      <If condition={choosingEmoji}>
+        <p id={hintId} className={css.emojiHint}>
+          {emojiHint()}
+        </p>
+      </If>
       <div className={css.noteBlock} onFocus={() => setEditing(true)} onBlur={onBlur}>
         <div className={clsx(css.noteFrame, !editing && css.collapsed, overflowing && css.overflowing)}>
           <textarea

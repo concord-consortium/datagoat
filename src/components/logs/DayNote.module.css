@@ -93,6 +93,13 @@
   outline-offset: 2px;
 }
 
+.emojiHint {
+  color: var(--subtext);
+  font-family: var(--font-body);
+  font-size: 14px;
+  margin: -4px 8px 10px;
+}
+
 .noteBlock {
   display: flex;
   flex-direction: column;

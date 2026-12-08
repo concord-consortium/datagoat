@@ -84,6 +84,18 @@ describe("DayNote note", () => {
     expect(save.mock.calls[0][0]).toStrictEqual({ note: "Half written" });
   });
 
+  it("saves an unsaved draft when the page is hidden", () => {
+    const { note, save } = setup();
+    focus(note);
+    type(note, "Half written");
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    });
+    visibility.mockRestore();
+    expect(save.mock.calls[0][0]).toStrictEqual({ note: "Half written" });
+  });
+
   it("caps the note at 10,000 characters and counts down near the cap", () => {
     const { note } = setup();
     expect(note.maxLength).toBe(10000);
@@ -107,6 +119,15 @@ describe("DayNote note", () => {
     rerender(<DayNote entry={entryWith({ note: "B" })} save={save} />);
     expect(note.value).toBe("Mine");
   });
+
+  it("shows a change saved elsewhere while focused but not yet edited", () => {
+    const { note, save, rerender } = setup({ note: "A" });
+    focus(note);
+    rerender(<DayNote entry={entryWith({ note: "B" })} save={save} />);
+    expect(note.value).toBe("B");
+    blur(note);
+    expect(save).not.toHaveBeenCalled();
+  });
 });
 
 describe("DayNote emoji", () => {
@@ -126,12 +147,14 @@ describe("DayNote emoji", () => {
     expect(save.mock.calls[1][0]).toStrictEqual({ dayEmoji: "🔥" });
   });
 
-  it("keeps skin tones and flags whole", () => {
+  it("keeps skin tones, flags and keycaps whole", () => {
     const { save } = setup();
     type(emojiSlot(), "👍🏽");
     type(emojiSlot(), "🇺🇸");
+    type(emojiSlot(), "1️⃣");
     expect(save.mock.calls[0][0]).toStrictEqual({ dayEmoji: "👍🏽" });
     expect(save.mock.calls[1][0]).toStrictEqual({ dayEmoji: "🇺🇸" });
+    expect(save.mock.calls[2][0]).toStrictEqual({ dayEmoji: "1️⃣" });
   });
 
   it("ignores text that isn't an emoji", () => {

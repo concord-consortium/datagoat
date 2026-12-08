@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent } from "react";
+import { flushSync } from "react-dom";
 import clsx from "clsx";
 import { If } from "../common/If";
 import fields from "../form/fields.module.css";
@@ -13,9 +14,10 @@ export interface DayNoteProps {
   save: (partial: Pick<HealthEntry, "note" | "dayEmoji">) => void;
 }
 
-const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+// U+20E3 is the keycap in 1️⃣ and #️⃣, which are neither pictographs nor flags.
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
 
-// Whole graphemes, so a skin-toned thumb or a flag counts as one emoji.
+// Whole graphemes, so a skin-toned thumb, a flag or a keycap counts as one emoji.
 function emojisIn(text: string): string[] {
   const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text);
   return [...segments].map((s) => s.segment).filter((g) => EMOJI.test(g));
@@ -29,9 +31,9 @@ function emojiHint(): string {
   return "Use your keyboard's emoji picker";
 }
 
-// The note keeps a local draft and saves it when focus leaves the note block
-// or the component unmounts (the page keys it by date), so nothing typed is
-// lost and nothing is written per keystroke.
+// The note keeps a local draft and saves it when focus leaves the note block,
+// the page is hidden, or the component unmounts (the page keys it by date), so
+// nothing typed is lost and nothing is written per keystroke.
 export function DayNote({ entry, save }: DayNoteProps) {
   const noteId = useId();
   const labelId = useId();
@@ -58,12 +60,26 @@ export function DayNote({ entry, save }: DayNoteProps) {
     saveRef.current({ note: next });
   }
 
+  // A change from another device replaces the draft unless the student has
+  // edited it; writing back an untouched draft would undo that change.
   useEffect(() => {
+    const untouched = draftRef.current === (savedRef.current ?? "");
     savedRef.current = entry.note;
-    if (!editing) setDraft(entry.note ?? "");
+    if (!editing || untouched) setDraft(entry.note ?? "");
   }, [entry.note]);
 
-  useEffect(() => () => commit(), []);
+  // Closing or reloading the page doesn't blur the note or unmount it.
+  // flushSync records the save before DataContext flushes on the same event.
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flushSync(commit);
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      commit();
+    };
+  }, []);
 
   // Editing grows the box to fit; otherwise CSS caps it at two lines and the
   // fade shows only when text is cut off.

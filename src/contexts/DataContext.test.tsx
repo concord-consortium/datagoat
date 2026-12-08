@@ -8,6 +8,7 @@ import {
   afterEach,
 } from "vitest";
 import { renderHook, act, waitFor, render } from "@testing-library/react";
+import { flushSync } from "react-dom";
 import {
   createElement,
   StrictMode,
@@ -180,6 +181,30 @@ describe("DataContext debounce accumulator (lifted from log components)", () => 
       date: HEALTH_DATE,
       version: 1,
     });
+  });
+
+  it("writes pending typing at once when the page is hidden", () => {
+    const { result } = renderHook(() => useData(), { wrapper });
+    driveLoaded(result, "u1");
+    act(() => {
+      result.current.setHealthEntry(HEALTH_DATE, { hydration: 5 });
+    });
+    // Stands in for a component that saves its own draft on the same event.
+    const saveDraft = () =>
+      flushSync(() => result.current.setHealthEntry(HEALTH_DATE, { note: "Draft" }));
+    document.addEventListener("visibilitychange", saveDraft);
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    });
+    visibility.mockRestore();
+    document.removeEventListener("visibilitychange", saveDraft);
+    expect(state.setDoc).toHaveBeenCalledTimes(1);
+    expect(state.setDoc.mock.calls[0][1]).toMatchObject({ hydration: 5, note: "Draft" });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(state.setDoc).toHaveBeenCalledTimes(1);
   });
 
   it("multi-field typing within 500ms fires one merged setDoc", () => {

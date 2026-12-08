@@ -157,6 +157,23 @@ describe("MetricChartPreview", () => {
     );
   });
 
+  it("gives the goal range instead of y-axis advice for a goal outside it", () => {
+    render(
+      <MetricChartPreview
+        metricId="sleepEfficiency"
+        name="Sleep Efficiency"
+        config={sleepEff}
+        random={sleepEff.random}
+        goal={120}
+        goalRange={{ min: 0, max: 100 }}
+      />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Your goal (120%) must be between 0 and 100.",
+    );
+    expect(screen.queryByText(OUTSIDE)).toBeNull();
+  });
+
   it("has no note for a goal inside the range", () => {
     expect(within(renderPreview(85)).queryByText(OUTSIDE)).toBeNull();
   });

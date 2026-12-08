@@ -20,6 +20,9 @@ interface MetricChartPreviewProps {
   // Makes one sample value from a seeded random number source.
   random: (rng: () => number) => number;
   goal?: number;
+  // The goal values Save accepts, when the metric limits them. A goal
+  // outside this range gets the range in the note instead of y-axis advice.
+  goalRange?: { min: number; max: number };
 }
 
 // The chart as it will look with the goal and y-axis on the form, drawn
@@ -31,6 +34,7 @@ export function MetricChartPreview({
   config,
   random,
   goal,
+  goalRange,
 }: MetricChartPreviewProps) {
   const labelId = useId();
   const [range, setRange] = useState<TimeRangeKey>("7d");
@@ -41,6 +45,10 @@ export function MetricChartPreview({
   });
 
   const goalOutside = goal !== undefined && !isOnAxis(goal, config);
+  const goalOutsideRange =
+    goal !== undefined &&
+    goalRange !== undefined &&
+    (goal < goalRange.min || goal > goalRange.max);
 
   const fmt = config.formatValue;
   // A value as the goal and average badges show it: with the unit
@@ -87,7 +95,13 @@ export function MetricChartPreview({
         {/* Always in the DOM, so a screen reader announces the note when
             it appears as the user types. */}
         <div role="status">
-          <If condition={goalOutside}>
+          <If condition={goalOutsideRange}>
+            <p className={css.note}>
+              Your goal ({goal !== undefined ? withUnit(goal) : ""}) must be
+              between {goalRange?.min} and {goalRange?.max}.
+            </p>
+          </If>
+          <If condition={goalOutside && !goalOutsideRange}>
             <p className={css.note}>
               Your goal ({goal !== undefined ? withUnit(goal) : ""}) is outside
               the y-axis range, so it won't show on the chart. Widen the y-axis

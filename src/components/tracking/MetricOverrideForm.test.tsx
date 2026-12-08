@@ -200,8 +200,28 @@ describe("MetricOverrideForm", () => {
       target: { value: "99" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByText(/between 1 and 8/i)).toBeInTheDocument();
+    expect(screen.getByText("Goal must be between 1 and 8.")).toBeInTheDocument();
     expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it("gives the goal range in the preview note for a goal Save rejects", () => {
+    renderForm(hydration);
+    fireEvent.change(screen.getByLabelText("Goal"), {
+      target: { value: "9" },
+    });
+    expect(
+      screen.getByText("Your goal (9) must be between 1 and 8."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Widen the y-axis/)).toBeNull();
+  });
+
+  it("keeps the y-axis advice for a metric with no goal range", () => {
+    renderForm(leanMass);
+    fireEvent.change(screen.getByLabelText("Goal"), {
+      target: { value: "5000" },
+    });
+    expect(screen.getByText(/Widen the y-axis/)).toBeInTheDocument();
+    expect(screen.queryByText(/must be between/)).toBeNull();
   });
 
   it("rejects y-axis top <= bottom for an ascending metric", () => {

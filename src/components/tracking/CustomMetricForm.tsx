@@ -323,9 +323,7 @@ function defaultScheduleForType(
 }
 
 // Schedule and metricType are omitted here: every construction site
-// supplies them explicitly (new metrics start with no category and the
-// Wellness schedule, edits use the saved metric), so a literal here
-// would be dead.
+// supplies them, so a literal here would be dead.
 const EMPTY_DRAFT: Omit<DraftState, "schedule" | "metricType"> = {
   topLevel: "numeric",
   name: "",
@@ -358,8 +356,7 @@ export function CustomMetricForm() {
   const { health, performance, competition } = useData();
 
   // /add-metric/new (the "Add Personal Metric" button) has no :type, so
-  // treat it as "health" to pass the check below. The create form starts
-  // with no category picked, whatever the route's :type.
+  // treat it as "health" to pass the check below. It doesn't pick a category.
   const routeType =
     type === undefined && metricId === undefined ? "health" : type;
 

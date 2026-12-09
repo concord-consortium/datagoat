@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { DayNote } from "./DayNote";
 import { emptyHealthEntry, type HealthEntry } from "../../types/data";
+import css from "./DayNote.module.css";
 
 const DATE = "2026-12-08";
 
@@ -96,6 +97,31 @@ describe("DayNote note", () => {
     expect(save.mock.calls[0][0]).toStrictEqual({ note: "Half written" });
   });
 
+  it("collapses the note to two lines except while editing", () => {
+    const { note } = setup();
+    expect(note.parentElement).toHaveClass(css.collapsed);
+    focus(note);
+    expect(note.parentElement).not.toHaveClass(css.collapsed);
+    blur(note);
+    expect(note.parentElement).toHaveClass(css.collapsed);
+  });
+
+  it("checks again whether to fade the note when its box resizes", () => {
+    let onResize = () => {};
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { onResize = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    const { note } = setup({ note: "Long enough to wrap once the phone turns" });
+    expect(note.parentElement).not.toHaveClass(css.overflowing);
+    Object.defineProperty(note, "scrollHeight", { configurable: true, value: 120 });
+    Object.defineProperty(note, "clientHeight", { configurable: true, value: 70 });
+    act(() => onResize());
+    expect(note.parentElement).toHaveClass(css.overflowing);
+    vi.unstubAllGlobals();
+  });
+
   it("caps the note at 10,000 characters and counts down near the cap", () => {
     const { note } = setup();
     expect(note.maxLength).toBe(10000);
@@ -157,11 +183,24 @@ describe("DayNote emoji", () => {
     expect(save.mock.calls[2][0]).toStrictEqual({ dayEmoji: "1️⃣" });
   });
 
-  it("ignores text that isn't an emoji", () => {
+  it("ignores text that isn't an emoji, including symbols like ©", () => {
     const { save } = setup();
     type(emojiSlot(), "a");
+    type(emojiSlot(), "©");
     expect(save).not.toHaveBeenCalled();
     expect(emojiSlot().value).toBe("");
+  });
+
+  it("keeps the emoji out of mixed text", () => {
+    const { save } = setup();
+    type(emojiSlot(), "a🔥");
+    expect(save.mock.calls[0][0]).toStrictEqual({ dayEmoji: "🔥" });
+  });
+
+  it("doesn't save the same emoji again", () => {
+    const { save } = setup({ dayEmoji: "😀" });
+    type(emojiSlot(), "😀😀");
+    expect(save).not.toHaveBeenCalled();
   });
 
   it("clears the emoji by deleting it or with the clear button", () => {
@@ -172,13 +211,30 @@ describe("DayNote emoji", () => {
     expect(save.mock.calls[1][0]).toStrictEqual({ dayEmoji: undefined });
   });
 
-  it("says how to reach the emoji keyboard while the box has focus", () => {
+  it("says how to reach the emoji keyboard, showing it only while the box has focus", () => {
     setup();
-    expect(emojiSlot()).not.toHaveAccessibleDescription();
-    focus(emojiSlot());
+    // Described from the start, since screen readers read a description at focus.
     expect(emojiSlot()).toHaveAccessibleDescription(/emoji/i);
+    const hint = document.getElementById(emojiSlot().getAttribute("aria-describedby")!)!;
+    expect(hint).not.toBeVisible();
+    focus(emojiSlot());
+    expect(hint).toBeVisible();
     blur(emojiSlot());
-    expect(emojiSlot()).not.toHaveAccessibleDescription();
+    expect(hint).not.toBeVisible();
+  });
+
+  it.each([
+    ["a phone", true, "iPhone", "Switch to your keyboard's emoji pane"],
+    ["a Mac", false, "MacIntel", "Press Control+Command+Space for emoji"],
+    ["Windows", false, "Win32", "Press Windows+. for emoji"],
+    ["anything else", false, "Linux x86_64", "Use your keyboard's emoji picker"],
+  ])("words the hint for %s", (_, coarse, platform, hint) => {
+    const media = vi.spyOn(window, "matchMedia").mockReturnValue({ matches: coarse } as MediaQueryList);
+    const os = vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
+    setup();
+    expect(emojiSlot()).toHaveAccessibleDescription(hint);
+    media.mockRestore();
+    os.mockRestore();
   });
 
   it("offers the clear button only when an emoji is set", () => {

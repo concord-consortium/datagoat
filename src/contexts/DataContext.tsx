@@ -470,12 +470,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  // Provider unmount: flush all pending dates synchronously. uid is
-  // read from each pending entry, so this cleanup has no `user`
-  // closure of its own. Declared FIRST so its cleanup fires before
-  // the [user]-effect cleanups (React fires cleanups in declaration
-  // order). After flushing, refs are cleared so the [user] cleanups
-  // see nothing to discard.
   const flushAllDates = useCallback(() => {
     for (const date of Array.from(healthTimersRef.current.keys())) {
       flushHealthDate(date);
@@ -488,6 +482,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, [flushHealthDate, flushCompetitionDate, flushPerformanceDate]);
 
+  // Provider unmount: flush all pending dates synchronously. uid is
+  // read from each pending entry, so this cleanup has no `user`
+  // closure of its own. Declared FIRST so its cleanup fires before
+  // the [user]-effect cleanups (React fires cleanups in declaration
+  // order). After flushing, refs are cleared so the [user] cleanups
+  // see nothing to discard.
   useEffect(() => {
     return () => {
       flushAllDates();

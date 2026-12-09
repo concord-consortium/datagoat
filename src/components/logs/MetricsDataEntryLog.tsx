@@ -156,6 +156,7 @@ export function MetricsDataEntryLog() {
           key={dateIso}
           entry={healthEntry}
           save={(partial) => setHealthEntry(dateIso, partial)}
+          disabled={health.status !== "loaded"}
         />
         {SECTIONS.map((section) => {
           const rows = tracked.filter((m) => m.section === section);

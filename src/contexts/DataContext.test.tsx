@@ -7,8 +7,7 @@ import {
   beforeEach,
   afterEach,
 } from "vitest";
-import { renderHook, act, waitFor, render } from "@testing-library/react";
-import { flushSync } from "react-dom";
+import { renderHook, act, waitFor, render, screen, fireEvent } from "@testing-library/react";
 import {
   createElement,
   StrictMode,
@@ -40,7 +39,8 @@ vi.mock("../utils/logError", () => ({ logError: vi.fn() }));
 
 import { DataProvider, useData } from "./DataContext";
 import { logError } from "../utils/logError";
-import type { HealthEntry } from "../types/data";
+import { emptyHealthEntry, type HealthEntry } from "../types/data";
+import { DayNote } from "../components/logs/DayNote";
 
 function wrapper({ children }: { children: ReactNode }) {
   // Wrap in StrictMode so the test suite catches latent
@@ -183,22 +183,25 @@ describe("DataContext debounce accumulator (lifted from log components)", () => 
     });
   });
 
-  it("writes pending typing at once when the page is hidden", () => {
-    const { result } = renderHook(() => useData(), { wrapper });
-    driveLoaded(result, "u1");
-    act(() => {
-      result.current.setHealthEntry(HEALTH_DATE, { hydration: 5 });
-    });
-    // Stands in for a component that saves its own draft on the same event.
-    const saveDraft = () =>
-      flushSync(() => result.current.setHealthEntry(HEALTH_DATE, { note: "Draft" }));
-    document.addEventListener("visibilitychange", saveDraft);
+  it("writes a note still being typed, with other pending edits, when the page is hidden", () => {
+    let data!: ReturnType<typeof useData>;
+    function LogNote() {
+      data = useData();
+      return <DayNote entry={emptyHealthEntry(HEALTH_DATE)} save={(p) => data.setHealthEntry(HEALTH_DATE, p)} />;
+    }
+    render(<LogNote />, { wrapper });
+    driveLoaded({ get current() { return data; } }, "u1");
+    const note = screen.getByRole("textbox", { name: "Notes" });
+    act(() => note.focus());
+    fireEvent.change(note, { target: { value: "Draft" } });
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    // The metric edit leaves a render queued, so the note's save isn't
+    // recorded at once unless DayNote forces it.
     act(() => {
+      data.setHealthEntry(HEALTH_DATE, { hydration: 5 });
       document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
     });
     visibility.mockRestore();
-    document.removeEventListener("visibilitychange", saveDraft);
     expect(state.setDoc).toHaveBeenCalledTimes(1);
     expect(state.setDoc.mock.calls[0][1]).toMatchObject({ hydration: 5, note: "Draft" });
     act(() => {

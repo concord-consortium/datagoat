@@ -64,3 +64,13 @@ afterEach(() => {
     sessionStorage.clear();
   }
 });
+
+// jsdom has no ResizeObserver; components that only re-measure on resize
+// render fine without it, and a test that needs the callback stubs its own.
+if (typeof window !== "undefined" && typeof window.ResizeObserver === "undefined") {
+  window.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+}

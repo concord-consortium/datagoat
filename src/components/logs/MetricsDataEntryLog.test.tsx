@@ -149,6 +149,43 @@ describe("MetricsDataEntryLog", () => {
     expect(ctx.setHealthEntry).toHaveBeenCalledWith(todayIso(), { note: "Felt great" });
   });
 
+  it("saves an unsaved note to its own day when the date changes", () => {
+    const yesterday = toISO(dateAtOffset(HISTORY - 1));
+    ctx.health = {
+      status: "loaded",
+      entries: [{ version: 1, date: yesterday, availability: {}, note: "Yesterday's note" }],
+    } as DataLoadState<HealthEntry>;
+    renderPage();
+    const note = screen.getByRole("textbox", { name: "Notes" }) as HTMLTextAreaElement;
+    act(() => note.focus());
+    fireEvent.change(note, { target: { value: "Today's draft" } });
+    fireEvent.click(screen.getByRole("button", { name: "Previous date" }));
+    expect(ctx.setHealthEntry).toHaveBeenCalledTimes(1);
+    expect(ctx.setHealthEntry).toHaveBeenCalledWith(todayIso(), { note: "Today's draft" });
+    expect((screen.getByRole("textbox", { name: "Notes" }) as HTMLTextAreaElement).value).toBe(
+      "Yesterday's note",
+    );
+  });
+
+  it("keeps the note closed until the day's data loads, so it can't overwrite a saved note", () => {
+    ctx.health = { status: "loading" } as DataLoadState<HealthEntry>;
+    const { rerender } = renderPage();
+    expect(screen.getByRole("textbox", { name: "Notes" })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Day emoji" })).toBeDisabled();
+    ctx.health = {
+      status: "loaded",
+      entries: [{ version: 1, date: todayIso(), availability: {}, note: "Old text" }],
+    } as DataLoadState<HealthEntry>;
+    rerender(
+      <MemoryRouter initialEntries={["/log"]}>
+        <MetricsDataEntryLog />
+      </MemoryRouter>,
+    );
+    const note = screen.getByRole("textbox", { name: "Notes" }) as HTMLTextAreaElement;
+    expect(note).toBeEnabled();
+    expect(note.value).toBe("Old text");
+  });
+
   it("doesn't count a note as an entered metric", () => {
     ctx.health = {
       status: "loaded",

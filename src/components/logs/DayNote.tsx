@@ -12,10 +12,13 @@ const COUNTER_FROM = 9000;
 export interface DayNoteProps {
   entry: HealthEntry;
   save: (partial: Pick<HealthEntry, "note" | "dayEmoji">) => void;
+  // Until the day's entry loads, a draft could overwrite a note the student never saw.
+  disabled?: boolean;
 }
 
-// U+20E3 is the keycap in 1️⃣ and #️⃣, which are neither pictographs nor flags.
-const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
+// Emoji_Presentation and U+FE0F leave out symbols that default to text, like
+// © from Option+G; U+20E3 is the keycap in 1️⃣.
+const EMOJI = /\p{Emoji_Presentation}|\uFE0F|\u20E3/u;
 
 // Whole graphemes, so a skin-toned thumb, a flag or a keycap counts as one emoji.
 function emojisIn(text: string): string[] {
@@ -34,7 +37,7 @@ function emojiHint(): string {
 // The note keeps a local draft and saves it when focus leaves the note block,
 // the page is hidden, or the component unmounts (the page keys it by date), so
 // nothing typed is lost and nothing is written per keystroke.
-export function DayNote({ entry, save }: DayNoteProps) {
+export function DayNote({ entry, save, disabled = false }: DayNoteProps) {
   const noteId = useId();
   const labelId = useId();
   const hintId = useId();
@@ -59,6 +62,15 @@ export function DayNote({ entry, save }: DayNoteProps) {
     savedRef.current = next;
     saveRef.current({ note: next });
   }
+
+  // Turning the phone changes where the text wraps.
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el || editing) return;
+    const observer = new ResizeObserver(() => setOverflowing(el.scrollHeight > el.clientHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [editing]);
 
   // A change from another device replaces the draft unless the student has
   // edited it; writing back an untouched draft would undo that change.
@@ -124,7 +136,8 @@ export function DayNote({ entry, save }: DayNoteProps) {
             type="text"
             className={css.emoji}
             aria-label="Day emoji"
-            aria-describedby={choosingEmoji ? hintId : undefined}
+            aria-describedby={hintId}
+            disabled={disabled}
             placeholder="🙂"
             value={entry.dayEmoji ?? ""}
             onChange={(e) => onEmojiChange(e.target.value)}
@@ -140,6 +153,7 @@ export function DayNote({ entry, save }: DayNoteProps) {
               type="button"
               className={css.clearEmoji}
               aria-label="Clear day emoji"
+              disabled={disabled}
               onClick={() => save({ dayEmoji: undefined })}
             >
               ×
@@ -147,11 +161,10 @@ export function DayNote({ entry, save }: DayNoteProps) {
           </If>
         </span>
       </div>
-      <If condition={choosingEmoji}>
-        <p id={hintId} className={css.emojiHint}>
-          {emojiHint()}
-        </p>
-      </If>
+      {/* Always rendered: screen readers read a description only at focus. */}
+      <p id={hintId} className={css.emojiHint} hidden={!choosingEmoji}>
+        {emojiHint()}
+      </p>
       <div className={css.noteBlock} onFocus={() => setEditing(true)} onBlur={onBlur}>
         <div className={clsx(css.noteFrame, !editing && css.collapsed, overflowing && css.overflowing)}>
           <textarea
@@ -162,6 +175,7 @@ export function DayNote({ entry, save }: DayNoteProps) {
             maxLength={NOTE_MAX_LENGTH}
             rows={2}
             placeholder="How did today go?"
+            disabled={disabled}
             onChange={(e) => setDraft(e.target.value)}
           />
         </div>

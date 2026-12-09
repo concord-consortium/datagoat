@@ -20,6 +20,8 @@ import DashboardIcon from "@/icons/dashboard.svg?react";
 import PlusCircleIcon from "@/icons/plus-circle.svg?react";
 import buttons from "../form/buttons.module.css";
 import screenCss from "./TrackedDataSetup.module.css";
+import { CoachCard } from "../../onboarding/CoachCard";
+import { useCoachMark } from "../../onboarding/CoachMarkContext";
 
 export function TrackedDataSetup() {
   const navigate = useNavigate();
@@ -159,21 +161,12 @@ export function TrackedDataSetup() {
     navigate("/dashboard");
   }
 
-  // The welcome block shows only before tracking setup is complete.
-  // Without it, the button uses .tightTop.
-  const showWelcome = !!profile && !profile.trackingSetupComplete;
+  // With the coach card closed, the button uses .tightTop.
+  const coachCardOpen = useCoachMark().openKey === "trackedMetricsSetup";
 
   return (
     <div className={screenCss.screenContent}>
-      {showWelcome && (
-        <div className={screenCss.profileWelcome}>
-          <h2 className={screenCss.profileWelcomeTitle}>Choose what to track</h2>
-          <p>
-            Select the training and competition data you want DataGOAT to
-            collect. You can update these choices anytime.
-          </p>
-        </div>
-      )}
+      <CoachCard screen="trackedMetricsSetup" tightBottom />
 
       {/* One add button for all three sections. The form asks which
           category the new metric belongs to (Wellness by default). */}
@@ -181,7 +174,7 @@ export function TrackedDataSetup() {
         to="/add-metric/new"
         className={clsx(
           screenCss.addMeasurementBtn,
-          !showWelcome && screenCss.tightTop,
+          !coachCardOpen && screenCss.tightTop,
         )}
       >
         <PlusCircleIcon />

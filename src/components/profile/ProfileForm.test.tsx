@@ -64,7 +64,14 @@ vi.mock("../../utils/logError", () => ({
     ctx.logErrorMock(err, context),
 }));
 
+import { CoachMarkProvider } from "../../onboarding/CoachMarkContext";
 import { ProfileForm } from "./ProfileForm";
+
+// Each test is a new session, so the coach card decides "first visit"
+// again from that test's profile.
+beforeEach(() => {
+  sessionStorage.clear();
+});
 
 function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
   return {
@@ -91,7 +98,14 @@ function renderForm() {
   render(
     <MemoryRouter initialEntries={["/profile"]}>
       <Routes>
-        <Route path="/profile" element={<ProfileForm />} />
+        <Route
+          path="/profile"
+          element={
+            <CoachMarkProvider>
+              <ProfileForm />
+            </CoachMarkProvider>
+          }
+        />
       </Routes>
     </MemoryRouter>,
   );
@@ -102,7 +116,14 @@ function renderFormHandle() {
   return render(
     <MemoryRouter initialEntries={["/profile"]}>
       <Routes>
-        <Route path="/profile" element={<ProfileForm />} />
+        <Route
+          path="/profile"
+          element={
+            <CoachMarkProvider>
+              <ProfileForm />
+            </CoachMarkProvider>
+          }
+        />
       </Routes>
     </MemoryRouter>,
   );
@@ -139,7 +160,7 @@ describe("ProfileForm mode derivation", () => {
     );
   });
 
-  it("renders edit mode with no welcome and no bottom action button", () => {
+  it("renders edit mode with no coach card and no bottom action button", () => {
     // Saving is automatic in edit mode, so there is no submit/Done button -
     // return users leave via the Home button or hamburger menu.
     ctx.loadState = { status: "loaded", profile: makeProfile() };
@@ -251,7 +272,14 @@ describe("ProfileForm submit", () => {
     const ui = () => (
       <MemoryRouter initialEntries={["/profile"]}>
         <Routes>
-          <Route path="/profile" element={<ProfileForm />} />
+          <Route
+            path="/profile"
+            element={
+              <CoachMarkProvider>
+                <ProfileForm />
+              </CoachMarkProvider>
+            }
+          />
         </Routes>
       </MemoryRouter>
     );
@@ -435,7 +463,14 @@ describe("ProfileForm auto-save", () => {
     const ui = () => (
       <MemoryRouter initialEntries={["/profile"]}>
         <Routes>
-          <Route path="/profile" element={<ProfileForm />} />
+          <Route
+            path="/profile"
+            element={
+              <CoachMarkProvider>
+                <ProfileForm />
+              </CoachMarkProvider>
+            }
+          />
         </Routes>
       </MemoryRouter>
     );

@@ -74,6 +74,7 @@ vi.mock("./QuickViewsGrid", async () => {
 vi.mock("./CodapButton", () => ({ CodapButton: () => null }));
 
 import { Dashboard } from "./Dashboard";
+import { OpenCoachCards } from "../../test/coachCards";
 
 interface ChartCardProps {
   tracked: Array<{ id: string }>;
@@ -230,5 +231,13 @@ describe("Dashboard", () => {
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
     expect(ctx.olderRequests.at(-1)).toEqual(["leanMass"]);
     expect(screen.getByText(/^Lean Mass: average 145/)).toBeTruthy();
+  });
+});
+
+describe("Dashboard coach card", () => {
+  it("renders the Dashboard card", () => {
+    ctx.loadState = { status: "loaded", profile: PROFILE } as ProfileLoadState;
+    render(<MemoryRouter><Dashboard /></MemoryRouter>, { wrapper: OpenCoachCards });
+    expect(screen.getByRole("region", { name: "Your Dashboard" })).toBeTruthy();
   });
 });

@@ -34,32 +34,6 @@
   font-weight: 700;
 }
 
-/* .profile-welcome - prototype lines 918-927
-   Onboarding-mode welcome block above the form fields. The prototype's
-   `.profile-welcome.show` toggle is replaced by conditional render in JSX -
-   the rule below lands the visible state directly. */
-.profileWelcome {
-  font-size: 16px;
-  color: var(--subtext);
-  line-height: 1.5;
-  margin: 0 0 20px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--border);
-  font-family: var(--font-body);
-}
-
-/* .profile-welcome-title - prototype lines 928-934 */
-.profileWelcomeTitle {
-  display: block;
-  color: var(--text);
-  font-weight: 700;
-  font-size: 17px;
-  margin: 0 0 4px;
-}
-.profileWelcome p {
-  margin: 0;
-}
-
 /* .inline-field - prototype lines 1232-1248
    Single-row layout for Age / Height (Ft + In) / Weight: an inline label,
    one or two narrow numeric inputs, their unit labels, and - when present -

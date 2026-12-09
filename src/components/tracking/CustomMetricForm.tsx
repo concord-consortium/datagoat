@@ -46,6 +46,7 @@ import type {
   CustomMetricLevel,
 } from "../../types/customMetrics";
 import fields from "../form/fields.module.css";
+import { CoachCard } from "../../onboarding/CoachCard";
 import css from "./CustomMetricForm.module.css";
 import LockIcon from "@/icons/lock.svg?react";
 
@@ -794,284 +795,289 @@ function CustomMetricFormBody({ editing }: BodyProps) {
       : deriveLevelRangeDisplay(effectiveLevels);
 
   return (
-    <form className={css.form} onSubmit={handleSubmit} noValidate>
-      <TextField
-        id="cm-name"
-        label="Metric Name"
-        value={draft.name}
-        maxLength={NAME_MAX}
-        onChange={(e) => update("name", e.target.value)}
-      />
+    <>
+      <div className={css.coachArea}>
+        <CoachCard screen={editing ? "editMetric" : "addMetric"} />
+      </div>
+      <form className={css.form} onSubmit={handleSubmit} noValidate>
+        <TextField
+          id="cm-name"
+          label="Metric Name"
+          value={draft.name}
+          maxLength={NAME_MAX}
+          onChange={(e) => update("name", e.target.value)}
+        />
 
-      <If condition={isDuplicateName}>
-        <div className={css.nameWarning} role="alert">
-          <p className={css.nameWarningText}>
-            A metric named "{trimmedName}" already exists.
-          </p>
-          <button
-            type="button"
-            className={css.nameWarningAction}
-            onClick={() => {
-              if (suggestedName) update("name", suggestedName);
-            }}
-          >
-            Use "{suggestedName}" instead
-          </button>
-        </div>
-      </If>
-
-      {/* Goal sits right after Name so the athlete sees it's theirs to
-          set. */}
-      <TextField
-        id="cm-goal"
-        label="Goal"
-        type="number"
-        inputMode="decimal"
-        value={draft.goalRaw}
-        disabled={goalDisabled}
-        onChange={(e) => update("goalRaw", e.target.value)}
-      />
-
-      <TextField
-        id="cm-unit"
-        label="Unit (optional)"
-        value={draft.unit}
-        disabled={unitDisabled}
-        onChange={(e) => update("unit", e.target.value)}
-      />
-
-      <ScheduleField
-        key={scheduleResetCount}
-        idPrefix="cm-schedule"
-        value={draft.schedule}
-        onChange={(s) => {
-          setScheduleTouched(true);
-          update("schedule", s);
-        }}
-      />
-
-      <div className={clsx(css.categoryField, editing && css.categoryLocked)}>
-        <fieldset
-          className={css.typeChooser}
-          aria-describedby="cm-category-hint"
-        >
-          <legend className={clsx(fields.fieldLabel, css.typeChooserLegend)}>
-            Category
-            <If condition={!!editing}>
-              <LockIcon className={css.legendLockIcon} aria-hidden="true" />
-            </If>
-          </legend>
-          {METRIC_CATEGORY_ORDER.map((t) => (
-            <label
-              key={t}
-              className={clsx(
-                css.typeOption,
-                editing && draft.metricType !== t && css.typeOptionLocked,
-              )}
+        <If condition={isDuplicateName}>
+          <div className={css.nameWarning} role="alert">
+            <p className={css.nameWarningText}>
+              A metric named "{trimmedName}" already exists.
+            </p>
+            <button
+              type="button"
+              className={css.nameWarningAction}
+              onClick={() => {
+                if (suggestedName) update("name", suggestedName);
+              }}
             >
+              Use "{suggestedName}" instead
+            </button>
+          </div>
+        </If>
+
+        {/* Goal sits right after Name so the athlete sees it's theirs to
+            set. */}
+        <TextField
+          id="cm-goal"
+          label="Goal"
+          type="number"
+          inputMode="decimal"
+          value={draft.goalRaw}
+          disabled={goalDisabled}
+          onChange={(e) => update("goalRaw", e.target.value)}
+        />
+
+        <TextField
+          id="cm-unit"
+          label="Unit (optional)"
+          value={draft.unit}
+          disabled={unitDisabled}
+          onChange={(e) => update("unit", e.target.value)}
+        />
+
+        <ScheduleField
+          key={scheduleResetCount}
+          idPrefix="cm-schedule"
+          value={draft.schedule}
+          onChange={(s) => {
+            setScheduleTouched(true);
+            update("schedule", s);
+          }}
+        />
+
+        <div className={clsx(css.categoryField, editing && css.categoryLocked)}>
+          <fieldset
+            className={css.typeChooser}
+            aria-describedby="cm-category-hint"
+          >
+            <legend className={clsx(fields.fieldLabel, css.typeChooserLegend)}>
+              Category
+              <If condition={!!editing}>
+                <LockIcon className={css.legendLockIcon} aria-hidden="true" />
+              </If>
+            </legend>
+            {METRIC_CATEGORY_ORDER.map((t) => (
+              <label
+                key={t}
+                className={clsx(
+                  css.typeOption,
+                  editing && draft.metricType !== t && css.typeOptionLocked,
+                )}
+              >
+                <input
+                  type="radio"
+                  className={radioCss.radio}
+                  name="cm-category"
+                  value={t}
+                  checked={draft.metricType === t}
+                  disabled={!!editing}
+                  onChange={() => switchCategory(t)}
+                />
+                {METRIC_CATEGORY_LABELS[t]}
+              </label>
+            ))}
+          </fieldset>
+          <p id="cm-category-hint" className={css.categoryHint}>
+            Can't be changed once metric is saved.
+          </p>
+        </div>
+
+        <fieldset className={css.typeChooser}>
+          <legend className={clsx(fields.fieldLabel, css.typeChooserLegend)}>Type</legend>
+          <label className={css.typeOption}>
+            <input
+              type="radio"
+              className={radioCss.radio}
+              name="cm-toplevel"
+              value="numeric"
+              checked={draft.topLevel === "numeric"}
+              onChange={() => switchTopLevel("numeric")}
+            />
+            Numeric
+          </label>
+          <label className={css.typeOption}>
+            <input
+              type="radio"
+              className={radioCss.radio}
+              name="cm-toplevel"
+              value="categorical"
+              checked={draft.topLevel === "categorical"}
+              onChange={() => switchTopLevel("categorical")}
+            />
+            Scale
+          </label>
+          <label className={css.typeOption}>
+            <input
+              type="radio"
+              className={radioCss.radio}
+              name="cm-toplevel"
+              value="yn"
+              checked={draft.topLevel === "yn"}
+              onChange={() => switchTopLevel("yn")}
+            />
+            Y/N
+          </label>
+        </fieldset>
+
+        <If condition={draft.topLevel === "numeric"}>
+          <fieldset className={css.typeChooser}>
+            <legend className={clsx(fields.fieldLabel, css.typeChooserLegend)}>Format</legend>
+            <label className={css.typeOption}>
               <input
                 type="radio"
                 className={radioCss.radio}
-                name="cm-category"
-                value={t}
-                checked={draft.metricType === t}
-                disabled={!!editing}
-                onChange={() => switchCategory(t)}
+                name="cm-format"
+                value="number"
+                checked={draft.numericFormat === "number"}
+                onChange={() => update("numericFormat", "number")}
               />
-              {METRIC_CATEGORY_LABELS[t]}
+              Number
             </label>
-          ))}
-        </fieldset>
-        <p id="cm-category-hint" className={css.categoryHint}>
-          Can't be changed once metric is saved.
-        </p>
-      </div>
+            <label className={css.typeOption}>
+              <input
+                type="radio"
+                className={radioCss.radio}
+                name="cm-format"
+                value="time"
+                checked={draft.numericFormat === "time"}
+                onChange={() => update("numericFormat", "time")}
+              />
+              Time
+            </label>
+          </fieldset>
+        </If>
 
-      <fieldset className={css.typeChooser}>
-        <legend className={clsx(fields.fieldLabel, css.typeChooserLegend)}>Type</legend>
-        <label className={css.typeOption}>
-          <input
-            type="radio"
-            className={radioCss.radio}
-            name="cm-toplevel"
-            value="numeric"
-            checked={draft.topLevel === "numeric"}
-            onChange={() => switchTopLevel("numeric")}
-          />
-          Numeric
-        </label>
-        <label className={css.typeOption}>
-          <input
-            type="radio"
-            className={radioCss.radio}
-            name="cm-toplevel"
-            value="categorical"
-            checked={draft.topLevel === "categorical"}
-            onChange={() => switchTopLevel("categorical")}
-          />
-          Scale
-        </label>
-        <label className={css.typeOption}>
-          <input
-            type="radio"
-            className={radioCss.radio}
-            name="cm-toplevel"
-            value="yn"
-            checked={draft.topLevel === "yn"}
-            onChange={() => switchTopLevel("yn")}
-          />
-          Y/N
-        </label>
-      </fieldset>
-
-      <If condition={draft.topLevel === "numeric"}>
-        <fieldset className={css.typeChooser}>
-          <legend className={clsx(fields.fieldLabel, css.typeChooserLegend)}>Format</legend>
-          <label className={css.typeOption}>
-            <input
-              type="radio"
-              className={radioCss.radio}
-              name="cm-format"
-              value="number"
-              checked={draft.numericFormat === "number"}
-              onChange={() => update("numericFormat", "number")}
+        <If condition={isTime}>
+          <div className={css.row}>
+            <SelectField
+              id="cm-time-unit"
+              label="Unit"
+              options={[
+                { value: "hr", label: "hr" },
+                { value: "min", label: "min" },
+                { value: "sec", label: "sec" },
+              ]}
+              value={draft.timeUnit}
+              onChange={(e) => {
+                const u = e.target.value as "hr" | "min" | "sec";
+                // Keep precision <= unit: only hr allows a precision
+                // choice (m or s); min and sec force s.
+                const p = u === "hr" ? draft.timePrecision : "s";
+                setDraft((prev) => ({ ...prev, timeUnit: u, timePrecision: p }));
+              }}
             />
-            Number
-          </label>
-          <label className={css.typeOption}>
-            <input
-              type="radio"
-              className={radioCss.radio}
-              name="cm-format"
-              value="time"
-              checked={draft.numericFormat === "time"}
-              onChange={() => update("numericFormat", "time")}
+            <SelectField
+              id="cm-time-precision"
+              label="Precision"
+              // Precision must be finer than the unit: hr offers minutes or
+              // seconds; min and sec force seconds (the select is also
+              // disabled for sec, whose only value is seconds).
+              options={[
+                ...(draft.timeUnit === "hr"
+                  ? [{ value: "m", label: "minutes" }]
+                  : []),
+                { value: "s", label: "seconds" },
+              ]}
+              value={draft.timePrecision}
+              disabled={draft.timeUnit === "sec"}
+              onChange={(e) => update("timePrecision", e.target.value as "m" | "s")}
             />
-            Time
-          </label>
-        </fieldset>
-      </If>
+          </div>
+        </If>
 
-      <If condition={isTime}>
+        <If condition={draft.topLevel === "categorical"}>
+          <div className={css.levelsBlock}>
+            <label className={fields.fieldLabel}>Scale levels</label>
+            <CustomMetricLevelsEditor
+              levels={effectiveLevels}
+              onChange={(next) => update("levels", next)}
+            />
+          </div>
+          <SelectField
+            id="cm-scale-display"
+            label="Display style"
+            hint="Cards show colored buttons; Dropdown lists the levels in a menu."
+            options={[
+              { value: "cards", label: "Cards" },
+              { value: "dropdown", label: "Dropdown" },
+            ]}
+            value={draft.scaleDisplay}
+            onChange={(e) =>
+              update("scaleDisplay", e.target.value as "cards" | "dropdown")
+            }
+          />
+        </If>
+
         <div className={css.row}>
-          <SelectField
-            id="cm-time-unit"
-            label="Unit"
-            options={[
-              { value: "hr", label: "hr" },
-              { value: "min", label: "min" },
-              { value: "sec", label: "sec" },
-            ]}
-            value={draft.timeUnit}
-            onChange={(e) => {
-              const u = e.target.value as "hr" | "min" | "sec";
-              // Keep precision <= unit: only hr allows a precision
-              // choice (m or s); min and sec force s.
-              const p = u === "hr" ? draft.timePrecision : "s";
-              setDraft((prev) => ({ ...prev, timeUnit: u, timePrecision: p }));
-            }}
+          <TextField
+            id="cm-ytop"
+            label="Y-axis top"
+            type="number"
+            inputMode="decimal"
+            value={yRangeDisplay.top}
+            disabled={yAxisDisabled}
+            onChange={(e) => update("yTopRaw", e.target.value)}
           />
-          <SelectField
-            id="cm-time-precision"
-            label="Precision"
-            // Precision must be finer than the unit: hr offers minutes or
-            // seconds; min and sec force seconds (the select is also
-            // disabled for sec, whose only value is seconds).
-            options={[
-              ...(draft.timeUnit === "hr"
-                ? [{ value: "m", label: "minutes" }]
-                : []),
-              { value: "s", label: "seconds" },
-            ]}
-            value={draft.timePrecision}
-            disabled={draft.timeUnit === "sec"}
-            onChange={(e) => update("timePrecision", e.target.value as "m" | "s")}
+          <TextField
+            id="cm-ybot"
+            label="Y-axis bottom"
+            type="number"
+            inputMode="decimal"
+            value={yRangeDisplay.bottom}
+            disabled={yAxisDisabled}
+            onChange={(e) => update("yBottomRaw", e.target.value)}
           />
         </div>
-      </If>
 
-      <If condition={draft.topLevel === "categorical"}>
-        <div className={css.levelsBlock}>
-          <label className={fields.fieldLabel}>Scale levels</label>
-          <CustomMetricLevelsEditor
-            levels={effectiveLevels}
-            onChange={(next) => update("levels", next)}
-          />
-        </div>
-        <SelectField
-          id="cm-scale-display"
-          label="Display style"
-          hint="Cards show colored buttons; Dropdown lists the levels in a menu."
-          options={[
-            { value: "cards", label: "Cards" },
-            { value: "dropdown", label: "Dropdown" },
-          ]}
-          value={draft.scaleDisplay}
-          onChange={(e) =>
-            update("scaleDisplay", e.target.value as "cards" | "dropdown")
-          }
-        />
-      </If>
-
-      <div className={css.row}>
         <TextField
-          id="cm-ytop"
-          label="Y-axis top"
+          id="cm-dec"
+          label="Decimals"
           type="number"
-          inputMode="decimal"
-          value={yRangeDisplay.top}
-          disabled={yAxisDisabled}
-          onChange={(e) => update("yTopRaw", e.target.value)}
+          inputMode="numeric"
+          value={draft.avgDecimals}
+          disabled={decimalsDisabled}
+          onChange={(e) => update("avgDecimals", e.target.value)}
         />
+
         <TextField
-          id="cm-ybot"
-          label="Y-axis bottom"
-          type="number"
-          inputMode="decimal"
-          value={yRangeDisplay.bottom}
-          disabled={yAxisDisabled}
-          onChange={(e) => update("yBottomRaw", e.target.value)}
+          id="cm-ref"
+          label="Reference URL (optional)"
+          type="url"
+          inputMode="url"
+          value={draft.referenceUrl}
+          onChange={(e) => update("referenceUrl", e.target.value)}
         />
-      </div>
 
-      <TextField
-        id="cm-dec"
-        label="Decimals"
-        type="number"
-        inputMode="numeric"
-        value={draft.avgDecimals}
-        disabled={decimalsDisabled}
-        onChange={(e) => update("avgDecimals", e.target.value)}
-      />
+        <MetricChartPreview
+          {...buildCustomPreview(draft, editing, yRangeDisplay, effectiveLevels)}
+        />
 
-      <TextField
-        id="cm-ref"
-        label="Reference URL (optional)"
-        type="url"
-        inputMode="url"
-        value={draft.referenceUrl}
-        onChange={(e) => update("referenceUrl", e.target.value)}
-      />
+        {error && <p className={css.error}>{error}</p>}
 
-      <MetricChartPreview
-        {...buildCustomPreview(draft, editing, yRangeDisplay, effectiveLevels)}
-      />
-
-      {error && <p className={css.error}>{error}</p>}
-
-      <div className={css.actions}>
-        <button type="button" className={css.secondary} onClick={() => navigate("/setup/tracking")}>
-          Cancel
-        </button>
-        {editing && (
-          <button type="button" className={css.danger} onClick={handleDelete}>
-            Delete
+        <div className={css.actions}>
+          <button type="button" className={css.secondary} onClick={() => navigate("/setup/tracking")}>
+            Cancel
           </button>
-        )}
-        <button type="submit" className={css.primary} disabled={isDuplicateName}>
-          Save
-        </button>
-      </div>
-    </form>
+          {editing && (
+            <button type="button" className={css.danger} onClick={handleDelete}>
+              Delete
+            </button>
+          )}
+          <button type="submit" className={css.primary} disabled={isDuplicateName}>
+            Save
+          </button>
+        </div>
+      </form>
+    </>
   );
 }

@@ -63,7 +63,9 @@ const NO_COACH: CoachMarkContextValue = {
   logoButtonRef: { current: null },
 };
 
-const CoachMarkContext = createContext<CoachMarkContextValue>(NO_COACH);
+// Exported for test helpers (src/test/coachCards.tsx); app code uses
+// CoachMarkProvider and useCoachMark.
+export const CoachMarkContext = createContext<CoachMarkContextValue>(NO_COACH);
 
 export function CoachMarkProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();

@@ -21,6 +21,7 @@ import { profileAutosavePartial } from "./profileAutosave";
 import buttons from "../form/buttons.module.css";
 import fields from "../form/fields.module.css";
 import css from "./ProfileForm.module.css";
+import { CoachCard } from "../../onboarding/CoachCard";
 
 // Profile screen. Two derived modes: 'onboarding' when no Firestore profile
 // exists yet, 'edit' when one is loaded. Mode is derived inline from
@@ -241,15 +242,7 @@ export function ProfileForm() {
 
   return (
     <div className={css.screenContent}>
-      {mode === "onboarding" && (
-        <div className={css.profileWelcome}>
-          <h2 className={css.profileWelcomeTitle}>Welcome to DataGOAT</h2>
-          <p>
-            First, complete your profile. Then you&rsquo;ll choose what training
-            and competition data to track.
-          </p>
-        </div>
-      )}
+      <CoachCard screen="profile" />
 
       {user?.email && (
         <p className={css.signedInAs}>

@@ -1,0 +1,96 @@
+/* Coach card. The thick brand-red bar on the left runs to the edge of the
+   screen: the -24px left margin cancels the screen content's 24px side
+   padding, and the 20px left padding plus the 4px bar puts the text back in
+   line with the rest of the screen. */
+.card {
+  background: #141A22;
+  border: 1.5px solid var(--coach-border);
+  border-left: 4px solid var(--coach-accent);
+  border-radius: 0 12px 12px 0;
+  display: block;
+  font-family: var(--font-body);
+  margin: 0 0 18px -24px;
+  overflow: hidden;
+  padding: 14px 14px 12px 20px;
+  position: relative;
+}
+
+/* A faint red glow from the top left corner. */
+.card::after {
+  background: radial-gradient(120px 80px at 14% -10%, rgba(209, 30, 50, 0.12), transparent 70%);
+  content: '';
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.tightBottom {
+  margin-bottom: 12px;
+}
+
+.extraTop {
+  margin-top: 10px;
+}
+
+/* The right margin keeps the title clear of the ✕ button. */
+.title {
+  color: var(--text);
+  display: block;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  margin: 3px 44px 5px 0;
+  text-transform: uppercase;
+}
+
+.body {
+  color: var(--subtext);
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.close {
+  align-items: center;
+  appearance: none;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  color: var(--coach-border);
+  cursor: pointer;
+  display: flex;
+  font-family: inherit;
+  font-size: 15px;
+  height: 44px;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  transition: background 0.15s, color 0.15s, transform 0.05s;
+  width: 44px;
+  z-index: 2;
+}
+
+.close svg {
+  height: 24px;
+  pointer-events: none;
+  width: 24px;
+}
+
+.close:hover {
+  background: rgba(209, 30, 50, 0.18);
+  color: var(--text);
+}
+
+.close:active {
+  transform: scale(0.9);
+}
+
+.close:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

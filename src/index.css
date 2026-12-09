@@ -87,6 +87,12 @@
   --secondary: #FAF0C8;
   --focus-ring:#4D9FFF;
 
+  /* Coach cards and guided tours use the brand red, not the app's teal.
+     --coach-border (outline and ✕) is at least 3:1 against every
+     background it sits on. */
+  --coach-accent: #D11E32;
+  --coach-border: #8A5C64;
+
   /* Chart bar colors. above-goal renders bright green for "good"
      days; below-goal renders muted green for "missed goal" days. */
   --above-goal: #2ECC52;

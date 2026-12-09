@@ -10,6 +10,7 @@ import { useCustomMetrics } from "../contexts/CustomMetricsContext";
 import { useOnboardingGate } from "../hooks/useOnboardingGate";
 import { NavMenuProvider, useNavMenu } from "../contexts/NavMenuContext";
 import { OverlayProvider } from "../contexts/OverlayContext";
+import { CoachMarkProvider } from "../onboarding/CoachMarkContext";
 import { resolveRouteMeta, type RouteLocationState } from "./routeMeta";
 import { focusFirstContentControl } from "../components/common/skipLink";
 import common from "../components/common.module.css";
@@ -58,7 +59,11 @@ export function AppShell() {
   return (
     <OverlayProvider>
       <NavMenuProvider>
-        <AppShellInner />
+        {/* Wraps both <header> and <main>: a screen's coach card registers
+            here, and the header's logo button opens and closes it. */}
+        <CoachMarkProvider>
+          <AppShellInner />
+        </CoachMarkProvider>
       </NavMenuProvider>
     </OverlayProvider>
   );

@@ -32,6 +32,30 @@ vi.mock("../../contexts/OverlayContext", () => ({
   useIsAnyOverlayOpen: () => ctx.isAnyOverlayOpen,
 }));
 
+// The coach-card context: no card registered unless a test sets one.
+const coach = vi.hoisted(() => ({
+  registered: null as { cardKey: string; screen: "dashboard"; domId: string } | null,
+}));
+
+vi.mock("../../onboarding/CoachMarkContext", async () => {
+  const actual = await vi.importActual<typeof import("../../onboarding/CoachMarkContext")>(
+    "../../onboarding/CoachMarkContext",
+  );
+  return {
+    ...actual,
+    useCoachMark: () => ({
+      registered: coach.registered,
+      openKey: null,
+      firstVisit: false,
+      register: () => {},
+      unregister: () => {},
+      activateFromLogo: () => {},
+      close: () => {},
+      logoButtonRef: { current: null },
+    }),
+  };
+});
+
 vi.mock("../../contexts/UserContext", () => ({
   useUser: () => ({ loadState: ctx.loadState }),
 }));
@@ -77,6 +101,7 @@ describe("DashboardHeaderSlide", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     ctx.isAnyOverlayOpen = false;
+    coach.registered = null;
     mql = makeMatchMedia(false);
     Object.defineProperty(window, "matchMedia", {
       writable: true,
@@ -197,5 +222,27 @@ describe("DashboardHeaderSlide", () => {
       expect.any(Function),
     );
     expect(mql._listeners.size).toBe(0);
+  });
+
+  describe("logo", () => {
+    it("is a plain image when the Dashboard has no coach card", () => {
+      const { container } = render(<DashboardHeaderSlide />);
+      expect(container.querySelector('img[alt="DataGOAT logo"]')).not.toBeNull();
+      expect(
+        container.querySelector('button[aria-label="Show tips for this screen"]'),
+      ).toBeNull();
+    });
+
+    it("is the coach-card button when the Dashboard has a card, next to the wordmark button", () => {
+      coach.registered = { cardKey: "dashboard", screen: "dashboard", domId: "coach-card-dashboard" };
+      const { container } = render(<DashboardHeaderSlide />);
+      const logo = container.querySelector('button[aria-label="Show tips for this screen"]');
+      expect(logo).not.toBeNull();
+      expect(logo?.getAttribute("aria-expanded")).toBe("false");
+      expect(container.querySelector('img[alt="DataGOAT logo"]')).toBeNull();
+      expect(
+        container.querySelector('button[aria-label="DataGOAT - tap to advance dashboard message"]'),
+      ).not.toBeNull();
+    });
   });
 });

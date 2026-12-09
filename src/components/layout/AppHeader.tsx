@@ -1,3 +1,5 @@
+import { CoachLogoButton } from "../../onboarding/CoachLogoButton";
+import { useCoachMark } from "../../onboarding/CoachMarkContext";
 import css from "./AppHeader.module.css";
 
 // Small 43x36 dashboard mark for the in-app screen-header chrome. The
@@ -18,6 +20,7 @@ const speedLines = "/icons/speed-lines.svg";
 // each route's <SectionHeading> per the prototype's HTML structure
 // (the page-title row at HTML line 4273 carries the hamburger).
 export function AppHeader() {
+  const { registered } = useCoachMark();
   return (
     <div className={css.shell}>
       <div className={css.headerZone}>
@@ -27,12 +30,16 @@ export function AppHeader() {
           alt=""
           aria-hidden="true"
         />
-        <img
-          className={css.brandLogoImg}
-          src={datagoatLogo}
-          alt=""
-          aria-hidden="true"
-        />
+        {registered ? (
+          <CoachLogoButton imgClassName={css.brandLogoImg} />
+        ) : (
+          <img
+            className={css.brandLogoImg}
+            src={datagoatLogo}
+            alt=""
+            aria-hidden="true"
+          />
+        )}
         <div className={css.wordmark}>
           <span className={css.data}>Data</span>
           <span className={css.goat}>

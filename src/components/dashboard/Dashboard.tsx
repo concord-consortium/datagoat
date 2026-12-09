@@ -14,6 +14,7 @@ import { capitalizeAthleteType, capitalizeGender } from "../../charts/chartSerie
 import { useChartConfigSync } from "../../charts/metricChartConfig";
 import { DEFAULT_PROFILE_KEY } from "../../data/profileVariants";
 import { todayMidnight } from "../../utils/dates";
+import { CoachCard } from "../../onboarding/CoachCard";
 import css from "./Dashboard.module.css";
 
 // Dashboard: activity calendar, today's log CTA, one main chart over every
@@ -112,18 +113,7 @@ export function Dashboard() {
           AppShell's <header> on /dashboard so the entire header stack
           stays pinned outside the scroll container. */}
       <div className={css.screenContent}>
-        {/* Welcome shown only during onboarding (matches the prototype's
-            .profile-welcome.show gate keyed on window.isNewUser - HTML
-            around line 5088). Established users see the dashboard
-            content directly. */}
-        {profile && !profile.trackingSetupComplete && (
-          <p className={css.dashboardWelcome}>
-            <strong className={css.dashboardWelcomeTitle}>Your Dashboard</strong>
-            This is your home base. Here you’ll see a snapshot of your recent
-            activity, trends, and overall progress. Check back daily to stay
-            on top of your goals.
-          </p>
-        )}
+        <CoachCard screen="dashboard" />
 
         <div className={css.dashLogSection}>
           <ActivityCalendar

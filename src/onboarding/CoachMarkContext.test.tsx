@@ -1,0 +1,205 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Link, MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
+import type { ProfileLoadState, UserProfile } from "../types/profile";
+
+const ctx = vi.hoisted(() => ({
+  loadState: { status: "missing" } as ProfileLoadState,
+}));
+
+vi.mock("../contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { uid: "u1" } }),
+}));
+vi.mock("../contexts/UserContext", () => ({
+  useUser: () => ({ loadState: ctx.loadState }),
+}));
+
+import { AppHeader } from "../components/layout/AppHeader";
+import { CoachCard } from "./CoachCard";
+import { CoachMarkProvider } from "./CoachMarkContext";
+import { isClosed } from "./coachSession";
+
+const COMPLETE: ProfileLoadState = {
+  status: "loaded",
+  profile: { profileComplete: true, trackingSetupComplete: true } as UserProfile,
+};
+
+function Shell() {
+  return (
+    <CoachMarkProvider>
+      <header>
+        <AppHeader />
+      </header>
+      <main id="main-content">
+        <Outlet />
+      </main>
+    </CoachMarkProvider>
+  );
+}
+
+function Nav() {
+  return (
+    <nav>
+      <Link to="/dashboard">to dashboard</Link>
+      <Link to="/log">to log</Link>
+      <Link to="/about">to about</Link>
+    </nav>
+  );
+}
+
+function tree() {
+  return (
+    <MemoryRouter initialEntries={["/dashboard"]}>
+      <Routes>
+        <Route element={<Shell />}>
+          <Route path="/dashboard" element={<><CoachCard screen="dashboard" /><Nav /></>} />
+          <Route path="/log" element={<><CoachCard screen="log" /><Nav /></>} />
+          <Route path="/about" element={<Nav />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>
+  );
+}
+
+const logo = () => screen.getByRole("button", { name: "Show tips for this screen" });
+const queryLogo = () => screen.queryByRole("button", { name: "Show tips for this screen" });
+const dashboardCard = () => screen.queryByRole("region", { name: "Your Dashboard" });
+const logCard = () => screen.queryByRole("region", { name: "Your Metrics Data Entry Log" });
+const go = (name: string) => userEvent.click(screen.getByRole("link", { name }));
+
+beforeEach(() => {
+  sessionStorage.clear();
+  ctx.loadState = { status: "missing" };
+});
+
+describe("CoachMarkProvider", () => {
+  it("opens the card on its own on a first visit", () => {
+    render(tree());
+    expect(dashboardCard()).not.toBeNull();
+    expect(logo().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("keeps the card closed for a returning athlete", () => {
+    ctx.loadState = COMPLETE;
+    render(tree());
+    expect(dashboardCard()).toBeNull();
+    expect(logo().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("records ✕ as closed and moves focus to the logo", async () => {
+    render(tree());
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));
+    expect(dashboardCard()).toBeNull();
+    expect(isClosed("u1", "dashboard")).toBe(true);
+    expect(document.activeElement).toBe(logo());
+  });
+
+  it("records closing from the logo as closed", async () => {
+    render(tree());
+    await userEvent.click(logo());
+    expect(dashboardCard()).toBeNull();
+    expect(isClosed("u1", "dashboard")).toBe(true);
+  });
+
+  it("clears the closed record when the logo reopens the card", async () => {
+    render(tree());
+    await userEvent.click(logo());
+    await userEvent.click(logo());
+    expect(dashboardCard()).not.toBeNull();
+    expect(isClosed("u1", "dashboard")).toBe(false);
+  });
+
+  it("scrolls <main> to the top when the logo opens the card", async () => {
+    ctx.loadState = COMPLETE;
+    render(tree());
+    const main = document.getElementById("main-content")!;
+    main.scrollTop = 120;
+    await userEvent.click(logo());
+    expect(main.scrollTop).toBe(0);
+  });
+
+  it("applies the rule when the first-visit answer is decided after the card registers", () => {
+    ctx.loadState = { status: "loading" };
+    const { rerender } = render(tree());
+    expect(dashboardCard()).toBeNull();
+    ctx.loadState = { status: "missing" };
+    rerender(tree());
+    expect(dashboardCard()).not.toBeNull();
+  });
+
+  it("stays undecided after a load error, then decides on the next load", () => {
+    ctx.loadState = { status: "error", error: new Error("x"), kind: "subscription" };
+    const { rerender } = render(tree());
+    expect(dashboardCard()).toBeNull();
+    ctx.loadState = { status: "missing" };
+    rerender(tree());
+    expect(dashboardCard()).not.toBeNull();
+  });
+
+  describe("route transitions", () => {
+    it("gives the next screen its own card and badge on a first visit", async () => {
+      render(tree());
+      await go("to log");
+      expect(dashboardCard()).toBeNull();
+      expect(logCard()).not.toBeNull();
+      expect(logo().getAttribute("aria-expanded")).toBe("true");
+      expect(logo().getAttribute("aria-controls")).toBe("coach-card-log");
+    });
+
+    it("doesn't carry an open card over to a returning athlete's next screen", async () => {
+      ctx.loadState = COMPLETE;
+      render(tree());
+      await userEvent.click(logo());
+      expect(dashboardCard()).not.toBeNull();
+      await go("to log");
+      expect(logCard()).toBeNull();
+      expect(logo().getAttribute("aria-expanded")).toBe("false");
+      expect(logo().hasAttribute("aria-controls")).toBe(false);
+    });
+
+    it("shows the plain logo on a screen with no card", async () => {
+      render(tree());
+      await go("to about");
+      expect(queryLogo()).toBeNull();
+      expect(document.querySelector("[aria-expanded]")).toBeNull();
+      expect(document.querySelector("header img")).not.toBeNull();
+    });
+
+    it("keeps a closed card closed when returning to its screen", async () => {
+      render(tree());
+      await userEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));
+      await go("to about");
+      await go("to dashboard");
+      expect(dashboardCard()).toBeNull();
+      expect(logo().getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("opens a card again on a first visit when it wasn't closed", async () => {
+      render(tree());
+      await go("to log");
+      await go("to dashboard");
+      expect(dashboardCard()).not.toBeNull();
+    });
+
+    it("closes a card a returning athlete opened, after they leave and come back", async () => {
+      ctx.loadState = COMPLETE;
+      render(tree());
+      await userEvent.click(logo());
+      await go("to about");
+      await go("to dashboard");
+      expect(dashboardCard()).toBeNull();
+      expect(logo().getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("reopens a card on a first visit after it was closed and then reopened", async () => {
+      render(tree());
+      await userEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));
+      await userEvent.click(logo());
+      await go("to about");
+      await go("to dashboard");
+      expect(dashboardCard()).not.toBeNull();
+    });
+  });
+});

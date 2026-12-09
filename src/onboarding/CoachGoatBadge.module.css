@@ -1,0 +1,52 @@
+/* The brand-red circle with the goat, at the top left of a coach card.
+   DGT-108 replaces this component and these styles with the animated goat.
+
+   The circle floats left so the card's title and text wrap around it. The
+   negative left margin pulls it 8px into the card's left padding, so it sits
+   16px from the card's edge; the -3px top margin places it 12px below the
+   card's top edge. */
+.badge {
+  align-items: center;
+  animation: badgePop 0.55s cubic-bezier(0.2, 1.35, 0.4, 1) both;
+  background: var(--coach-accent);
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  display: flex;
+  float: left;
+  height: 75px;
+  justify-content: center;
+  margin: -3px 12px 0 -8px;
+  overflow: visible;
+  position: relative;
+  width: 75px;
+  z-index: 1;
+}
+
+/* 75% of the circle's width; the height keeps the drawing's 140:116 shape. */
+.goat {
+  display: block;
+  fill: #FFFFFF;
+  height: 46.607px;
+  overflow: visible;
+  width: 56.25px;
+}
+
+@keyframes badgePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge {
+    animation: none;
+  }
+}

@@ -28,10 +28,6 @@
   margin-bottom: 12px;
 }
 
-.extraTop {
-  margin-top: 10px;
-}
-
 /* The right margin keeps the title clear of the ✕ button. */
 .title {
   color: var(--text);

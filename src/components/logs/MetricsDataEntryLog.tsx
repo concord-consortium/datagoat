@@ -151,7 +151,7 @@ export function MetricsDataEntryLog() {
     <>
       <DateNav offset={offset} withChip chipState={chipState} />
       <div className={css.screenContent}>
-        <CoachCard screen="log" tightBottom extraTop />
+        <CoachCard screen="log" tightBottom />
         {SECTIONS.map((section) => {
           const rows = tracked.filter((m) => m.section === section);
           return (

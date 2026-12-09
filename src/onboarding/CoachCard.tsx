@@ -13,15 +13,13 @@ interface CoachCardProps {
   instance?: string;
   // Tighter 12px space below the card (Tracked Metrics Setup and the Log).
   tightBottom?: boolean;
-  // Extra 10px above the card, for a screen with less top padding (the Log).
-  extraTop?: boolean;
 }
 
 // The Goat-o-gram coach card at the top of a screen. It registers with
 // CoachMarkContext while mounted, so the header's logo can open and close
 // it. Render it where it stays mounted for the whole visit to the screen:
 // every registration applies the opening rule again.
-export function CoachCard({ screen, instance, tightBottom, extraTop }: CoachCardProps) {
+export function CoachCard({ screen, instance, tightBottom }: CoachCardProps) {
   const { register, unregister, openKey, firstVisit, close } = useCoachMark();
   const cardKey = coachCardKey(screen, instance);
   const domId = `coach-card-${screen}`;
@@ -39,7 +37,7 @@ export function CoachCard({ screen, instance, tightBottom, extraTop }: CoachCard
   return (
     <section
       id={domId}
-      className={clsx(css.card, tightBottom && css.tightBottom, extraTop && css.extraTop)}
+      className={clsx(css.card, tightBottom && css.tightBottom)}
       aria-labelledby={headingId}
     >
       <CoachGoatBadge />

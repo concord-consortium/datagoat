@@ -135,6 +135,13 @@ function renderAt(path: string) {
   );
 }
 
+async function chooseCategory(
+  user: ReturnType<typeof userEvent.setup>,
+  label: "Wellness" | "Performance" | "Competition",
+) {
+  await user.click(screen.getByRole("radio", { name: label }));
+}
+
 describe("CustomMetricForm (create)", () => {
   it("requires a name", async () => {
     const user = userEvent.setup();
@@ -146,6 +153,7 @@ describe("CustomMetricForm (create)", () => {
   it("saves a numeric metric on submit and navigates back", async () => {
     const user = userEvent.setup();
     renderAt("/add-metric/health/new");
+    await chooseCategory(user, "Wellness");
 
     await user.type(screen.getByLabelText(/name/i), "Stretch Minutes");
     await user.type(screen.getByLabelText(/unit/i), "min");
@@ -174,6 +182,7 @@ describe("CustomMetricForm (create)", () => {
   it("persists a schedule, defaulting a new health metric to daily", async () => {
     const user = userEvent.setup();
     renderAt("/add-metric/health/new");
+    await chooseCategory(user, "Wellness");
 
     await user.type(screen.getByLabelText(/name/i), "Weigh-in");
     await user.click(screen.getByRole("button", { name: /save/i }));
@@ -188,6 +197,7 @@ describe("CustomMetricForm (create)", () => {
   it("persists the schedule the user chooses in the editor", async () => {
     const user = userEvent.setup();
     renderAt("/add-metric/health/new");
+    await chooseCategory(user, "Wellness");
 
     await user.type(screen.getByLabelText(/name/i), "Weigh-in");
     await user.selectOptions(screen.getByLabelText("Schedule"), "weekly");
@@ -203,6 +213,7 @@ describe("CustomMetricForm (create)", () => {
   it("persists a valid Reference URL when provided", async () => {
     const user = userEvent.setup();
     renderAt("/add-metric/health/new");
+    await chooseCategory(user, "Wellness");
 
     await user.type(screen.getByLabelText(/name/i), "Stretch Minutes");
     await user.type(
@@ -225,6 +236,7 @@ describe("CustomMetricForm (create)", () => {
   it("rejects an invalid Reference URL with a clear error", async () => {
     const user = userEvent.setup();
     renderAt("/add-metric/health/new");
+    await chooseCategory(user, "Wellness");
 
     await user.type(screen.getByLabelText(/name/i), "Stretch Minutes");
     await user.type(
@@ -246,6 +258,7 @@ describe("CustomMetricForm (create)", () => {
     // click. The protocol guard restricts to http(s).
     const user = userEvent.setup();
     renderAt("/add-metric/health/new");
+    await chooseCategory(user, "Wellness");
 
     await user.type(screen.getByLabelText(/name/i), "Stretch Minutes");
     await user.type(
@@ -446,6 +459,7 @@ describe("CustomMetricForm (validation)", () => {
   it("rejects decimals above 100 (toFixed RangeError boundary)", async () => {
     const user = userEvent.setup();
     renderAt("/add-metric/health/new");
+    await chooseCategory(user, "Wellness");
 
     await user.type(screen.getByLabelText(/name/i), "Bad");
     await user.clear(screen.getByLabelText(/decimals/i));
@@ -460,6 +474,7 @@ describe("CustomMetricForm (validation)", () => {
   it("rejects non-integer decimals", async () => {
     const user = userEvent.setup();
     renderAt("/add-metric/health/new");
+    await chooseCategory(user, "Wellness");
 
     await user.type(screen.getByLabelText(/name/i), "Bad");
     await user.clear(screen.getByLabelText(/decimals/i));
@@ -622,6 +637,7 @@ describe("CustomMetricForm — submit shape per top-level type", () => {
     (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     const user = userEvent.setup();
     renderCreateForm("health");
+    await chooseCategory(user, "Wellness");
     await user.type(screen.getByLabelText(/^metric name$/i), "Steps");
     await user.click(screen.getByRole("button", { name: /save/i }));
     await waitFor(() => expect(mockedSetDoc).toHaveBeenCalled());
@@ -636,6 +652,7 @@ describe("CustomMetricForm — submit shape per top-level type", () => {
     (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     const user = userEvent.setup();
     renderCreateForm("health");
+    await chooseCategory(user, "Wellness");
     await user.type(screen.getByLabelText(/^metric name$/i), "Slept Well?");
     await user.click(screen.getByRole("radio", { name: /y\/n/i }));
     await user.click(screen.getByRole("button", { name: /save/i }));
@@ -660,6 +677,7 @@ describe("CustomMetricForm — submit shape per top-level type", () => {
     (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     const user = userEvent.setup();
     renderCreateForm("health");
+    await chooseCategory(user, "Wellness");
     await user.type(screen.getByLabelText(/^metric name$/i), "My Mood");
     await user.click(screen.getByRole("radio", { name: /scale/i }));
     // Two seeded rows + one Add row click → three rows, matching the
@@ -701,6 +719,7 @@ describe("CustomMetricForm — submit shape per top-level type", () => {
     (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     const user = userEvent.setup();
     renderCreateForm("health");
+    await chooseCategory(user, "Wellness");
     await fillTwoLevelScale(user);
     await user.click(screen.getByRole("button", { name: /save/i }));
     await waitFor(() => expect(mockedSetDoc).toHaveBeenCalled());
@@ -712,6 +731,7 @@ describe("CustomMetricForm — submit shape per top-level type", () => {
     (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     const user = userEvent.setup();
     renderCreateForm("health");
+    await chooseCategory(user, "Wellness");
     await fillTwoLevelScale(user);
     await user.selectOptions(screen.getByLabelText("Display style"), "dropdown");
     await user.click(screen.getByRole("button", { name: /save/i }));
@@ -724,6 +744,7 @@ describe("CustomMetricForm — submit shape per top-level type", () => {
     (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     const user = userEvent.setup();
     renderCreateForm("health");
+    await chooseCategory(user, "Wellness");
     await user.type(screen.getByLabelText(/^metric name$/i), "Bad");
     await user.click(screen.getByRole("radio", { name: /scale/i }));
     // Both seeded rows get labels so the label check passes, then
@@ -742,6 +763,7 @@ describe("CustomMetricForm — submit shape per top-level type", () => {
     (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     const user = userEvent.setup();
     renderCreateForm("health");
+    await chooseCategory(user, "Wellness");
     await user.type(screen.getByLabelText(/^metric name$/i), "Tiny");
     await user.click(screen.getByRole("radio", { name: /scale/i }));
     // Remove both seeded rows so the count check fires on submit.
@@ -764,6 +786,7 @@ describe("CustomMetricForm — submit shape per top-level type", () => {
     (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     const user = userEvent.setup();
     renderCreateForm("health");
+    await chooseCategory(user, "Wellness");
     await user.type(screen.getByLabelText(/^metric name$/i), "Dup");
     await user.click(screen.getByRole("radio", { name: /scale/i }));
     // Two seeded rows are exactly right for the dup test.
@@ -782,6 +805,7 @@ describe("CustomMetricForm — submit shape per top-level type", () => {
     (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     const user = userEvent.setup();
     renderCreateForm("health");
+    await chooseCategory(user, "Wellness");
     await user.type(screen.getByLabelText(/^metric name$/i), "Push-ups");
     await user.clear(screen.getByLabelText("Goal"));
     await user.click(screen.getByRole("button", { name: /save/i }));
@@ -793,6 +817,7 @@ describe("CustomMetricForm — submit shape per top-level type", () => {
     (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     const user = userEvent.setup();
     renderCreateForm("health");
+    await chooseCategory(user, "Wellness");
     await user.type(screen.getByLabelText(/^metric name$/i), "Energy");
     await user.click(screen.getByRole("radio", { name: /scale/i }));
     const labels = screen.getAllByLabelText(/^label/i);
@@ -811,6 +836,7 @@ describe("CustomMetricForm — submit shape per top-level type", () => {
     (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     const user = userEvent.setup();
     renderCreateForm("health");
+    await chooseCategory(user, "Wellness");
     await user.type(screen.getByLabelText(/^metric name$/i), "Stretched");
     await user.clear(screen.getByLabelText("Goal"));
     await user.click(screen.getByRole("radio", { name: /y\/n/i }));
@@ -823,6 +849,7 @@ describe("CustomMetricForm — submit shape per top-level type", () => {
     (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     const user = userEvent.setup();
     renderCreateForm("health");
+    await chooseCategory(user, "Wellness");
     await user.type(screen.getByLabelText(/^metric name$/i), "Push-ups");
     await user.clear(screen.getByLabelText("Decimals"));
     await user.click(screen.getByRole("button", { name: /save/i }));
@@ -1060,6 +1087,7 @@ describe("CustomMetricForm (auto-track on create)", () => {
 
     const user = userEvent.setup();
     renderAt("/add-metric/health/new");
+    await chooseCategory(user, "Wellness");
 
     await user.type(screen.getByLabelText(/name/i), "Stretch Time");
     await user.click(screen.getByRole("button", { name: /save/i }));
@@ -1103,6 +1131,7 @@ describe("CustomMetricForm (duplicate-name validation)", () => {
     (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     const user = userEvent.setup();
     renderAt("/add-metric/health/new");
+    await chooseCategory(user, "Wellness");
 
     await user.type(screen.getByLabelText(/^metric name$/i), "Urine Color");
     await user.click(
@@ -1220,6 +1249,7 @@ describe("CustomMetricForm (performance)", () => {
   it("saves a numeric perf metric and persists with metricType performance", async () => {
     const user = userEvent.setup();
     renderAt("/add-metric/performance/new");
+    await chooseCategory(user, "Performance");
 
     await user.type(screen.getByLabelText(/name/i), "Sprint Drill");
     await user.type(screen.getByLabelText(/unit/i), "sec");
@@ -1246,6 +1276,7 @@ describe("CustomMetricForm (performance)", () => {
 
     const user = userEvent.setup();
     renderAt("/add-metric/performance/new");
+    await chooseCategory(user, "Performance");
 
     await user.type(screen.getByLabelText(/name/i), "Sprint Drill");
     await user.click(screen.getByRole("button", { name: /save/i }));
@@ -1265,6 +1296,7 @@ describe("CustomMetricForm (performance)", () => {
     (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     const user = userEvent.setup();
     renderCreateForm("performance");
+    await chooseCategory(user, "Performance");
 
     await user.type(screen.getByLabelText(/^metric name$/i), "400m Time");
     // Numeric is selected by default; switch the Format sub-choice to Time.
@@ -1284,6 +1316,7 @@ describe("CustomMetricForm (performance)", () => {
     (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     const user = userEvent.setup();
     renderCreateForm("performance");
+    await chooseCategory(user, "Performance");
 
     await user.type(screen.getByLabelText(/^metric name$/i), "Plain Sprint Count");
     await user.click(screen.getByRole("button", { name: /save/i }));
@@ -1303,6 +1336,7 @@ describe("CustomMetricForm (performance)", () => {
     (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     const user = userEvent.setup();
     renderCreateForm("performance");
+    await chooseCategory(user, "Performance");
 
     await user.type(screen.getByLabelText(/^metric name$/i), "Marathon Time");
     await user.click(screen.getByRole("radio", { name: /^time$/i }));
@@ -1343,18 +1377,62 @@ describe("CustomMetricForm (category)", () => {
     return screen.getByLabelText("Schedule") as HTMLSelectElement;
   }
 
-  it.each([
-    ["health", "Wellness"],
-    ["performance", "Performance"],
-    ["competition", "Competition"],
-  ])("pre-selects the route's category on /add-metric/%s/new", (type, label) => {
-    renderAt(`/add-metric/${type}/new`);
+  it.each(["/add-metric/new", "/add-metric/competition/new"])(
+    "starts with no category picked on %s",
+    (path) => {
+      renderAt(path);
+      expect(
+        screen.getByRole("group", { name: "Category" }),
+      ).toBeInTheDocument();
+      for (const label of ["Wellness", "Performance", "Competition"]) {
+        expect(categoryRadio(label).checked).toBe(false);
+      }
+    },
+  );
+
+  it("doesn't save without a category, and says to choose one", async () => {
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    userMock.setTrackedMetrics.mockClear();
+    userMock.updateProfile.mockClear();
+    const user = userEvent.setup();
+    renderAt("/add-metric/new");
+
+    await user.type(screen.getByLabelText(/name/i), "Rebound Drill");
+    await user.click(screen.getByRole("button", { name: /save/i }));
+
     expect(
-      screen.getByRole("group", { name: "Category" }),
+      screen.getByText("Choose a category before saving."),
     ).toBeInTheDocument();
-    for (const other of ["Wellness", "Performance", "Competition"]) {
-      expect(categoryRadio(other).checked).toBe(other === label);
-    }
+    expect(mockedSetDoc).not.toHaveBeenCalled();
+    expect(userMock.setTrackedMetrics).not.toHaveBeenCalled();
+    expect(userMock.updateProfile).not.toHaveBeenCalled();
+    expect(screen.queryByText("back to tracking setup")).toBeNull();
+  });
+
+  it("saves once a category is chosen after the error", async () => {
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    const user = userEvent.setup();
+    renderAt("/add-metric/new");
+
+    await user.type(screen.getByLabelText(/name/i), "Rebound Drill");
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    expect(
+      screen.getByText("Choose a category before saving."),
+    ).toBeInTheDocument();
+
+    await chooseCategory(user, "Competition");
+    await user.click(screen.getByRole("button", { name: /save/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("back to tracking setup")).toBeInTheDocument();
+    });
+    expect(mockedSetDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        name: "Rebound Drill",
+        metricType: "competition",
+      }),
+    );
   });
 
   it("saves the picked category and tracks the metric under it", async () => {
@@ -1504,9 +1582,7 @@ describe("CustomMetricForm (category)", () => {
       expect(categoryRadio(label).disabled).toBe(true);
     }
     expect(categoryRadio("Competition").checked).toBe(true);
-    const hint = screen.getByText(
-      "Can't be changed after the metric is created.",
-    );
+    const hint = screen.getByText("Can't be changed once metric is saved.");
     expect(screen.getByRole("group", { name: "Category" })).toHaveAttribute(
       "aria-describedby",
       hint.id,
@@ -1519,6 +1595,15 @@ describe("CustomMetricForm (category)", () => {
     expect(label("Wellness").className).toMatch(/typeOptionLocked/);
     expect(label("Performance").className).toMatch(/typeOptionLocked/);
     expect(label("Competition").className).not.toMatch(/typeOptionLocked/);
+  });
+
+  it("shows the category hint on create", () => {
+    renderAt("/add-metric/new");
+    const hint = screen.getByText("Can't be changed once metric is saved.");
+    expect(screen.getByRole("group", { name: "Category" })).toHaveAttribute(
+      "aria-describedby",
+      hint.id,
+    );
   });
 
   it("does not mark any option as locked on create", () => {
@@ -1563,13 +1648,15 @@ describe("CustomMetricForm (Add Personal Metric)", () => {
     },
   };
 
-  it("opens the create form at /add-metric/new with Wellness picked", () => {
+  it("opens the create form at /add-metric/new with no category picked", () => {
     renderAt("/add-metric/new");
     expect(screen.getByLabelText(/name/i)).toBeInTheDocument();
     expect(screen.queryByText(/back to tracking setup/i)).toBeNull();
-    expect(categoryRadio("Wellness").checked).toBe(true);
+    expect(categoryRadio("Wellness").checked).toBe(false);
     expect(categoryRadio("Performance").checked).toBe(false);
     expect(categoryRadio("Competition").checked).toBe(false);
+    // With no category, the schedule starts at Wellness's default.
+    expect(scheduleSelect().value).toBe("daily");
   });
 
   it("saves the picked category and puts the new id first in its tracked list", async () => {
@@ -1617,6 +1704,7 @@ describe("CustomMetricForm (Add Personal Metric)", () => {
     try {
       const user = userEvent.setup();
       renderAt("/add-metric/new");
+      await chooseCategory(user, "Wellness");
 
       await user.type(screen.getByLabelText(/name/i), "Recovery Walk");
       await user.click(screen.getByRole("button", { name: /save/i }));
@@ -1641,13 +1729,15 @@ describe("CustomMetricForm (Add Personal Metric)", () => {
   });
 
   it.each([
-    ["health", "daily", undefined],
-    ["performance", "yearly", "4"],
-    ["competition", "irregular", undefined],
-  ])(
+    ["Wellness", "daily", undefined],
+    ["Performance", "yearly", "4"],
+    ["Competition", "irregular", undefined],
+  ] as const)(
     "defaults a new %s metric's schedule to %s",
-    (type, period, count) => {
-      renderAt(`/add-metric/${type}/new`);
+    async (label, period, count) => {
+      const user = userEvent.setup();
+      renderAt("/add-metric/new");
+      await chooseCategory(user, label);
       expect(scheduleSelect().value).toBe(period);
       if (count) {
         expect(

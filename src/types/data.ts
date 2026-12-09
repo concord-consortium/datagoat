@@ -35,6 +35,11 @@ export interface HealthEntry {
   // contain undefined values - the Firestore writer translates undefined
   // to deleteField() before write.
   customMetrics?: Record<string, number | string | undefined>;
+  // Free text the student writes about the day, up to 10,000 characters,
+  // and a single emoji summing it up. Neither is a metric: completeness and
+  // the CODAP export ignore both. Absent = none; never stored as "".
+  note?: string;
+  dayEmoji?: string;
 }
 
 export interface CompetitionEntry {

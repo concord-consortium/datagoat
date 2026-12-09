@@ -95,7 +95,7 @@ All app data lives under `/users/{uid}/` in Firestore:
 | Path | Shape |
 | --- | --- |
 | `/users/{uid}/profile/main` | Singleton [`UserProfile`](src/types/profile.ts) — name, email, age, height, weight, gender, athlete type, competition term, tracked metric ID lists, completion flags |
-| `/users/{uid}/healthEntries/{YYYY-MM-DD}` | One [`HealthEntry`](src/types/data.ts) per day — hydration, sleepTime, sleepEfficiency, protein, leanMass, availability tree |
+| `/users/{uid}/healthEntries/{YYYY-MM-DD}` | One [`HealthEntry`](src/types/data.ts) per day — hydration, sleepTime, sleepEfficiency, protein, leanMass, availability tree, plus the day's `note` and `dayEmoji` |
 | `/users/{uid}/competitionEntries/{YYYY-MM-DD}` | One [`CompetitionEntry`](src/types/data.ts) per day — `metrics: Record<string, number \| string>` keyed by metric id |
 
 The doc id IS the date string, which is what makes the per-date upsert trivially correct (no separate query for "today's row"). One entry per metric per day is intentional — see COMPETITION LOG UI for the daily TOTAL column users log against (two-a-day training, prelim+final track days, AM/PM splits all collapse into the day's total). The health side is the same shape for the same reason.

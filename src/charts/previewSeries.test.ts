@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   generatePreviewSeries,
   parseAxisPair,
+  parseHeroGoal,
   parseOptionalNumber,
   previewRandomForCustomNumeric,
 } from "./previewSeries";
@@ -115,5 +116,24 @@ describe("parseAxisPair", () => {
   it("wants top below bottom on an upside-down axis", () => {
     expect(parseAxisPair("1", "8", false)).toEqual({ top: 1, bottom: 8 });
     expect(parseAxisPair("8", "1", false)).toBeUndefined();
+  });
+});
+
+describe("parseHeroGoal", () => {
+  it("returns undefined when both are blank", () => {
+    expect(parseHeroGoal("  ", "")).toBeUndefined();
+  });
+
+  it("returns the trimmed name and the value", () => {
+    expect(parseHeroGoal(" Lamar ", "4.34")).toEqual({ heroName: "Lamar", heroGoalRaw: 4.34 });
+  });
+
+  it("names the missing half", () => {
+    expect(() => parseHeroGoal("Lamar", "")).toThrow("Add the hero's goal.");
+    expect(() => parseHeroGoal("", "4.34")).toThrow("Add the hero's name.");
+  });
+
+  it("rejects a value that isn't a number", () => {
+    expect(() => parseHeroGoal("Lamar", "abc")).toThrow("Hero goal must be a number.");
   });
 });

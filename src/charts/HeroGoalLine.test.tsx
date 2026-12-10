@@ -41,21 +41,33 @@ describe("HeroGoalLine", () => {
   });
 
   it("puts the label below the line when the goal line sits just above it", () => {
-    const { container } = renderLine({ y: 80, avoidY: [74] });
+    const { container } = renderLine({ y: 80, avoid: [{ top: 74, bottom: 74 }] });
     const label = container.querySelector('text[class*="heroLabel"]')!;
     expect(Number(label.getAttribute("y"))).toBeGreaterThan(80);
   });
 
   it("puts the label below the line when an average badge sits just above it", () => {
-    const { container } = renderLine({ y: 80, avoidY: [66] });
+    const { container } = renderLine({ y: 80, avoid: [{ top: 55, bottom: 77 }] });
     const label = container.querySelector('text[class*="heroLabel"]')!;
     expect(Number(label.getAttribute("y"))).toBeGreaterThan(80);
   });
 
   it("keeps the label above the line when there is no room below", () => {
-    const { container } = renderLine({ y: 152, avoidY: [146] });
+    const { container } = renderLine({ y: 152, avoid: [{ top: 146, bottom: 146 }] });
     const label = container.querySelector('text[class*="heroLabel"]')!;
     expect(Number(label.getAttribute("y"))).toBeLessThan(152);
+  });
+
+  it("moves the label above an average badge centred on the hero line", () => {
+    const { container } = renderLine({ y: 80, avoid: [{ top: 69, bottom: 91 }] });
+    const label = container.querySelector('text[class*="heroLabel"]')!;
+    expect(Number(label.getAttribute("y"))).toBeLessThanOrEqual(66);
+  });
+
+  it("moves the label below a centred badge when there is no room above it", () => {
+    const { container } = renderLine({ y: 14, avoid: [{ top: 3, bottom: 25 }] });
+    const label = container.querySelector('text[class*="heroLabel"]')!;
+    expect(Number(label.getAttribute("y")) - 12).toBeGreaterThanOrEqual(25);
   });
 
   it("truncates a long name with an ellipsis and keeps the full name in a title", () => {

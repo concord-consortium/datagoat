@@ -1,14 +1,18 @@
 import type { ChartGeom } from "./chartGeom";
 import css from "./MetricBarChart.module.css";
 
+export interface Band {
+  top: number;
+  bottom: number;
+}
+
 export interface HeroGoalLineProps {
   name: string;
   y: number;
   geom: ChartGeom;
-  // The y of each other line whose badge or label sits at the right of
-  // the plot. One just above the hero line would collide with the
-  // label, so the label moves below.
-  avoidY?: number[];
+  // What else is drawn at the right of the plot (the goal line, the
+  // average badge). The label is placed clear of all of them.
+  avoid?: Band[];
 }
 
 // Label metrics for 11px Barlow Condensed.
@@ -19,22 +23,49 @@ const CHAR_W = 5.5;
 const MAX_LABEL_FRACTION = 0.5;
 // Moves the text baseline down so the text sits below the line.
 const BELOW_BASELINE_OFFSET = 2;
-// Half the average badge's 22px height: it is centred on its y.
-const AVOID_PAD = 11;
 
-export function HeroGoalLine({ name, y, geom, avoidY = [] }: HeroGoalLineProps) {
+interface Slot {
+  top: number;
+  baseline: number;
+}
+
+const slotAbove = (y: number): Slot => ({
+  top: y - LABEL_GAP - LABEL_H,
+  baseline: y - LABEL_GAP,
+});
+const slotBelow = (y: number): Slot => ({
+  top: y + LABEL_GAP,
+  baseline: y + LABEL_GAP + LABEL_H - BELOW_BASELINE_OFFSET,
+});
+
+// Just above or below the hero line when that is clear; otherwise just
+// outside whatever is in the way, so an average badge centred on the
+// hero line can't cover the name.
+function placeLabel(y: number, geom: ChartGeom, avoid: Band[]): number {
+  const obstacles = [...avoid, { top: y, bottom: y }];
+  const inPlot = (s: Slot) =>
+    s.top >= geom.plotTop && s.top + LABEL_H <= geom.plotBottom;
+  const clear = (s: Slot) =>
+    obstacles.every((b) => s.top >= b.bottom || s.top + LABEL_H <= b.top);
+  const near = [slotAbove(y), slotBelow(y)];
+  const candidates = [
+    ...near,
+    ...avoid.flatMap((b) => [slotAbove(b.top), slotBelow(b.bottom)]),
+  ];
+  const best =
+    candidates.find((s) => inPlot(s) && clear(s)) ??
+    near.find(inPlot) ??
+    near[0];
+  return best.baseline;
+}
+
+export function HeroGoalLine({ name, y, geom, avoid = [] }: HeroGoalLineProps) {
   const maxChars = Math.max(
     1,
     Math.floor((geom.plotWidth * MAX_LABEL_FRACTION) / CHAR_W),
   );
   const shown = name.length > maxChars ? `${name.slice(0, maxChars - 1)}…` : name;
-  const aboveTop = y - LABEL_GAP - LABEL_H;
-  const collides = avoidY.some((v) => v >= aboveTop - AVOID_PAD && v < y);
-  const roomBelow = y + LABEL_GAP + LABEL_H <= geom.plotBottom;
-  const below = (aboveTop < geom.plotTop || collides) && roomBelow;
-  const labelY = below
-    ? y + LABEL_GAP + LABEL_H - BELOW_BASELINE_OFFSET
-    : y - LABEL_GAP;
+  const labelY = placeLabel(y, geom, avoid);
   return (
     <g aria-hidden="true">
       <line

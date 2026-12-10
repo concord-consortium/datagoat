@@ -13,8 +13,8 @@ import { Axes } from "./Axes";
 import { Bars } from "./Bars";
 import { TodayGhost } from "./TodayGhost";
 import { GoalLineAndBadge } from "./GoalLineAndBadge";
-import { AverageBadge } from "./AverageBadge";
-import { HeroGoalLine } from "./HeroGoalLine";
+import { AverageBadge, averageBadgeBand } from "./AverageBadge";
+import { HeroGoalLine, type Band } from "./HeroGoalLine";
 import { If } from "../components/common/If";
 
 export interface MetricBarChartProps {
@@ -99,8 +99,11 @@ export function MetricBarChart({
     goalRaw !== undefined && isOnAxis(goalRaw, config)
       ? yScale(goalRaw)
       : undefined;
-  const avoidY = [goalY, roundedAverage === undefined ? undefined : yScale(roundedAverage)]
-    .filter((v): v is number => v !== undefined);
+  const avoid: Band[] = [];
+  if (goalY !== undefined) avoid.push({ top: goalY, bottom: goalY });
+  if (roundedAverage !== undefined) {
+    avoid.push(averageBadgeBand(yScale(roundedAverage), geom));
+  }
 
   return (
     <g aria-hidden="true">
@@ -140,7 +143,7 @@ export function MetricBarChart({
           name={hero.name}
           y={yScale(hero.valueRaw)}
           geom={geom}
-          avoidY={avoidY}
+          avoid={avoid}
         />
       )}
       <If condition={roundedAverage !== undefined}>

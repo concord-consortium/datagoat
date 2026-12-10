@@ -11,7 +11,12 @@ import {
   lookupGoalLine,
 } from "../../charts/chartSeries";
 import { getBaseMetricChartConfig } from "../../charts/metricChartConfig";
-import { parseAxisPair, parseOptionalNumber } from "../../charts/previewSeries";
+import {
+  HERO_NAME_MAX,
+  parseAxisPair,
+  parseHeroGoal,
+  parseOptionalNumber,
+} from "../../charts/previewSeries";
 import { getCompTermPlural } from "../../data/competitionTerms";
 import { goalDeterminationText, resolveGoalText } from "../../data/metricGoals";
 import { If } from "../common/If";
@@ -159,6 +164,12 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
   const [yBottomRaw, setYBottomRaw] = useState<string>(
     existing?.yBottomRaw !== undefined ? String(existing.yBottomRaw) : "",
   );
+  // Hero goals mean nothing on a scale or Y/N metric.
+  const allowsHero = metric.inputType === "numeric";
+  const [heroName, setHeroName] = useState<string>(existing?.heroName ?? "");
+  const [heroGoalRaw, setHeroGoalRaw] = useState<string>(
+    existing?.heroGoalRaw !== undefined ? String(existing.heroGoalRaw) : "",
+  );
   // Effective schedule: the user's override, else the metric's built-in
   // default, else irregular. Edited locally; on save we only persist an
   // override when it differs from the built-in default (otherwise clear).
@@ -205,6 +216,10 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
     ...base,
     yTopRaw: previewAxis.top,
     yBottomRaw: previewAxis.bottom,
+    heroName,
+    heroGoalRaw: timeFieldErrors["mo-hero-goal"]
+      ? undefined
+      : parseOptionalNumber(heroGoalRaw),
   };
 
   async function handleSubmit(e: FormEvent) {
@@ -273,6 +288,32 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
       if (existing?.yBottomRaw !== undefined) patch.yBottomRaw = null;
     }
 
+    if (allowsHero) {
+      let hero: ReturnType<typeof parseHeroGoal>;
+      try {
+        hero = parseHeroGoal(heroName, heroGoalRaw);
+      } catch (err) {
+        setError((err as Error).message);
+        return;
+      }
+      if (
+        hero &&
+        metric.min !== undefined &&
+        metric.max !== undefined &&
+        (hero.heroGoalRaw < metric.min || hero.heroGoalRaw > metric.max)
+      ) {
+        setError(`Hero goal must be between ${metric.min} and ${metric.max}.`);
+        return;
+      }
+      if (hero) {
+        patch.heroName = hero.heroName;
+        patch.heroGoalRaw = hero.heroGoalRaw;
+      } else {
+        if (existing?.heroName !== undefined) patch.heroName = null;
+        if (existing?.heroGoalRaw !== undefined) patch.heroGoalRaw = null;
+      }
+    }
+
     // Schedule: only override when it differs from the metric's built-in
     // default. Matching the default clears any prior override (so the
     // metric tracks future default changes) rather than pinning it.
@@ -315,6 +356,25 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
         onErrorChange={(hasError) => setTimeFieldError("mo-goal", hasError)}
         describedBy={goalText !== null ? recommendedGoalId : undefined}
       />
+      <If condition={allowsHero}>
+        <TextField
+          id="mo-hero"
+          label="Hero (optional)"
+          value={heroName}
+          maxLength={HERO_NAME_MAX}
+          onChange={(e) => setHeroName(e.target.value)}
+        />
+        <OverrideField
+          metric={metric}
+          isTime={isTime}
+          id="mo-hero-goal"
+          label="Hero goal (optional)"
+          value={heroGoalRaw}
+          onChange={setHeroGoalRaw}
+          secondsDecimals={base.avgDecimals ?? 2}
+          onErrorChange={(hasError) => setTimeFieldError("mo-hero-goal", hasError)}
+        />
+      </If>
       <TextField
         id="mo-unit"
         label="Unit"

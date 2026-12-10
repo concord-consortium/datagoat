@@ -64,6 +64,7 @@ import {
 const mockedSetDoc = vi.mocked(setDoc);
 
 const leanMass = HEALTH_METRICS.find((m) => m.id === "leanMass")!;
+const sleepEfficiency = HEALTH_METRICS.find((m) => m.id === "sleepEfficiency")!;
 const hydration = HEALTH_METRICS.find((m) => m.id === "hydration")!;
 const availability = HEALTH_METRICS.find((m) => m.id === "availability")!;
 const fortyYardDash = ADDABLE_PERFORMANCE.find((m) => m.id === "fortyYardDash")!;
@@ -75,6 +76,8 @@ const sleepTime = HEALTH_METRICS.find((m) => m.id === "sleepTime")!;
 const OVERRIDE_FORM_ORDER: FormOrder = [
   ["Name", () => screen.getByLabelText("Name")],
   ["Goal", () => screen.getByLabelText("Goal")],
+  ["Hero", () => screen.getByLabelText("Hero (optional)")],
+  ["Hero goal", () => screen.getByLabelText("Hero goal (optional)")],
   ["Unit", () => screen.getByLabelText("Unit")],
   ["Schedule", () => screen.getByLabelText("Schedule")],
   [
@@ -656,5 +659,92 @@ describe("MetricOverrideForm — chart preview", () => {
     expect(previewChart(hydration.name)).toHaveAccessibleDescription(
       /y-axis from 6 to 2\.$/,
     );
+  });
+});
+
+describe("MetricOverrideForm hero goal", () => {
+  beforeEach(() => {
+    navigateSpy.mockClear();
+  });
+
+  it("saves a hero name and value", async () => {
+    mockedSetDoc.mockClear();
+    renderForm(leanMass);
+    setField("Hero (optional)", " Coach ");
+    setField("Hero goal (optional)", "70");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(navigateSpy).toHaveBeenCalledWith("/setup/tracking"),
+    );
+    expect(mockedSetDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ heroName: "Coach", heroGoalRaw: 70 }),
+      expect.anything(),
+    );
+  });
+
+  it("clears a saved hero when both fields are emptied", async () => {
+    mockedSetDoc.mockClear();
+    renderForm(leanMass, [
+      {
+        id: "leanMass",
+        ownerId: "u1",
+        metricId: "leanMass",
+        goalRaw: 70,
+        heroName: "Coach",
+        heroGoalRaw: 72,
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ]);
+    expect(screen.getByLabelText("Hero (optional)")).toHaveValue("Coach");
+    setField("Hero (optional)", "");
+    setField("Hero goal (optional)", "");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(navigateSpy).toHaveBeenCalled());
+    expect(mockedSetDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        heroName: { __delete: true },
+        heroGoalRaw: { __delete: true },
+      }),
+      expect.anything(),
+    );
+  });
+
+  it("asks for the missing half of a hero", () => {
+    renderForm(leanMass);
+    setField("Hero (optional)", "Coach");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Add the hero's goal.")).toBeInTheDocument();
+    expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it("rejects a hero value outside the metric's range", () => {
+    renderForm(sleepEfficiency);
+    setField("Hero (optional)", "Coach");
+    setField("Hero goal (optional)", "150");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      screen.getByText("Hero goal must be between 0 and 100."),
+    ).toBeInTheDocument();
+    expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it("renders the hero goal as a time input for a time metric", () => {
+    renderForm(fortyYardDash);
+    expect(timeGroup("Hero goal (optional)")).toBeInTheDocument();
+  });
+
+  it("shows the typed hero in the preview", () => {
+    renderForm(leanMass);
+    setField("Hero (optional)", "Coach");
+    setField("Hero goal (optional)", "70");
+    expect(preview().querySelector('line[class*="heroLine"]')).toBeTruthy();
+  });
+
+  it("has no hero fields for a non-numeric metric", () => {
+    renderForm(hydration);
+    expect(screen.queryByLabelText("Hero (optional)")).toBeNull();
   });
 });

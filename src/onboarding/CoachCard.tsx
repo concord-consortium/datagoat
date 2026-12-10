@@ -13,14 +13,18 @@ interface CoachCardProps {
   instance?: string;
   // Tighter 12px space below the card (Tracked Metrics Setup and the Log).
   tightBottom?: boolean;
+  // Profile only: true shows the first-visit text. It comes from the
+  // profile, not from the session's first-visit answer, so a finished
+  // profile gets the returning text even during a first-visit session.
+  onboarding?: boolean;
 }
 
 // The Goat-o-gram coach card at the top of a screen. It registers with
 // CoachMarkContext while mounted, so the header's logo can open and close
 // it. Render it where it stays mounted for the whole visit to the screen:
 // every registration applies the opening rule again.
-export function CoachCard({ screen, instance, tightBottom }: CoachCardProps) {
-  const { register, unregister, openKey, firstVisit, close } = useCoachMark();
+export function CoachCard({ screen, instance, tightBottom, onboarding }: CoachCardProps) {
+  const { register, unregister, openKey, close } = useCoachMark();
   const cardKey = coachCardKey(screen, instance);
   const domId = `coach-card-${screen}`;
   const headingId = `${domId}-heading`;
@@ -32,7 +36,7 @@ export function CoachCard({ screen, instance, tightBottom }: CoachCardProps) {
 
   if (openKey !== cardKey) return null;
 
-  const { heading, body } = coachCardText(screen, firstVisit === true);
+  const { heading, body } = coachCardText(screen, onboarding === true);
 
   return (
     <section

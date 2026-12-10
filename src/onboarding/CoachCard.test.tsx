@@ -7,7 +7,6 @@ import type { CoachMarkContextValue } from "./CoachMarkContext";
 
 const ctx = vi.hoisted(() => ({
   openKey: null as string | null,
-  firstVisit: true as boolean | undefined,
   close: (() => {}) as () => void,
   register: (() => {}) as (card: unknown) => void,
 }));
@@ -15,7 +14,6 @@ const ctx = vi.hoisted(() => ({
 vi.mock("./CoachMarkContext", () => ({
   useCoachMark: (): Partial<CoachMarkContextValue> => ({
     openKey: ctx.openKey,
-    firstVisit: ctx.firstVisit,
     close: ctx.close,
     register: ctx.register,
     unregister: () => {},
@@ -26,7 +24,6 @@ import { CoachCard } from "./CoachCard";
 
 beforeEach(() => {
   ctx.openKey = null;
-  ctx.firstVisit = true;
   ctx.close = vi.fn();
   ctx.register = vi.fn();
 });
@@ -42,17 +39,16 @@ describe("CoachCard", () => {
     expect(screen.getByText(body)).toBeTruthy();
   });
 
-  it("shows the first-visit Profile text on a first visit", () => {
+  it("shows the first-visit Profile text while onboarding", () => {
     ctx.openKey = "profile";
-    render(<CoachCard screen="profile" />);
+    render(<CoachCard screen="profile" onboarding />);
     expect(screen.getByRole("heading", { name: PROFILE_TEXT.firstVisit.heading })).toBeTruthy();
     expect(screen.getByText(PROFILE_TEXT.firstVisit.body)).toBeTruthy();
   });
 
-  it("shows the returning Profile text otherwise", () => {
+  it("shows the returning Profile text after onboarding, even on a first visit", () => {
     ctx.openKey = "profile";
-    ctx.firstVisit = false;
-    render(<CoachCard screen="profile" />);
+    render(<CoachCard screen="profile" onboarding={false} />);
     expect(screen.getByRole("heading", { name: "Welcome Back!" })).toBeTruthy();
     expect(screen.getByText(PROFILE_TEXT.returning.body)).toBeTruthy();
   });

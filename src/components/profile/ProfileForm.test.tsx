@@ -187,6 +187,24 @@ describe("ProfileForm mode derivation", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows the returning coach card text once the profile is complete, even on a first visit", () => {
+    // The session is decided as a first visit while the profile is incomplete.
+    ctx.loadState = {
+      status: "loaded",
+      profile: makeProfile({ profileComplete: false, trackingSetupComplete: false }),
+    };
+    const first = renderFormHandle();
+    expect(screen.getByRole("heading", { name: "Welcome to DataGOAT!" })).toBeInTheDocument();
+    first.unmount();
+
+    // Back on Profile later in the same session, with onboarding done. The
+    // card still opens on its own, with the returning text.
+    ctx.loadState = { status: "loaded", profile: makeProfile() };
+    renderForm();
+    expect(screen.getByRole("heading", { name: "Welcome Back!" })).toBeInTheDocument();
+    expect(screen.queryByText(/welcome to datagoat/i)).toBeNull();
+  });
+
   it("pre-fills the form in edit mode from the profile", () => {
     ctx.loadState = { status: "loaded", profile: makeProfile() };
     renderForm();

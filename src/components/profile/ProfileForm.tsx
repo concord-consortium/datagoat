@@ -242,7 +242,7 @@ export function ProfileForm() {
 
   return (
     <div className={css.screenContent}>
-      <CoachCard screen="profile" />
+      <CoachCard screen="profile" onboarding={mode === "onboarding"} />
 
       {user?.email && (
         <p className={css.signedInAs}>

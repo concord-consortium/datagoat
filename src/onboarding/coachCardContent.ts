@@ -56,11 +56,11 @@ export const SCREEN_TEXT: Record<SingleTextScreen, CoachCardText> = {
   },
 };
 
-// The text for one screen's card. Profile has two versions: one for an
-// athlete's first visit and one for a returning athlete.
-export function coachCardText(screen: CoachScreen, firstVisit: boolean): CoachCardText {
+// The text for one screen's card. Profile has two versions: one while the
+// athlete is still onboarding and one after.
+export function coachCardText(screen: CoachScreen, onboarding: boolean): CoachCardText {
   if (screen === "profile") {
-    return firstVisit ? PROFILE_TEXT.firstVisit : PROFILE_TEXT.returning;
+    return onboarding ? PROFILE_TEXT.firstVisit : PROFILE_TEXT.returning;
   }
   return SCREEN_TEXT[screen];
 }

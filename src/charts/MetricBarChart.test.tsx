@@ -242,6 +242,24 @@ describe("MetricBarChart hero goal", () => {
     expect(container.querySelector('line[class*="heroLine"]')!.getAttribute("y1")).toBe("0");
   });
 
+  it("draws the goal line when the stretched axis brings the goal onto it", () => {
+    const { container } = renderInSvg(
+      <MetricBarChart metricId="sleepEfficiency" data={sampleData} goalRaw={110}
+        rangeKey="7d" width={320} height={180}
+        config={{ ...base, heroName: "Coach", heroGoalRaw: 120 }} />,
+    );
+    expect(container.querySelector('line[class*="goalLine"]')).not.toBeNull();
+  });
+
+  it("stretches an inverted axis for a hero better than its top", () => {
+    const { container } = renderInSvg(
+      <MetricBarChart metricId="hydration" data={sampleData} rangeKey="7d"
+        width={320} height={180}
+        config={{ ...getBaseMetricChartConfig("hydration"), heroName: "Coach", heroGoalRaw: 0.5 }} />,
+    );
+    expect(container.querySelector('line[class*="heroLine"]')!.getAttribute("y1")).toBe("0");
+  });
+
   it("does not stretch the axis when the hero is on it", () => {
     const { container } = renderInSvg(
       <MetricBarChart metricId="sleepEfficiency" data={sampleData} rangeKey="7d"

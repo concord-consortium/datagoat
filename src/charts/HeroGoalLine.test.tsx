@@ -41,17 +41,28 @@ describe("HeroGoalLine", () => {
   });
 
   it("puts the label below the line when the goal line sits just above it", () => {
-    const { container } = renderLine({ y: 80, goalY: 74 });
+    const { container } = renderLine({ y: 80, avoidY: [74] });
     const label = container.querySelector('text[class*="heroLabel"]')!;
     expect(Number(label.getAttribute("y"))).toBeGreaterThan(80);
+  });
+
+  it("puts the label below the line when an average badge sits just above it", () => {
+    const { container } = renderLine({ y: 80, avoidY: [66] });
+    const label = container.querySelector('text[class*="heroLabel"]')!;
+    expect(Number(label.getAttribute("y"))).toBeGreaterThan(80);
+  });
+
+  it("keeps the label above the line when there is no room below", () => {
+    const { container } = renderLine({ y: 152, avoidY: [146] });
+    const label = container.querySelector('text[class*="heroLabel"]')!;
+    expect(Number(label.getAttribute("y"))).toBeLessThan(152);
   });
 
   it("truncates a long name with an ellipsis and keeps the full name in a title", () => {
     const long = "A".repeat(40);
     const { container } = renderLine({ name: long });
     const label = container.querySelector('text[class*="heroLabel"]')!;
-    expect(label.textContent!.endsWith("…")).toBe(true);
-    expect(label.textContent!.length).toBeLessThan(long.length);
+    expect(label.textContent).toBe("A".repeat(22) + "…");
     expect(container.querySelector("title")!.textContent).toBe(long);
   });
 });

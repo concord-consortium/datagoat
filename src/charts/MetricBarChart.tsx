@@ -95,6 +95,13 @@ export function MetricBarChart({
         ? averageRaw
         : Number(averageRaw.toFixed(avgDecimals));
 
+  const goalY =
+    goalRaw !== undefined && isOnAxis(goalRaw, config)
+      ? yScale(goalRaw)
+      : undefined;
+  const avoidY = [goalY, roundedAverage === undefined ? undefined : yScale(roundedAverage)]
+    .filter((v): v is number => v !== undefined);
+
   return (
     <g aria-hidden="true">
       {/* Data layer first — bars and today-ghost are painted before
@@ -118,7 +125,7 @@ export function MetricBarChart({
           Otherwise they would draw outside the plot: over the date labels
           for a goal below the axis, or off the top of the chart for a goal
           above it. The bars still use the goal for their colors. */}
-      <If condition={goalRaw !== undefined && isOnAxis(goalRaw, config)}>
+      <If condition={goalY !== undefined}>
         <GoalLineAndBadge
           goalRaw={goalRaw!}
           formatValue={config.formatValue}
@@ -128,18 +135,14 @@ export function MetricBarChart({
           isLongUnit={config.isLongUnit}
         />
       </If>
-      <If condition={hero !== undefined}>
+      {hero && (
         <HeroGoalLine
-          name={hero?.name ?? ""}
-          y={yScale(hero?.valueRaw ?? 0)}
+          name={hero.name}
+          y={yScale(hero.valueRaw)}
           geom={geom}
-          goalY={
-            goalRaw !== undefined && isOnAxis(goalRaw, config)
-              ? yScale(goalRaw)
-              : undefined
-          }
+          avoidY={avoidY}
         />
-      </If>
+      )}
       <If condition={roundedAverage !== undefined}>
         <AverageBadge
           averageRaw={roundedAverage!}

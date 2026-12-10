@@ -53,11 +53,8 @@ heroGoalRaw?: number;  // same raw unit as goalRaw
 - `MetricChartConfig` gains `heroName?` and `heroGoalRaw?`.
 - **Built-ins:** the `_metricOverrides` overlay already shallow-merges override fields into the base config, so `getMetricChartConfig` exposes the hero fields with no further work. They must be included in whatever the overrides provider passes to `setMetricOverrides`.
 - **Customs:** `customDefToChartConfig` copies both fields, finite-checking `heroGoalRaw` the way it checks `goalRaw`.
-- A single helper next to `lookupGoalLine` in `src/charts/chartSeries.ts` returns the hero for a metric:
-  ```ts
-  lookupHeroGoal(metricId): { name: string; valueRaw: number } | undefined
-  ```
-  It returns `undefined` unless both fields are present and the value is finite. There are no profile-keyed defaults; a hero is always the student's own.
+- `heroGoalOf(config)` in `metricChartConfig.ts` returns `{ name, valueRaw }`, or `undefined` unless both fields are present, the name isn't blank and the value is finite. There are no profile-keyed defaults; a hero is always the student's own.
+- `MetricBarChart` reads the hero from its config, so the charts need no new prop. The quick-view sparkline doesn't use `MetricBarChart`, so the cards stay hero-free with no extra code.
 
 ### Edit sheet
 
@@ -70,7 +67,7 @@ This covers `MetricOverrideForm` for built-ins and `CustomMetricForm` for custom
 
 **Validation on save**
 - Both blank means no hero. On an existing hero, this clears both fields.
-- If only one field is filled, the save is blocked. The error goes on the empty field: "Add the hero's goal" or "Add the hero's name".
+- If only one field is filled, the save is blocked with "Add the hero's goal." or "Add the hero's name.", shown in the form's existing error line (both forms report errors there, not per field).
 - For built-ins, the hero value must lie within the metric's `min`/`max`, the same range check Goal gets, with the same message style. Customs have no fixed range, so only a finiteness check applies.
 - Whitespace is trimmed from the name, and a name that is only whitespace counts as blank.
 
@@ -89,20 +86,20 @@ There is a new `HeroGoalLine` component in `src/charts`, rendered by `MetricBarC
 **The label**
 - The hero's name in 11px text, in the same color, right-aligned at the plot's right edge, just above the line.
 - Text that overflows the plot width is truncated with an ellipsis, and the SVG `<title>` carries the full name.
-- If the goal line lies within one label height above the hero line, the label goes below the hero line instead.
+- The label goes below the hero line when the goal line lies within one label height above it, or when there's no room above (the hero is at the top of the plot).
 - The label shows the name only, not the value.
 
 **Bars**
 - Bar and today-ghost coloring stays keyed to the regular goal.
 
 **Axis stretch**
-- `MetricBarChart` builds its y-domain from `yBottomRaw..yTopRaw`. When a hero value is present and outside that range, the domain is widened to include it, plus padding of 5% of the resulting span on the side that was extended, so the label isn't clipped.
+- `MetricBarChart` builds its y-domain from `yBottomRaw..yTopRaw`. When a hero value is outside that range, the nearer bound moves out to the hero value exactly. The axis labels show only the two bounds, so padding would print an odd number there; instead the label moves below the line when it would be clipped at the top of the plot.
 - Inverted metrics, where lower is better, keep their existing flip. The stretch is applied to the raw domain before the flip.
 - When the hero value already lies inside the range, the domain is unchanged.
 - Axis ticks follow the widened domain through the existing tick logic.
 
 **Wiring**
-- `DashboardChartCard`, `MetricDetail` and `MetricChartPreview` pass `heroGoal` to `MetricChart`. `MetricChartPreview` uses the draft values.
+- The edit forms put the draft hero on the preview's config; the dashboard and detail page get it from the registered config.
 - The quick-view sparkline is not changed.
 
 ### Accessibility
@@ -114,7 +111,7 @@ There is a new `HeroGoalLine` component in `src/charts`, rendered by `MetricBarC
 ## Testing
 
 - **Forms** (both): saving a hero writes both fields; clearing both sends `null` (built-in) or removes the fields (custom); one field filled shows the right error and blocks the save; for built-ins, an out-of-range value is rejected; a name that is only whitespace counts as blank; the fields are absent for Y/N and categorical metrics.
-- **Resolution:** `lookupHeroGoal` returns `undefined` when either field is missing or the value isn't finite; both the override overlay and `customDefToChartConfig` carry the fields through.
+- **Resolution:** `heroGoalOf` returns `undefined` when either field is missing or the value isn't finite; both the override overlay and `customDefToChartConfig` carry the fields through.
 - **Chart:** the line and label render only when a hero is passed; the label flips below when the goal line is close above; the domain widens only when the hero is out of range, in both the normal and inverted directions.
 - **Description:** `DashboardChartCard` includes the hero sentence when a hero is set, and omits it otherwise.
 - **Quick views:** a metric with a hero renders no hero line in its card.

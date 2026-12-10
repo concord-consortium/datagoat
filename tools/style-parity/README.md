@@ -32,7 +32,7 @@ A map is `maps/<map>.mjs`. Its default export has these fields:
 | `region` | `{ prototype, app }`: the area to save as a whole-screen screenshot. |
 | `frameWidth` | The prototype's phone width, usually 360. At this width, widths must match, even when a pair allows `width`. |
 | `pairs` | The elements to compare. See below. |
-| `listSelector` | Used only with `--list`, to help find the prototype's elements. |
+| `listSelector` | Required for `--list`, and not used otherwise. A selector for the prototype elements whose text `--list` prints. |
 | `prototypeSha` | Optional. A prototype commit to use instead of `PROTOTYPE_SHA` in `run.mjs`. |
 
 Each pair has:
@@ -57,6 +57,7 @@ export default {
   },
   ready: { prototype: "#log-card h2", app: "#log-card h2" },
   region: { prototype: "#log-card", app: "#log-card" },
+  listSelector: "#log-card *",
   frameWidth: 360,
   pairs: [
     {

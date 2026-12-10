@@ -238,10 +238,10 @@ The tool (`tools/style-parity/`) opens a prototype screen and an app page in Chr
 To check a screen:
 
 1. Write a map in `tools/style-parity/maps/<map>.mjs`. It lists the pairs of elements to compare, and any differences that are allowed, each with its reason. See `tools/style-parity/README.md` for the format.
-2. Write an app page: a `parity-<name>.html` file at the repo root and a `src/parity/<name>.tsx` file. The page renders the real components with fixed data, inside the app's containers. Wrap them in a `MemoryRouter` if they render links. The dev server serves the page, and the production build leaves it out.
+2. Write an app page: a `parity-<name>.html` file at the repo root and a `src/parity/<name>.tsx` file. The page renders the real components with fixed data, inside the app's containers. Wrap them in a `MemoryRouter` if they render links. The dev server serves the page. The production bundle leaves it out, but `npm run build` still type-checks it.
 3. Start `npm run dev`, then run `npm run parity -- <map>`.
 
-Don't commit the map or the page. They are only for checking the work while you port it. After the PR merges, the app's own styles are the standard for that screen, not the prototype.
+Don't commit the map or the page. They are only for checking the work while you port it. Delete them when the screen is done, because a page that no longer matches its components makes `npm run build` fail on your computer. After the PR merges, the app's own styles are the standard for that screen, not the prototype.
 
 ### How to change a component's style
 

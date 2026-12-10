@@ -10,8 +10,6 @@ interface CoachLogoButtonProps {
 }
 
 // The header logo as a button that opens and closes the screen's coach card.
-// The headers render it only while a card is registered; on other screens
-// the logo stays a plain image.
 export function CoachLogoButton({ imgClassName }: CoachLogoButtonProps) {
   const coach = useCoachMark();
   const open = isRegisteredCardOpen(coach);

@@ -42,8 +42,8 @@ export interface CoachMarkContextValue {
   firstVisit: boolean | undefined;
   register: (card: CoachCardRegistration) => void;
   unregister: (cardKey: string) => void;
-  // The logo's one entry point. It toggles the card for now; the guided
-  // tours (DGT-107) will resume a paused tour here first.
+  // The logo's one entry point. It toggles the card for now; guided tours
+  // will resume a paused tour here first.
   activateFromLogo: () => void;
   // The card's ✕.
   close: () => void;
@@ -71,8 +71,6 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const { loadState } = useUser();
   const uid = user?.uid ?? null;
-  // decideFirstVisit stores its answer the first time the profile loads and
-  // returns the same answer after that, so calling it on every render is safe.
   const firstVisit = uid ? decideFirstVisit(uid, loadState) : undefined;
 
   const [registered, setRegistered] = useState<CoachCardRegistration | null>(null);
@@ -171,7 +169,7 @@ export function useCoachMark(): CoachMarkContextValue {
 }
 
 // True when the screen's registered card is open. The logo uses this for
-// aria-expanded and the badge color.
+// aria-expanded and the "?" badge color.
 export function isRegisteredCardOpen(ctx: CoachMarkContextValue): boolean {
   return ctx.registered !== null && ctx.openKey === ctx.registered.cardKey;
 }

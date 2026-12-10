@@ -9,7 +9,7 @@ import css from "./CoachCard.module.css";
 
 interface CoachCardProps {
   screen: CoachScreen;
-  // The metric id on Metric Info, where the card is remembered per metric.
+  // The metric id on Metric Info (see coachCardKey).
   instance?: string;
   // Tighter 12px space below the card (Tracked Metrics Setup and the Log).
   tightBottom?: boolean;

@@ -22,6 +22,7 @@ import buttons from "../form/buttons.module.css";
 import screenCss from "./TrackedDataSetup.module.css";
 import { CoachCard } from "../../onboarding/CoachCard";
 import { useCoachMark } from "../../onboarding/CoachMarkContext";
+import { coachCardKey } from "../../onboarding/coachSession";
 
 export function TrackedDataSetup() {
   const navigate = useNavigate();
@@ -161,8 +162,8 @@ export function TrackedDataSetup() {
     navigate("/dashboard");
   }
 
-  // With the coach card closed, the button uses .tightTop.
-  const coachCardOpen = useCoachMark().openKey === "trackedMetricsSetup";
+  const coachCardOpen =
+    useCoachMark().openKey === coachCardKey("trackedMetricsSetup");
 
   return (
     <div className={screenCss.screenContent}>

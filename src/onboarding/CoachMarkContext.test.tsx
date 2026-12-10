@@ -139,7 +139,7 @@ describe("CoachMarkProvider", () => {
   });
 
   describe("route transitions", () => {
-    it("gives the next screen its own card and badge on a first visit", async () => {
+    it("gives the next screen its own card and ? badge on a first visit", async () => {
       render(tree());
       await go("to log");
       expect(dashboardCard()).toBeNull();

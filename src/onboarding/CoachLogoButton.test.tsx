@@ -69,7 +69,7 @@ describe("CoachLogoButton", () => {
     expect(logo().getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("hides the badge and the logo image from assistive tech", () => {
+  it("hides the ? badge and the logo image from assistive tech", () => {
     renderHeader(true);
     const badge = logo().querySelector("span");
     expect(badge?.getAttribute("aria-hidden")).toBe("true");

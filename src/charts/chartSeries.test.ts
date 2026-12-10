@@ -5,6 +5,7 @@ import {
   computeAverage,
   buildPeriodSeries,
   computeTrend,
+  describeHeroGoal,
 } from "./chartSeries";
 import { setMetricOverrides } from "./metricChartConfig";
 import { emptyHealthEntry, type HealthEntry, type PerformanceEntry } from "../types/data";
@@ -392,5 +393,19 @@ describe("computeTrend", () => {
   it("odd point counts put the middle point in the first half", () => {
     // halves [10, 20] and [30] -> 15 vs 30
     expect(computeTrend(s(10, 20, 30), UP_AXIS)).toEqual({ kind: "better", arrow: "▲", pct: 100 });
+  });
+});
+
+describe("describeHeroGoal", () => {
+  afterEach(() => setMetricOverrides({}));
+
+  it("names the hero and formats the value with the metric's unit", () => {
+    setMetricOverrides({ leanMass: { heroName: "Coach", heroGoalRaw: 70 } });
+    expect(describeHeroGoal("leanMass")).toBe("Hero goal: Coach, 70 kg.");
+  });
+
+  it("returns null without a hero", () => {
+    setMetricOverrides({});
+    expect(describeHeroGoal("leanMass")).toBeNull();
   });
 });

@@ -10,6 +10,7 @@ import { PROFILE_CHART_GOALS } from "../data/profileVariants";
 import {
   getMetricChartConfig,
   getMetricOverride,
+  heroGoalOf,
   type MetricChartConfig,
 } from "./metricChartConfig";
 
@@ -67,6 +68,14 @@ export function formatMetricValue(metricId: string, raw: number): string {
   const rounded = Number(raw.toFixed(decimals));
   const formatted = config.formatValue(rounded);
   return config.unit ? `${formatted} ${config.unit}` : formatted;
+}
+
+// The hero goal as the chart's screen-reader text says it, or null.
+export function describeHeroGoal(metricId: string): string | null {
+  const hero = heroGoalOf(getMetricChartConfig(metricId));
+  return hero
+    ? `Hero goal: ${hero.name}, ${formatMetricValue(metricId, hero.valueRaw)}.`
+    : null;
 }
 
 // Profile keys in PROFILE_CHART_GOALS use prototype-style capitalized

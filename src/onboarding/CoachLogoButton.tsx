@@ -20,7 +20,7 @@ export function CoachLogoButton({ imgClassName }: CoachLogoButtonProps) {
       ref={coach.logoButtonRef}
       type="button"
       className={css.button}
-      aria-label="Show tips for this screen"
+      aria-label="Tips for this screen"
       aria-expanded={open}
       // A closed card isn't in the page, so point at it only while it's open.
       aria-controls={open ? coach.registered?.domId : undefined}

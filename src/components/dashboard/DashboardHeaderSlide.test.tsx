@@ -229,14 +229,14 @@ describe("DashboardHeaderSlide", () => {
       const { container } = render(<DashboardHeaderSlide />);
       expect(container.querySelector('img[alt="DataGOAT logo"]')).not.toBeNull();
       expect(
-        container.querySelector('button[aria-label="Show tips for this screen"]'),
+        container.querySelector('button[aria-label="Tips for this screen"]'),
       ).toBeNull();
     });
 
     it("is the coach-card button when the Dashboard has a card, next to the wordmark button", () => {
       coach.registered = { cardKey: "dashboard", screen: "dashboard", domId: "coach-card-dashboard" };
       const { container } = render(<DashboardHeaderSlide />);
-      const logo = container.querySelector('button[aria-label="Show tips for this screen"]');
+      const logo = container.querySelector('button[aria-label="Tips for this screen"]');
       expect(logo).not.toBeNull();
       expect(logo?.getAttribute("aria-expanded")).toBe("false");
       expect(container.querySelector('img[alt="DataGOAT logo"]')).toBeNull();

@@ -21,6 +21,7 @@ vi.mock("./CoachMarkContext", () => ({
 }));
 
 import { CoachCard } from "./CoachCard";
+import { focusFirstContentControl } from "../components/common/skipLink";
 
 beforeEach(() => {
   ctx.openKey = null;
@@ -75,6 +76,26 @@ describe("CoachCard", () => {
     expect(x.getAttribute("type")).toBe("button");
     await userEvent.click(x);
     expect(ctx.close).toHaveBeenCalledOnce();
+  });
+
+  it("puts the title before ✕, so screen readers read the title first", () => {
+    ctx.openKey = "dashboard";
+    render(<CoachCard screen="dashboard" />);
+    const heading = screen.getByRole("heading", { name: "Your Dashboard" });
+    const x = screen.getByRole("button", { name: "Dismiss tip" });
+    expect(heading.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("is passed over by the skip link, which lands on the screen's first control", () => {
+    ctx.openKey = "dashboard";
+    render(
+      <main>
+        <CoachCard screen="dashboard" />
+        <button type="button">First control</button>
+      </main>,
+    );
+    focusFirstContentControl(screen.getByRole("main"));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "First control" }));
   });
 
   it("renders nothing while closed, but still registers", () => {

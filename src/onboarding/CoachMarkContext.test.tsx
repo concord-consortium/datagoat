@@ -63,8 +63,8 @@ function tree() {
   );
 }
 
-const logo = () => screen.getByRole("button", { name: "Show tips for this screen" });
-const queryLogo = () => screen.queryByRole("button", { name: "Show tips for this screen" });
+const logo = () => screen.getByRole("button", { name: "Tips for this screen" });
+const queryLogo = () => screen.queryByRole("button", { name: "Tips for this screen" });
 const dashboardCard = () => screen.queryByRole("region", { name: "Your Dashboard" });
 const logCard = () => screen.queryByRole("region", { name: "Your Metrics Data Entry Log" });
 const go = (name: string) => userEvent.click(screen.getByRole("link", { name }));

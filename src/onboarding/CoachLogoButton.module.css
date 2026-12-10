@@ -77,3 +77,11 @@
   box-shadow: 0 0 0 2px #FFFFFF;
   color: #FFFFFF;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .button:active,
+  .button:hover .badge,
+  .button:focus-visible .badge {
+    transform: none;
+  }
+}

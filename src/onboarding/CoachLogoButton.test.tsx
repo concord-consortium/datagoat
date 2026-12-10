@@ -28,7 +28,7 @@ function renderHeader(withCard: boolean) {
   );
 }
 
-const logo = () => screen.getByRole("button", { name: "Show tips for this screen" });
+const logo = () => screen.getByRole("button", { name: "Tips for this screen" });
 
 beforeEach(() => {
   sessionStorage.clear();

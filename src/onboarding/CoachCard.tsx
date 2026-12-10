@@ -45,13 +45,21 @@ export function CoachCard({ screen, instance, tightBottom, onboarding }: CoachCa
       aria-labelledby={headingId}
     >
       <CoachGoatBadge />
-      <button type="button" className={css.close} aria-label="Dismiss tip" onClick={close}>
-        <CloseIcon />
-      </button>
       <h2 id={headingId} className={css.title}>
         {heading}
       </h2>
       <p className={css.body}>{body}</p>
+      {/* After the text, so screen readers read the title first; it is
+          positioned at the top right. The skip link passes over it. */}
+      <button
+        type="button"
+        className={css.close}
+        aria-label="Dismiss tip"
+        onClick={close}
+        data-skip-link-exclude
+      >
+        <CloseIcon />
+      </button>
     </section>
   );
 }

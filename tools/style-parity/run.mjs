@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 
 const PROTOTYPE_REPO = "https://github.com/concord-consortium/demos.git";
-const PROTOTYPE_SHA = "0976cea042266bbfaa7cc8c2169f86d1d88c8789";
+const PROTOTYPE_SHA = "28fbef71cab7dbe07735148803c352dd49c0d1ca";
 const DEV_URL = process.env.PARITY_DEV_URL ?? "http://localhost:5173";
 const WIDTHS = [360, 375, 440];
 const PROPS = [

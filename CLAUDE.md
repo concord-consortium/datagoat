@@ -231,9 +231,17 @@ Each component has its own CSS Module file next to it. To change how a specific 
 
 ### Matching the prototype
 
-The styled prototype lives in `concord-consortium/demos` (branch `datagoat`). To match it, port its CSS rules directly rather than working from screenshots, then verify with `npm run parity -- <map>`. The tool in `tools/style-parity/` opens the prototype at a pinned commit (`PROTOTYPE_SHA` in `run.mjs`) and a dev-only app page in the installed Chrome, compares `getComputedStyle` for each mapped element pair at 360, 375 and 440px, and writes side-by-side screenshots to `tools/style-parity/out/<map>/`. Styling work is done when the run reports no differences.
+The styled prototype is in `concord-consortium/demos` (branch `datagoat`). To match a screen to it, copy its CSS rules directly. Don't work from screenshots. Then check the result with the style-parity tool.
 
-Set it up per screen while porting it: add a map in `tools/style-parity/maps/` listing the element pairs and any intentional differences, each with its reason, and name its app page in `appPage` (for example `parity-setup.html`). The page is a `*.html` file at the repo root plus a `src/parity/*.tsx` file that renders the real components with fixed data inside the app's containers, wrapped in a `MemoryRouter` if they render links. The dev server serves the new page with no config change, and the production build leaves it out. Once the screen ships, delete its map and page: from then on the app's own styles are the standard, not the prototype.
+The tool (`tools/style-parity/`) opens a prototype screen and an app page in Chrome. It compares the computed styles of matching elements at 360, 375 and 440px, and saves side-by-side screenshots to `tools/style-parity/out/<map>/`. The styling is done when the tool reports no differences, apart from the ones the map allows.
+
+To check a screen:
+
+1. Write a map in `tools/style-parity/maps/<map>.mjs`. It lists the pairs of elements to compare, and any differences that are allowed, each with its reason. See `tools/style-parity/README.md` for the format.
+2. Write an app page: a `parity-<name>.html` file at the repo root and a `src/parity/<name>.tsx` file. The page renders the real components with fixed data, inside the app's containers. Wrap them in a `MemoryRouter` if they render links. The dev server serves the page, and the production build leaves it out.
+3. Start `npm run dev`, then run `npm run parity -- <map>`.
+
+Don't commit the map or the page. They are only for checking the work while you port it. After the PR merges, the app's own styles are the standard for that screen, not the prototype.
 
 ### How to change a component's style
 

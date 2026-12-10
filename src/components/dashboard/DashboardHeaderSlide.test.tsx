@@ -233,7 +233,7 @@ describe("DashboardHeaderSlide", () => {
       ).toBeNull();
     });
 
-    it("is the coach-card button when the Dashboard has a card, next to the wordmark button", () => {
+    it("is the coach-card button when the Dashboard has a card, and the wordmark is still a button", () => {
       coach.registered = { cardKey: "dashboard", screen: "dashboard", domId: "coach-card-dashboard" };
       const { container } = render(<DashboardHeaderSlide />);
       const logo = container.querySelector('button[aria-label="Tips for this screen"]');

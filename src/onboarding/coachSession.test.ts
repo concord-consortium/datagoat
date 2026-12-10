@@ -153,4 +153,17 @@ describe("when sessionStorage throws", () => {
     markClosed("mem3", "log");
     expect(isClosed("mem3", "log")).toBe(true);
   });
+
+  it("reads sessionStorage again once a later write succeeds", () => {
+    // Only the first write fails, so "log" goes to memory.
+    vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new Error("quota");
+    });
+    markClosed("mem4", "log");
+    // This write succeeds. It must clear the memory copy, or reads keep
+    // returning the older value without "dashboard".
+    markClosed("mem4", "dashboard");
+    expect(isClosed("mem4", "log")).toBe(true);
+    expect(isClosed("mem4", "dashboard")).toBe(true);
+  });
 });

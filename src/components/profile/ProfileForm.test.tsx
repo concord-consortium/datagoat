@@ -165,7 +165,7 @@ describe("ProfileForm mode derivation", () => {
     // return users leave via the Home button or hamburger menu.
     ctx.loadState = { status: "loaded", profile: makeProfile() };
     renderForm();
-    expect(screen.queryByText(/welcome to datagoat/i)).toBeNull();
+    expect(screen.queryByRole("region")).toBeNull();
     expect(screen.queryByRole("button", { name: /^done$/i })).toBeNull();
     expect(
       screen.queryByRole("button", { name: /set up your tracked data/i }),

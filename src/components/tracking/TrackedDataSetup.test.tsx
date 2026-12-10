@@ -226,21 +226,21 @@ describe("TrackedDataSetup — Add Personal Metric top margin", () => {
     return screen.getByRole("link", { name: /^add personal metric$/i });
   }
 
-  it("tightens the button's top margin for a return user (coach card closed)", () => {
+  it("tightens the button's top margin for a returning athlete (coach card closed)", () => {
     userMock.loadState = loadedProfileTracking([]); // trackingSetupComplete: true
     renderWith();
     expect(screen.queryByRole("region", { name: "Choose What to Track" })).toBeNull();
     expect(addButton()).toHaveClass(screenCss.tightTop);
   });
 
-  it("keeps the button's top margin for a first-timer (coach card open)", () => {
+  it("keeps the button's top margin on a first visit (coach card open)", () => {
     userMock.loadState = loadedProfileFirstTimer(); // trackingSetupComplete: false
     renderWith();
     expect(screen.getByRole("region", { name: "Choose What to Track" })).toBeInTheDocument();
     expect(addButton()).not.toHaveClass(screenCss.tightTop);
   });
 
-  it("tightens the button's top margin once a first-timer closes the coach card", () => {
+  it("tightens the button's top margin once the coach card is closed on a first visit", () => {
     userMock.loadState = loadedProfileFirstTimer();
     renderWith();
     fireEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));

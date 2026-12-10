@@ -494,7 +494,7 @@ describe("MetricDetail coach card", () => {
     }
   });
 
-  it("renders the Metric Info card, keyed by the metric", () => {
+  it("renders the Metric Info card", () => {
     renderAt("/health/leanMass", "health", { wrapper: OpenCoachCards });
     expect(screen.getByRole("region", { name: "About This Metric" })).toBeTruthy();
   });

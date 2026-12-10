@@ -1,6 +1,8 @@
 import {
   getMetricChartConfig,
+  heroGoalOf,
   isOnAxis,
+  stretchToInclude,
   useChartConfigSync,
   type MetricChartConfig,
 } from "./metricChartConfig";
@@ -12,6 +14,7 @@ import { Bars } from "./Bars";
 import { TodayGhost } from "./TodayGhost";
 import { GoalLineAndBadge } from "./GoalLineAndBadge";
 import { AverageBadge } from "./AverageBadge";
+import { HeroGoalLine } from "./HeroGoalLine";
 import { If } from "../components/common/If";
 
 export interface MetricBarChartProps {
@@ -50,7 +53,11 @@ export function MetricBarChart({
   config: configProp,
 }: MetricBarChartProps) {
   useChartConfigSync();
-  const config = configProp ?? getMetricChartConfig(metricId);
+  const baseConfig = configProp ?? getMetricChartConfig(metricId);
+  const hero = heroGoalOf(baseConfig);
+  // The axis grows to include an off-axis hero; a goal stays clipped to
+  // the axis instead (see the goal line below).
+  const config = hero ? stretchToInclude(baseConfig, hero.valueRaw) : baseConfig;
 
   const geom: ChartGeom = {
     plotLeft: M_LEFT,
@@ -119,6 +126,18 @@ export function MetricBarChart({
           geom={geom}
           unit={config.unit}
           isLongUnit={config.isLongUnit}
+        />
+      </If>
+      <If condition={hero !== undefined}>
+        <HeroGoalLine
+          name={hero?.name ?? ""}
+          y={yScale(hero?.valueRaw ?? 0)}
+          geom={geom}
+          goalY={
+            goalRaw !== undefined && isOnAxis(goalRaw, config)
+              ? yScale(goalRaw)
+              : undefined
+          }
         />
       </If>
       <If condition={roundedAverage !== undefined}>

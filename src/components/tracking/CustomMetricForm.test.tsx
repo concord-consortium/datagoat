@@ -157,8 +157,8 @@ describe("CustomMetricForm (create)", () => {
 
     await user.type(screen.getByLabelText(/name/i), "Stretch Minutes");
     await user.type(screen.getByLabelText(/unit/i), "min");
-    await user.clear(screen.getByLabelText(/goal/i));
-    await user.type(screen.getByLabelText(/goal/i), "15");
+    await user.clear(screen.getByLabelText("Goal"));
+    await user.type(screen.getByLabelText("Goal"), "15");
     await user.clear(screen.getByLabelText(/y-axis top/i));
     await user.type(screen.getByLabelText(/y-axis top/i), "60");
     await user.click(screen.getByRole("button", { name: /save/i }));
@@ -1253,8 +1253,8 @@ describe("CustomMetricForm (performance)", () => {
 
     await user.type(screen.getByLabelText(/name/i), "Sprint Drill");
     await user.type(screen.getByLabelText(/unit/i), "sec");
-    await user.clear(screen.getByLabelText(/goal/i));
-    await user.type(screen.getByLabelText(/goal/i), "4.5");
+    await user.clear(screen.getByLabelText("Goal"));
+    await user.type(screen.getByLabelText("Goal"), "4.5");
     await user.click(screen.getByRole("button", { name: /save/i }));
 
     await waitFor(() => {
@@ -1815,6 +1815,8 @@ describe("CustomMetricForm (Add Personal Metric)", () => {
 const CUSTOM_FORM_ORDER: FormOrder = [
   ["Metric Name", () => screen.getByLabelText("Metric Name")],
   ["Goal", () => screen.getByLabelText("Goal")],
+  ["Hero", () => screen.getByLabelText("Hero (optional)")],
+  ["Hero goal", () => screen.getByLabelText("Hero goal (optional)")],
   ["Unit", () => screen.getByLabelText("Unit (optional)")],
   ["Schedule", () => screen.getByLabelText("Schedule")],
   ["Category", () => screen.getByRole("group", { name: "Category" })],
@@ -1997,5 +1999,84 @@ describe("CustomMetricForm (chart preview)", () => {
     await user.clear(screen.getByLabelText("Goal"));
     expect(previewGoalLine()).toBeNull();
     expect(previewChart()).not.toHaveAccessibleDescription(/Goal/);
+  });
+});
+
+describe("CustomMetricForm (hero goal)", () => {
+  it("saves a hero with a new numeric metric", async () => {
+    const user = userEvent.setup();
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    renderAt("/add-metric/performance/new");
+    await chooseCategory(user, "Performance");
+    await user.type(screen.getByLabelText("Metric Name"), "Dash");
+    await user.type(screen.getByLabelText("Hero (optional)"), "Lamar Jackson");
+    await user.type(screen.getByLabelText("Hero goal (optional)"), "4.34");
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() =>
+      expect(screen.getByText("back to tracking setup")).toBeInTheDocument(),
+    );
+    expect(mockedSetDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ heroName: "Lamar Jackson", heroGoalRaw: 4.34 }),
+    );
+  });
+
+  it("asks for the hero's name when only the value is filled", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    await chooseCategory(user, "Wellness");
+    await user.type(screen.getByLabelText("Metric Name"), "Dash");
+    await user.type(screen.getByLabelText("Hero goal (optional)"), "4.34");
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    expect(screen.getByText("Add the hero's name.")).toBeInTheDocument();
+  });
+
+  it("hides the hero fields for Y/N", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    await user.click(screen.getByRole("radio", { name: /y\/n/i }));
+    expect(screen.queryByLabelText("Hero (optional)")).toBeNull();
+  });
+
+  it("shows the typed hero in the preview", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    await user.type(screen.getByLabelText("Hero (optional)"), "Coach");
+    await user.type(screen.getByLabelText("Hero goal (optional)"), "5");
+    expect(preview().querySelector('line[class*="heroLine"]')).toBeTruthy();
+  });
+
+  it("clears a saved hero when both fields are emptied", async () => {
+    const user = userEvent.setup();
+    (mockedUpdateDoc as ReturnType<typeof vi.fn>).mockClear();
+    renderEditForm("health", {
+      id: "c_h",
+      ownerId: "u1",
+      name: "Stretch Minutes",
+      metricType: "health",
+      primitive: "numeric",
+      inputType: "numeric",
+      unit: "min",
+      goalRaw: 15,
+      yTopRaw: 60,
+      yBottomRaw: 0,
+      avgDecimals: 0,
+      heroName: "Coach",
+      heroGoalRaw: 50,
+      referenceUrl: "",
+      createdAt: 0,
+      updatedAt: 0,
+    });
+    await user.clear(screen.getByLabelText("Hero (optional)"));
+    await user.clear(screen.getByLabelText("Hero goal (optional)"));
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+    await waitFor(() => expect(mockedUpdateDoc).toHaveBeenCalled());
+    expect(mockedUpdateDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        heroName: { __op: "delete" },
+        heroGoalRaw: { __op: "delete" },
+      }),
+    );
   });
 });

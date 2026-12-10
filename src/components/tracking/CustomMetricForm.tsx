@@ -28,7 +28,9 @@ import { MetricOverrideForm } from "./MetricOverrideForm";
 import { MetricChartPreview } from "./MetricChartPreview";
 import { customDefToChartConfig } from "../../charts/metricChartConfig";
 import {
+  HERO_NAME_MAX,
   parseAxisPair,
+  parseHeroGoal,
   parseOptionalNumber,
   previewRandomForCustomNumeric,
 } from "../../charts/previewSeries";
@@ -133,6 +135,7 @@ function buildPayload(
     if (yBottomRaw >= yTopRaw) {
       throw new Error("Y-axis top must be greater than y-axis bottom.");
     }
+    const hero = parseHeroGoal(draft.heroName, draft.heroGoalRaw);
     // Time is a numeric sub-format: its unit comes from the canonical
     // hr/min/sec select (not the free-form Unit field, which is disabled
     // for time), and it additionally carries timePrecision.
@@ -146,6 +149,7 @@ function buildPayload(
       unit: resolvedUnit,
       ...(isTime ? { timePrecision: draft.timePrecision } : {}),
       goalRaw,
+      ...(hero ?? {}),
       yTopRaw,
       yBottomRaw,
       avgDecimals,
@@ -256,6 +260,8 @@ function buildCustomPreview(
     timePrecision: isTime ? draft.timePrecision : undefined,
     yTopRaw: axis.top,
     yBottomRaw: axis.bottom,
+    heroName: isNumeric ? draft.heroName : undefined,
+    heroGoalRaw: isNumeric ? parseOptionalNumber(draft.heroGoalRaw) : undefined,
     avgDecimals: parseOptionalNumber(draft.avgDecimals),
     levels: isNumeric ? undefined : levels,
     referenceUrl: "",
@@ -296,6 +302,8 @@ interface DraftState {
   timeUnit: "hr" | "min" | "sec";
   timePrecision: "m" | "s";
   goalRaw: string;
+  heroName: string;
+  heroGoalRaw: string;
   yTopRaw: string;
   yBottomRaw: string;
   avgDecimals: string;
@@ -333,6 +341,8 @@ const EMPTY_DRAFT: Omit<DraftState, "schedule" | "metricType"> = {
   timeUnit: "min",
   timePrecision: "s",
   goalRaw: "0",
+  heroName: "",
+  heroGoalRaw: "",
   yTopRaw: "10",
   yBottomRaw: "0",
   avgDecimals: "1",
@@ -477,6 +487,9 @@ function CustomMetricFormBody({ editing }: BodyProps) {
       timeUnit: canonicalTimeUnit(editing.unit),
       timePrecision: editing.timePrecision === "m" ? "m" : "s",
       goalRaw: String(editing.goalRaw ?? 0),
+      heroName: editing.heroName ?? "",
+      heroGoalRaw:
+        editing.heroGoalRaw !== undefined ? String(editing.heroGoalRaw) : "",
       yTopRaw: String(editing.yTopRaw ?? 0),
       yBottomRaw: String(editing.yBottomRaw ?? 0),
       avgDecimals: String(editing.avgDecimals ?? 1),
@@ -675,13 +688,16 @@ function CustomMetricFormBody({ editing }: BodyProps) {
           }
         }
         // Pass timePrecision explicitly: a value keeps it, `null` clears
-        // it (Format toggled Time -> Number). buildPayload omits the key
-        // for non-time metrics, so the ?? null makes that clear intent
-        // explicit rather than relying on updateMetric inferring deletion
-        // from an absent key.
+        // it (Format toggled Time -> Number), and the hero is cleared the
+        // same way when removed. buildPayload omits those keys when they
+        // don't apply, so the ?? null makes the clear intent explicit
+        // rather than relying on updateMetric inferring deletion from an
+        // absent key.
         await updateMetric(editing.id, {
           ...payload,
           timePrecision: payload.timePrecision ?? null,
+          heroName: payload.heroName ?? null,
+          heroGoalRaw: payload.heroGoalRaw ?? null,
         });
       } else {
         const def = await addMetric(payload);
@@ -831,6 +847,24 @@ function CustomMetricFormBody({ editing }: BodyProps) {
         disabled={goalDisabled}
         onChange={(e) => update("goalRaw", e.target.value)}
       />
+
+      <If condition={draft.topLevel === "numeric"}>
+        <TextField
+          id="cm-hero"
+          label="Hero (optional)"
+          value={draft.heroName}
+          maxLength={HERO_NAME_MAX}
+          onChange={(e) => update("heroName", e.target.value)}
+        />
+        <TextField
+          id="cm-hero-goal"
+          label="Hero goal (optional)"
+          type="number"
+          inputMode="decimal"
+          value={draft.heroGoalRaw}
+          onChange={(e) => update("heroGoalRaw", e.target.value)}
+        />
+      </If>
 
       <TextField
         id="cm-unit"

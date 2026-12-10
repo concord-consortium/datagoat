@@ -1,6 +1,8 @@
 import { describe, it, expect, afterEach } from "vitest";
 import {
   customDefToChartConfig,
+  heroGoalOf,
+  stretchToInclude,
   getMetricChartConfig,
   getBaseMetricChartConfig,
   getMetricOverride,
@@ -388,3 +390,52 @@ function mulberry32(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+describe("heroGoalOf", () => {
+  it("returns the hero when both fields are set", () => {
+    expect(heroGoalOf({ heroName: " Lamar Jackson ", heroGoalRaw: 4.34 })).toEqual({
+      name: "Lamar Jackson",
+      valueRaw: 4.34,
+    });
+  });
+
+  it("returns undefined when either field is missing, blank, or non-finite", () => {
+    expect(heroGoalOf({ heroName: "Lamar" })).toBeUndefined();
+    expect(heroGoalOf({ heroGoalRaw: 4.34 })).toBeUndefined();
+    expect(heroGoalOf({ heroName: "   ", heroGoalRaw: 4.34 })).toBeUndefined();
+    expect(heroGoalOf({ heroName: "Lamar", heroGoalRaw: NaN })).toBeUndefined();
+  });
+});
+
+describe("stretchToInclude", () => {
+  const ascending = { yTopRaw: 10, yBottomRaw: 5 };
+  const inverted = { yTopRaw: 1, yBottomRaw: 8 };
+
+  it("leaves the axis alone when the value is on it", () => {
+    expect(stretchToInclude(ascending, 7)).toBe(ascending);
+    expect(stretchToInclude(ascending, 5)).toBe(ascending);
+  });
+
+  it("moves the nearer bound out to the value on an ascending axis", () => {
+    expect(stretchToInclude(ascending, 4.34)).toEqual({ yTopRaw: 10, yBottomRaw: 4.34 });
+    expect(stretchToInclude(ascending, 12)).toEqual({ yTopRaw: 12, yBottomRaw: 5 });
+  });
+
+  it("moves the nearer bound out to the value on an inverted axis", () => {
+    expect(stretchToInclude(inverted, 0.5)).toEqual({ yTopRaw: 0.5, yBottomRaw: 8 });
+    expect(stretchToInclude(inverted, 9)).toEqual({ yTopRaw: 1, yBottomRaw: 9 });
+  });
+});
+
+describe("customDefToChartConfig hero", () => {
+  it("carries the hero fields", () => {
+    const c = customDefToChartConfig(customDef({ heroName: "Lamar", heroGoalRaw: 4.34 }));
+    expect(c.heroName).toBe("Lamar");
+    expect(c.heroGoalRaw).toBe(4.34);
+  });
+
+  it("drops a non-finite hero value", () => {
+    const c = customDefToChartConfig(customDef({ heroName: "Lamar", heroGoalRaw: NaN }));
+    expect(c.heroGoalRaw).toBeUndefined();
+  });
+});

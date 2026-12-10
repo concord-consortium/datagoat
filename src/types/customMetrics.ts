@@ -41,6 +41,10 @@ export interface CustomMetricDef {
   yTopRaw?: number;
   yBottomRaw?: number;
   avgDecimals?: number;
+  // Optional hero goal: someone the athlete measures against. Shown only
+  // when both are present. Numeric metrics only.
+  heroName?: string;
+  heroGoalRaw?: number;
   // Time metric: finest field to render. Coarsest is derived from `unit`
   // (canonical hr/min/sec set by the form). Absent => plain numeric.
   timePrecision?: TimeUnit;

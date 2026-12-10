@@ -58,6 +58,9 @@ export type MetricOverridePatch = {
   goalRaw?: number;
   yTopRaw?: number | null;
   yBottomRaw?: number | null;
+  // Same set / null = clear / omit = untouched convention as the axis.
+  heroName?: string | null;
+  heroGoalRaw?: number | null;
   // MetricSchedule: set the override. null: clear it (revert to the
   // metric's own schedule, via Firestore deleteField). undefined / omitted:
   // leave the stored field untouched.
@@ -125,6 +128,11 @@ export function fromDoc(
     goalRaw: finiteOrUndefined(data.goalRaw),
     yTopRaw: finiteOrUndefined(data.yTopRaw),
     yBottomRaw: finiteOrUndefined(data.yBottomRaw),
+    heroName:
+      typeof data.heroName === "string" && data.heroName.trim() !== ""
+        ? data.heroName
+        : undefined,
+    heroGoalRaw: finiteOrUndefined(data.heroGoalRaw),
     schedule: parseStoredSchedule(data.schedule),
     createdAt: tsToMillis(data.createdAt),
     updatedAt: tsToMillis(data.updatedAt),
@@ -132,7 +140,7 @@ export function fromDoc(
 }
 
 // Build the chart-config overlay: one partial entry per override,
-// carrying only the fields that are finite numbers.
+// carrying only the fields that are set.
 function buildOverlay(
   overrides: MetricOverride[],
 ): Record<string, MetricOverrideFields> {
@@ -142,6 +150,8 @@ function buildOverlay(
     if (o.goalRaw !== undefined) fields.goalRaw = o.goalRaw;
     if (o.yTopRaw !== undefined) fields.yTopRaw = o.yTopRaw;
     if (o.yBottomRaw !== undefined) fields.yBottomRaw = o.yBottomRaw;
+    if (o.heroName !== undefined) fields.heroName = o.heroName;
+    if (o.heroGoalRaw !== undefined) fields.heroGoalRaw = o.heroGoalRaw;
     if (Object.keys(fields).length > 0) overlay[o.metricId] = fields;
   }
   return overlay;
@@ -235,6 +245,16 @@ export function MetricOverridesProvider({
         payload.yBottomRaw = deleteField();
       } else if (Number.isFinite(patch.yBottomRaw)) {
         payload.yBottomRaw = patch.yBottomRaw;
+      }
+      if (patch.heroName === null) {
+        payload.heroName = deleteField();
+      } else if (patch.heroName !== undefined) {
+        payload.heroName = patch.heroName;
+      }
+      if (patch.heroGoalRaw === null) {
+        payload.heroGoalRaw = deleteField();
+      } else if (Number.isFinite(patch.heroGoalRaw)) {
+        payload.heroGoalRaw = patch.heroGoalRaw;
       }
       // schedule: object => set; null => clear (deleteField); undefined => skip.
       if (patch.schedule === null) {

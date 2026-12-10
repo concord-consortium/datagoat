@@ -129,6 +129,16 @@ describe("CoachMarkProvider", () => {
     expect(dashboardCard()).not.toBeNull();
   });
 
+  it("keeps a card opened from the logo open when the server says it's not a first visit", async () => {
+    ctx.loadState = { ...COMPLETE, fromCache: true };
+    const { rerender } = render(tree());
+    await userEvent.click(logo());
+    expect(dashboardCard()).not.toBeNull();
+    ctx.loadState = COMPLETE;
+    rerender(tree());
+    expect(dashboardCard()).not.toBeNull();
+  });
+
   it("stays undecided after a load error, then decides on the next load", () => {
     ctx.loadState = { status: "error", error: new Error("x"), kind: "subscription" };
     const { rerender } = render(tree());

@@ -114,11 +114,17 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Apply the opening rule again when the first-visit answer is decided
-  // (or the athlete changes) while a card is registered.
+  // (or the athlete changes) while a card is registered. For the same
+  // athlete, only open: a card opened from the logo before the answer
+  // arrived stays open.
+  const effectUidRef = useRef(uid);
   useLayoutEffect(() => {
+    const sameAthlete = effectUidRef.current === uid;
+    effectUidRef.current = uid;
     const card = registeredRef.current;
     if (!card) return;
-    setOpenKey(shouldOpen(card.cardKey) ? card.cardKey : null);
+    if (shouldOpen(card.cardKey)) setOpenKey(card.cardKey);
+    else if (!sameAthlete) setOpenKey(null);
   }, [firstVisit, uid, shouldOpen]);
 
   const activateFromLogo = useCallback(() => {

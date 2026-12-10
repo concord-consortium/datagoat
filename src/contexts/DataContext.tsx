@@ -470,6 +470,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const flushAllDates = useCallback(() => {
+    for (const date of Array.from(healthTimersRef.current.keys())) {
+      flushHealthDate(date);
+    }
+    for (const date of Array.from(competitionTimersRef.current.keys())) {
+      flushCompetitionDate(date);
+    }
+    for (const date of Array.from(performanceTimersRef.current.keys())) {
+      flushPerformanceDate(date);
+    }
+  }, [flushHealthDate, flushCompetitionDate, flushPerformanceDate]);
+
   // Provider unmount: flush all pending dates synchronously. uid is
   // read from each pending entry, so this cleanup has no `user`
   // closure of its own. Declared FIRST so its cleanup fires before
@@ -478,15 +490,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   // see nothing to discard.
   useEffect(() => {
     return () => {
-      for (const date of Array.from(healthTimersRef.current.keys())) {
-        flushHealthDate(date);
-      }
-      for (const date of Array.from(competitionTimersRef.current.keys())) {
-        flushCompetitionDate(date);
-      }
-      for (const date of Array.from(performanceTimersRef.current.keys())) {
-        flushPerformanceDate(date);
-      }
+      flushAllDates();
       healthTimersRef.current.clear();
       competitionTimersRef.current.clear();
       performanceTimersRef.current.clear();
@@ -494,7 +498,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
       competitionPendingRef.current = {};
       performancePendingRef.current = {};
     };
-  }, [flushHealthDate, flushCompetitionDate, flushPerformanceDate]);
+  }, [flushAllDates]);
+
+  // A hidden page may be closed, or reloaded by a service-worker update when
+  // it comes back, before the debounce fires. Listens on window so it runs
+  // after document listeners (the event bubbles); an edit they make lands only
+  // if made inside flushSync, since pending is recorded when React renders.
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flushAllDates();
+    };
+    window.addEventListener("visibilitychange", onVisibilityChange);
+    return () => window.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [flushAllDates]);
 
   // Clear the pre-migration version cache when the signed-in user
   // changes (the next user's docs are unrelated). Declared AFTER the

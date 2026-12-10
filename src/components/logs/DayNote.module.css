@@ -1,0 +1,169 @@
+.dayNote {
+  margin-bottom: 16px;
+}
+
+/* Lines up with the accordion headers below, which pad their label 8px.
+   Baseline alignment sits the emoji on the same line as NOTES. */
+.header {
+  align-items: baseline;
+  display: flex;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 0 8px;
+}
+
+/* Same type as the section headers (accordion .toggle + LogSection .header). */
+.label {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.emoji {
+  appearance: none;
+  display: block;
+  background: var(--surface2);
+  border: 1.5px solid #546888;
+  border-radius: 6px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 22px;
+  height: 32px;
+  padding: 0;
+  text-align: center;
+  transition: border-color var(--dur-base) var(--ease-default),
+              box-shadow var(--dur-base) var(--ease-default);
+  width: 32px;
+}
+.emoji:placeholder-shown {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.emoji:hover {
+  border-color: var(--accent);
+}
+/* Same focus treatment as fields.fieldInput, the note box beside it. */
+.emoji:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0, 179, 192, 0.18);
+}
+.emoji:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.emojiSlot {
+  position: relative;
+}
+
+/* A badge on the emoji box's top-right corner. 24px keeps it a usable
+   target (WCAG 2.5.8) without covering the emoji. */
+.clearEmoji {
+  align-items: center;
+  appearance: none;
+  background: var(--subtext);
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  color: var(--bg);
+  cursor: pointer;
+  display: flex;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  height: 24px;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  position: absolute;
+  right: -10px;
+  top: -10px;
+  width: 24px;
+}
+.clearEmoji:hover {
+  background: var(--accent);
+}
+.clearEmoji:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.emojiHint {
+  color: var(--subtext);
+  font-family: var(--font-body);
+  font-size: 14px;
+  margin: -4px 8px 10px;
+}
+
+.noteBlock {
+  display: flex;
+  flex-direction: column;
+}
+
+.noteFrame {
+  position: relative;
+}
+
+.note {
+  display: block;
+  line-height: 1.4;
+  resize: none;
+}
+
+/* Two lines when not editing. Keyed on the component's editing state, not
+   :focus, so the note stays open while focus is on Save. 14px top + 14px
+   bottom padding and 1.5px borders come from fields.fieldInput. */
+.collapsed .note {
+  max-height: calc(2 * 1.4em + 31px);
+  overflow: hidden;
+}
+
+/* Fades cut-off text without fading the border (a mask would). */
+.overflowing::after {
+  background: linear-gradient(to bottom, transparent, var(--surface2));
+  border-radius: 0 0 6px 6px;
+  bottom: 1.5px;
+  content: "";
+  height: 1.4em;
+  left: 1.5px;
+  pointer-events: none;
+  position: absolute;
+  right: 1.5px;
+}
+
+.counter {
+  color: var(--subtext);
+  font-family: var(--font-body);
+  font-size: 14px;
+  margin: 6px 0 0;
+  text-align: right;
+}
+
+.save {
+  align-self: flex-end;
+  appearance: none;
+  background: var(--accent);
+  border: none;
+  border-radius: 6px;
+  color: #080A0E;
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  margin-top: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  text-transform: uppercase;
+  transition: filter var(--dur-quick) var(--ease-default);
+}
+.save:hover {
+  filter: brightness(1.1);
+}
+.save:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

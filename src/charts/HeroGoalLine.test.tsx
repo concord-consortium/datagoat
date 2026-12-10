@@ -1,0 +1,57 @@
+// @vitest-environment jsdom
+import { describe, it, expect } from "vitest";
+import { render } from "@testing-library/react";
+import { HeroGoalLine } from "./HeroGoalLine";
+import type { ChartGeom } from "./chartGeom";
+
+const geom: ChartGeom = {
+  plotLeft: 56,
+  plotTop: 0,
+  plotRight: 312,
+  plotBottom: 152,
+  plotWidth: 256,
+  plotHeight: 152,
+};
+
+function renderLine(props: Partial<React.ComponentProps<typeof HeroGoalLine>> = {}) {
+  return render(
+    <svg>
+      <HeroGoalLine name="Lamar Jackson" y={80} geom={geom} {...props} />
+    </svg>,
+  );
+}
+
+describe("HeroGoalLine", () => {
+  it("draws a dashed line across the plot with the name above it at the right", () => {
+    const { container } = renderLine();
+    const line = container.querySelector('line[class*="heroLine"]')!;
+    expect(line.getAttribute("x1")).toBe("56");
+    expect(line.getAttribute("x2")).toBe("312");
+    expect(line.getAttribute("y1")).toBe("80");
+    const label = container.querySelector('text[class*="heroLabel"]')!;
+    expect(label.textContent).toBe("Lamar Jackson");
+    expect(label.getAttribute("text-anchor")).toBe("end");
+    expect(Number(label.getAttribute("y"))).toBeLessThan(80);
+  });
+
+  it("puts the label below the line when there is no room above the plot top", () => {
+    const { container } = renderLine({ y: 4 });
+    const label = container.querySelector('text[class*="heroLabel"]')!;
+    expect(Number(label.getAttribute("y"))).toBeGreaterThan(4);
+  });
+
+  it("puts the label below the line when the goal line sits just above it", () => {
+    const { container } = renderLine({ y: 80, goalY: 74 });
+    const label = container.querySelector('text[class*="heroLabel"]')!;
+    expect(Number(label.getAttribute("y"))).toBeGreaterThan(80);
+  });
+
+  it("truncates a long name with an ellipsis and keeps the full name in a title", () => {
+    const long = "A".repeat(40);
+    const { container } = renderLine({ name: long });
+    const label = container.querySelector('text[class*="heroLabel"]')!;
+    expect(label.textContent!.endsWith("…")).toBe(true);
+    expect(label.textContent!.length).toBeLessThan(long.length);
+    expect(container.querySelector("title")!.textContent).toBe(long);
+  });
+});

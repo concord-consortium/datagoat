@@ -91,6 +91,7 @@
      days; below-goal renders muted green for "missed goal" days. */
   --above-goal: #2ECC52;
   --below-goal: #4A7A5B;
+  --hero-goal: #FF9F43;
 
   /* Motion duration tokens */
   --dur-tap:        100ms;

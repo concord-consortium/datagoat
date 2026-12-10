@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, fireEvent, act, type RenderOptions } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import {
   customDefToChartConfig,
@@ -71,12 +71,14 @@ vi.mock("../../contexts/MetricOverridesContext", () => ({
 vi.mock("../../firebase", () => ({ db: {} }));
 
 import { MetricsDataEntryLog } from "./MetricsDataEntryLog";
+import { OpenCoachCards } from "../../test/coachCards";
 
-function renderPage(initialPath = "/log") {
+function renderPage(initialPath = "/log", options: Pick<RenderOptions, "wrapper"> = {}) {
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
       <MetricsDataEntryLog />
     </MemoryRouter>,
+    options,
   );
 }
 
@@ -482,3 +484,10 @@ function todayIso(): string {
   const day = String(d.getDate()).padStart(2, "0");
   return `${d.getFullYear()}-${m}-${day}`;
 }
+
+describe("MetricsDataEntryLog coach card", () => {
+  it("renders the Log card", () => {
+    renderPage("/log", { wrapper: OpenCoachCards });
+    expect(screen.getByRole("region", { name: "Your Metrics Data Entry Log" })).toBeTruthy();
+  });
+});

@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 
 const PROTOTYPE_REPO = "https://github.com/concord-consortium/demos.git";
-const PROTOTYPE_SHA = "0976cea042266bbfaa7cc8c2169f86d1d88c8789";
+const PROTOTYPE_SHA = "28fbef71cab7dbe07735148803c352dd49c0d1ca";
 const DEV_URL = process.env.PARITY_DEV_URL ?? "http://localhost:5173";
 const WIDTHS = [360, 375, 440];
 const PROPS = [
@@ -31,13 +31,16 @@ if (!mapName) {
 }
 const map = (await import(pathToFileURL(join(here, "maps", `${mapName}.mjs`)))).default;
 
+// A map may pin its own prototype commit with `prototypeSha`.
+const prototypeSha = map.prototypeSha ?? PROTOTYPE_SHA;
+
 function ensurePrototype() {
-  const dir = join(here, ".cache", PROTOTYPE_SHA);
+  const dir = join(here, ".cache", prototypeSha);
   if (!existsSync(join(dir, "index.html"))) {
     mkdirSync(dir, { recursive: true });
     const git = (...a) => execFileSync("git", ["-C", dir, ...a], { stdio: "inherit" });
     git("init", "-q");
-    git("fetch", "-q", "--depth", "1", PROTOTYPE_REPO, PROTOTYPE_SHA);
+    git("fetch", "-q", "--depth", "1", PROTOTYPE_REPO, prototypeSha);
     git("checkout", "-q", "FETCH_HEAD");
   }
   return pathToFileURL(join(dir, "index.html")).href;

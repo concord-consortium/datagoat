@@ -64,7 +64,14 @@ vi.mock("../../utils/logError", () => ({
     ctx.logErrorMock(err, context),
 }));
 
+import { CoachMarkProvider } from "../../onboarding/CoachMarkContext";
 import { ProfileForm } from "./ProfileForm";
+
+// Each test is a new session, so the coach card decides "first visit"
+// again from that test's profile.
+beforeEach(() => {
+  sessionStorage.clear();
+});
 
 function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
   return {
@@ -91,7 +98,14 @@ function renderForm() {
   render(
     <MemoryRouter initialEntries={["/profile"]}>
       <Routes>
-        <Route path="/profile" element={<ProfileForm />} />
+        <Route
+          path="/profile"
+          element={
+            <CoachMarkProvider>
+              <ProfileForm />
+            </CoachMarkProvider>
+          }
+        />
       </Routes>
     </MemoryRouter>,
   );
@@ -102,7 +116,14 @@ function renderFormHandle() {
   return render(
     <MemoryRouter initialEntries={["/profile"]}>
       <Routes>
-        <Route path="/profile" element={<ProfileForm />} />
+        <Route
+          path="/profile"
+          element={
+            <CoachMarkProvider>
+              <ProfileForm />
+            </CoachMarkProvider>
+          }
+        />
       </Routes>
     </MemoryRouter>,
   );
@@ -139,12 +160,12 @@ describe("ProfileForm mode derivation", () => {
     );
   });
 
-  it("renders edit mode with no welcome and no bottom action button", () => {
+  it("renders edit mode with no coach card and no bottom action button", () => {
     // Saving is automatic in edit mode, so there is no submit/Done button -
     // return users leave via the Home button or hamburger menu.
     ctx.loadState = { status: "loaded", profile: makeProfile() };
     renderForm();
-    expect(screen.queryByText(/welcome to datagoat/i)).toBeNull();
+    expect(screen.queryByRole("region")).toBeNull();
     expect(screen.queryByRole("button", { name: /^done$/i })).toBeNull();
     expect(
       screen.queryByRole("button", { name: /set up your tracked data/i }),
@@ -164,6 +185,24 @@ describe("ProfileForm mode derivation", () => {
     expect(
       screen.getByRole("button", { name: /set up your tracked data/i }),
     ).toBeInTheDocument();
+  });
+
+  it("shows the returning coach card text once the profile is complete, even on a first visit", () => {
+    // The session is decided as a first visit while the profile is incomplete.
+    ctx.loadState = {
+      status: "loaded",
+      profile: makeProfile({ profileComplete: false, trackingSetupComplete: false }),
+    };
+    const first = renderFormHandle();
+    expect(screen.getByRole("heading", { name: "Welcome to DataGOAT!" })).toBeInTheDocument();
+    first.unmount();
+
+    // Back on Profile later in the same session, with onboarding done. The
+    // card still opens on its own, with the returning text.
+    ctx.loadState = { status: "loaded", profile: makeProfile() };
+    renderForm();
+    expect(screen.getByRole("heading", { name: "Welcome Back!" })).toBeInTheDocument();
+    expect(screen.queryByText(/welcome to datagoat/i)).toBeNull();
   });
 
   it("pre-fills the form in edit mode from the profile", () => {
@@ -251,7 +290,14 @@ describe("ProfileForm submit", () => {
     const ui = () => (
       <MemoryRouter initialEntries={["/profile"]}>
         <Routes>
-          <Route path="/profile" element={<ProfileForm />} />
+          <Route
+            path="/profile"
+            element={
+              <CoachMarkProvider>
+                <ProfileForm />
+              </CoachMarkProvider>
+            }
+          />
         </Routes>
       </MemoryRouter>
     );
@@ -435,7 +481,14 @@ describe("ProfileForm auto-save", () => {
     const ui = () => (
       <MemoryRouter initialEntries={["/profile"]}>
         <Routes>
-          <Route path="/profile" element={<ProfileForm />} />
+          <Route
+            path="/profile"
+            element={
+              <CoachMarkProvider>
+                <ProfileForm />
+              </CoachMarkProvider>
+            }
+          />
         </Routes>
       </MemoryRouter>
     );

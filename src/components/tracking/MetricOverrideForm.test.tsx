@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within, type RenderOptions } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 const navigateSpy = vi.fn();
@@ -48,6 +48,7 @@ vi.mock("../../contexts/UserContext", () => ({
 
 import { setDoc } from "firebase/firestore";
 import { MetricOverrideForm } from "./MetricOverrideForm";
+import { OpenCoachCards } from "../../test/coachCards";
 import { MetricOverridesProvider } from "../../contexts/MetricOverridesContext";
 import { HEALTH_METRICS } from "../../metrics/healthMetrics";
 import { ADDABLE_PERFORMANCE } from "../../metrics/addableMetrics";
@@ -91,13 +92,18 @@ function timeGroup(label: string) {
   return screen.getByRole("group", { name: label });
 }
 
-function renderForm(metric = leanMass, overrides: MetricOverride[] = []) {
+function renderForm(
+  metric = leanMass,
+  overrides: MetricOverride[] = [],
+  options: Pick<RenderOptions, "wrapper"> = {},
+) {
   return render(
     <MemoryRouter>
       <MetricOverridesProvider initialOverrides={overrides}>
         <MetricOverrideForm metric={metric} />
       </MetricOverridesProvider>
     </MemoryRouter>,
+    options,
   );
 }
 
@@ -656,5 +662,13 @@ describe("MetricOverrideForm — chart preview", () => {
     expect(previewChart(hydration.name)).toHaveAccessibleDescription(
       /y-axis from 6 to 2\.$/,
     );
+  });
+});
+
+describe("MetricOverrideForm coach card", () => {
+  it("renders the Edit Metric card outside the form", () => {
+    renderForm(leanMass, [], { wrapper: OpenCoachCards });
+    const card = screen.getByRole("region", { name: "Make It Yours" });
+    expect(card.closest("form")).toBeNull();
   });
 });

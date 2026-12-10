@@ -50,11 +50,15 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
     setLoadState({ status: "loading" });
     const ref = doc(db, "users", user.uid, "profile", "main");
+    // includeMetadataChanges: the listener also fires when the server's
+    // answer only confirms the local copy, so fromCache turns false.
     const unsubscribe = onSnapshot(
       ref,
+      { includeMetadataChanges: true },
       (snap) => {
+        const fromCache = snap.metadata.fromCache;
         if (!snap.exists()) {
-          setLoadState({ status: "missing" });
+          setLoadState({ status: "missing", fromCache });
           return;
         }
         try {
@@ -62,7 +66,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
             "userProfile",
             snap.data() as Record<string, unknown>,
           ) as unknown as UserProfile;
-          setLoadState({ status: "loaded", profile: migrated });
+          setLoadState({ status: "loaded", profile: migrated, fromCache });
         } catch (err) {
           logError(err, {
             docPath: ref.path,

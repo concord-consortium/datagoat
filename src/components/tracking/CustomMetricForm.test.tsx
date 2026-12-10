@@ -85,7 +85,7 @@ vi.mock("../../contexts/DataContext", async () => {
   };
 });
 
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within, type RenderOptions } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   MemoryRouter,
@@ -103,6 +103,7 @@ import { MetricOverridesProvider } from "../../contexts/MetricOverridesContext";
 import type { CustomMetricDef } from "../../types/customMetrics";
 import { PERFORMANCE_METRICS } from "../../metrics/performanceMetrics";
 import { CustomMetricForm } from "./CustomMetricForm";
+import { OpenCoachCards } from "../../test/coachCards";
 import {
   expectFormOrder,
   preview,
@@ -118,7 +119,7 @@ function LocationProbe() {
   return <div data-testid="loc">{location.pathname}</div>;
 }
 
-function renderAt(path: string) {
+function renderAt(path: string, options: Pick<RenderOptions, "wrapper"> = {}) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <CustomMetricsProvider>
@@ -132,6 +133,7 @@ function renderAt(path: string) {
         </MetricOverridesProvider>
       </CustomMetricsProvider>
     </MemoryRouter>,
+    options,
   );
 }
 
@@ -1997,5 +1999,45 @@ describe("CustomMetricForm (chart preview)", () => {
     await user.clear(screen.getByLabelText("Goal"));
     expect(previewGoalLine()).toBeNull();
     expect(previewChart()).not.toHaveAccessibleDescription(/Goal/);
+  });
+});
+
+describe("CustomMetricForm coach card", () => {
+  it("renders the Edit Metric card when editing a custom metric", async () => {
+    const seed: CustomMetricDef[] = [
+      {
+        id: "c_x",
+        ownerId: "u1",
+        name: "Stretch Minutes",
+        metricType: "health",
+        primitive: "numeric",
+        inputType: "numeric",
+        unit: "min",
+        goalRaw: 15,
+        yTopRaw: 60,
+        yBottomRaw: 0,
+        avgDecimals: 1,
+        referenceUrl: "",
+        createdAt: 0,
+        updatedAt: 0,
+      },
+    ];
+    render(
+      <CustomMetricsProvider initialMetrics={seed}>
+        <MemoryRouter initialEntries={["/add-metric/health/c_x"]}>
+          <Routes>
+            <Route path="/add-metric/:type/:metricId" element={<CustomMetricForm />} />
+          </Routes>
+        </MemoryRouter>
+      </CustomMetricsProvider>,
+      { wrapper: OpenCoachCards },
+    );
+    expect(await screen.findByRole("region", { name: "Make It Yours" })).toBeTruthy();
+  });
+
+  it("renders the Add Personal Metric card outside the form", async () => {
+    renderAt("/add-metric/health/new", { wrapper: OpenCoachCards });
+    const card = await screen.findByRole("region", { name: "Build Your Own" });
+    expect(card.closest("form")).toBeNull();
   });
 });

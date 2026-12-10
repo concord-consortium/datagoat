@@ -44,6 +44,7 @@ import { useDemoMode } from "../contexts/DemoModeContext";
 import { buildCodapWrappedUrl } from "../codap/codapUrl";
 import { If } from "../components/common/If";
 import ExternalLinkIcon from "@/icons/external-link.svg?react";
+import { CoachCard } from "../onboarding/CoachCard";
 import css from "./MetricDetail.module.css";
 
 interface MetricDetailProps {
@@ -175,6 +176,9 @@ export function MetricDetail({ type }: MetricDetailProps) {
 
   return (
     <div className={css.detailScreen}>
+      {/* Remembered per metric: moving to another metric applies the
+          opening rule again. */}
+      <CoachCard screen="metricInfo" instance={metric.id} />
       <div className={css.chartSection}>
         <ChartHeading title={`Your ${metric.name}`} range={range} />
         <MetricChart

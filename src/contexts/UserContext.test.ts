@@ -6,6 +6,7 @@ import { createElement } from "react";
 
 // Mock firebase before any imports that touch it.
 const onSnapshotMock = vi.fn();
+let snapshotOptions: unknown;
 const setDocMock = vi.hoisted(() =>
   vi.fn<(...args: unknown[]) => Promise<undefined>>(async () => undefined),
 );
@@ -15,8 +16,21 @@ const updateDocMock = vi.hoisted(() =>
 
 vi.mock("firebase/firestore", () => ({
   doc: () => ({ path: "users/u1/profile/main" }),
-  onSnapshot: (...args: unknown[]) => {
-    return onSnapshotMock(...args);
+  // Tests drive onSnapshotMock as (ref, next, onError). The options are
+  // saved for the test that checks them, and a snapshot without metadata
+  // counts as coming from the server.
+  onSnapshot: (
+    ref: unknown,
+    options: unknown,
+    next: (s: unknown) => void,
+    onError: (e: unknown) => void,
+  ) => {
+    snapshotOptions = options;
+    return onSnapshotMock(
+      ref,
+      (s: object) => next({ metadata: { fromCache: false }, ...s }),
+      onError,
+    );
   },
   setDoc: (...args: unknown[]) => setDocMock(...args),
   updateDoc: (...args: unknown[]) => updateDocMock(...args),
@@ -328,5 +342,36 @@ describe("UserContext loadState transitions", () => {
       result.current.setTrackedMetrics("health", ["x"]),
     ).rejects.toMatchObject({ code: "permission-denied" });
     expect(setDocMock).not.toHaveBeenCalled();
+  });
+
+  it("passes on whether the profile came from the local copy", async () => {
+    mockUser = { uid: "u1", email: "u@example.com" };
+    let snapshotCb: ((s: unknown) => void) | null = null;
+    onSnapshotMock.mockImplementation(
+      (_ref: unknown, cb: (s: unknown) => void) => {
+        snapshotCb = cb;
+        return () => undefined;
+      },
+    );
+
+    const { result } = renderHook(() => useUser(), { wrapper });
+    // Without this option, a server answer that only confirms the local
+    // copy would never reach the listener.
+    expect(snapshotOptions).toEqual({ includeMetadataChanges: true });
+
+    const data = () => ({ profileComplete: true, trackingSetupComplete: true });
+    act(() => {
+      snapshotCb!({ exists: () => true, data, metadata: { fromCache: true } });
+    });
+    await waitFor(() =>
+      expect(result.current.loadState).toMatchObject({ status: "loaded", fromCache: true }),
+    );
+
+    act(() => {
+      snapshotCb!({ exists: () => true, data, metadata: { fromCache: false } });
+    });
+    await waitFor(() =>
+      expect(result.current.loadState).toMatchObject({ status: "loaded", fromCache: false }),
+    );
   });
 });

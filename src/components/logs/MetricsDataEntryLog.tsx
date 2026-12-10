@@ -23,6 +23,7 @@ import {
 } from "../../types/data";
 import { HISTORY, dateAtOffset, historyOffsetFromISO, toISO } from "../../utils/dates";
 import { buildWasLogged, dayChipState, type ChipState } from "../../utils/healthCompleteness";
+import { CoachCard } from "../../onboarding/CoachCard";
 import css from "./MetricsDataEntryLog.module.css";
 
 // Unified data-entry log. Renders every tracked metric, from all three
@@ -151,6 +152,7 @@ export function MetricsDataEntryLog() {
     <>
       <DateNav offset={offset} withChip chipState={chipState} />
       <div className={css.screenContent}>
+        <CoachCard screen="log" tightBottom />
         <DayNote
           // A new day starts a new draft; unmounting saves the old one.
           key={dateIso}

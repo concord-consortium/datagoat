@@ -37,11 +37,19 @@ vi.mock("../components/layout/HamburgerMenu", () => ({
   HamburgerMenu: () => null,
 }));
 
-vi.mock("../components/layout/AppHeader", () => ({
-  AppHeader: () => <div data-testid="app-header" />,
-}));
+// The stub reports which coach card is registered, so a test can check
+// that the coach-card provider wraps both the header and the page.
+vi.mock("../components/layout/AppHeader", async () => {
+  const { useCoachMark } = await import("../onboarding/CoachMarkContext");
+  return {
+    AppHeader: () => (
+      <div data-testid="app-header" data-coach-card={useCoachMark().registered?.cardKey ?? ""} />
+    ),
+  };
+});
 
 import { AppShell } from "./AppShell";
+import { CoachCard } from "../onboarding/CoachCard";
 
 function renderShell(initialEntry: string, content: ReactNode) {
   return render(
@@ -287,6 +295,18 @@ describe("AppShell", () => {
       // After the route change, the useLayoutEffect resets the
       // scroll container before paint.
       expect(main.scrollTop).toBe(0);
+    });
+  });
+
+  describe("coach cards", () => {
+    it("lets the header see a coach card registered by the page", () => {
+      renderShell("/log", <CoachCard screen="log" />);
+      expect(screen.getByTestId("app-header").getAttribute("data-coach-card")).toBe("log");
+    });
+
+    it("reports no card on a page without one", () => {
+      renderShell("/test", <div>content</div>);
+      expect(screen.getByTestId("app-header").getAttribute("data-coach-card")).toBe("");
     });
   });
 });

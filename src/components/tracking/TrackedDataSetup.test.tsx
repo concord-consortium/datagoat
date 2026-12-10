@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { ProfileLoadState, UserProfile } from "../../types/profile";
@@ -36,6 +36,7 @@ vi.mock("../../contexts/UserContext", () => ({
 import { CustomMetricsProvider } from "../../contexts/CustomMetricsContext";
 import { MetricOverridesProvider } from "../../contexts/MetricOverridesContext";
 import type { CustomMetricDef } from "../../types/customMetrics";
+import { CoachMarkProvider } from "../../onboarding/CoachMarkContext";
 import { TrackedDataSetup } from "./TrackedDataSetup";
 import { HEALTH_METRICS } from "../../metrics/healthMetrics";
 import { ADDABLE_HEALTH } from "../../metrics/addableMetrics";
@@ -91,7 +92,7 @@ function loadedProfileTracking(trackedHealthMetrics: string[]): ProfileLoadState
 }
 
 // A first-timer load state: profile is complete but tracking setup is
-// not yet done, so the "Choose what to track" welcome block renders.
+// not yet done, so the "Choose What to Track" coach card opens.
 function loadedProfileFirstTimer(): ProfileLoadState {
   return {
     status: "loaded",
@@ -115,11 +116,19 @@ function loadedProfileFirstTimer(): ProfileLoadState {
   };
 }
 
+// Each test is a new session, so the coach card decides "first visit"
+// again from that test's profile.
+beforeEach(() => {
+  sessionStorage.clear();
+});
+
 function renderWith(seed: CustomMetricDef[] = []) {
   return render(
     <CustomMetricsProvider initialMetrics={seed}>
       <MemoryRouter>
-        <TrackedDataSetup />
+        <CoachMarkProvider>
+          <TrackedDataSetup />
+        </CoachMarkProvider>
       </MemoryRouter>
     </CustomMetricsProvider>,
   );
@@ -217,18 +226,26 @@ describe("TrackedDataSetup — Add Personal Metric top margin", () => {
     return screen.getByRole("link", { name: /^add personal metric$/i });
   }
 
-  it("tightens the button's top margin for a return user (no welcome block)", () => {
+  it("tightens the button's top margin for a returning athlete (coach card closed)", () => {
     userMock.loadState = loadedProfileTracking([]); // trackingSetupComplete: true
     renderWith();
-    expect(screen.queryByText(/choose what to track/i)).toBeNull();
+    expect(screen.queryByRole("region", { name: "Choose What to Track" })).toBeNull();
     expect(addButton()).toHaveClass(screenCss.tightTop);
   });
 
-  it("keeps the button's top margin for a first-timer (welcome block shown)", () => {
+  it("keeps the button's top margin on a first visit (coach card open)", () => {
     userMock.loadState = loadedProfileFirstTimer(); // trackingSetupComplete: false
     renderWith();
-    expect(screen.getByText(/choose what to track/i)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Choose What to Track" })).toBeInTheDocument();
     expect(addButton()).not.toHaveClass(screenCss.tightTop);
+  });
+
+  it("tightens the button's top margin once the coach card is closed on a first visit", () => {
+    userMock.loadState = loadedProfileFirstTimer();
+    renderWith();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));
+    expect(screen.queryByRole("region", { name: "Choose What to Track" })).toBeNull();
+    expect(addButton()).toHaveClass(screenCss.tightTop);
   });
 });
 

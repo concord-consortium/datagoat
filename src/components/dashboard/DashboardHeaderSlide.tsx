@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useIsAnyOverlayOpen } from "../../contexts/OverlayContext";
 import { MotivationMessage } from "./MotivationMessage";
+import { CoachLogoButton } from "../../onboarding/CoachLogoButton";
+import { useCoachMark } from "../../onboarding/CoachMarkContext";
 import css from "./DashboardHeaderSlide.module.css";
 
 // Small 43x36 dashboard mark for the screen-header chrome. The large
@@ -42,6 +44,7 @@ export function DashboardHeaderSlide() {
   // signal supersedes the prior NavMenuContext-only check - keeping
   // both would create two sources of truth for the same state.
   const isAnyOverlayOpen = useIsAnyOverlayOpen();
+  const { registered } = useCoachMark();
   const timerRef = useRef<number | null>(null);
 
   const advance = useCallback(() => {
@@ -129,11 +132,15 @@ export function DashboardHeaderSlide() {
           alt=""
           aria-hidden="true"
         />
-        <img
-          className={css.brandLogoImg}
-          src={datagoatLogo}
-          alt="DataGOAT logo"
-        />
+        {registered ? (
+          <CoachLogoButton imgClassName={css.brandLogoImg} />
+        ) : (
+          <img
+            className={css.brandLogoImg}
+            src={datagoatLogo}
+            alt="DataGOAT logo"
+          />
+        )}
       <div className={css.headerSlideWrap}>
         <div
           className={`${css.headerSlideItem} ${css.headerContentDefault} ${slideClass(0)}`}

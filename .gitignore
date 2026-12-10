@@ -8,3 +8,7 @@ firebase-data
 .superpowers/
 tools/style-parity/.cache/
 tools/style-parity/out/
+# Parity maps and pages are for local checks only (see CLAUDE.md).
+tools/style-parity/maps/
+src/parity/
+/parity-*.html

@@ -62,9 +62,14 @@ interface CustomMetricsValue {
     patch: Partial<
       Omit<
         CustomMetricDef,
-        "id" | "ownerId" | "createdAt" | "updatedAt" | "timePrecision"
+        | "id" | "ownerId" | "createdAt" | "updatedAt"
+        | "timePrecision" | "heroName" | "heroGoalRaw"
       >
-    > & { timePrecision?: CustomMetricDef["timePrecision"] | null },
+    > & {
+      timePrecision?: CustomMetricDef["timePrecision"] | null;
+      heroName?: string | null;
+      heroGoalRaw?: number | null;
+    },
   ) => Promise<void>;
   deleteMetric: (id: string) => Promise<void>;
   getMetric: (id: string) => CustomMetricDef | undefined;
@@ -175,6 +180,11 @@ export function fromDoc(id: string, data: Record<string, unknown>): CustomMetric
         ? data.timePrecision
         : undefined,
     goalRaw: data.goalRaw == null ? undefined : Number(data.goalRaw),
+    heroName:
+      typeof data.heroName === "string" && data.heroName.trim() !== ""
+        ? data.heroName
+        : undefined,
+    heroGoalRaw: data.heroGoalRaw == null ? undefined : Number(data.heroGoalRaw),
     yTopRaw: data.yTopRaw == null ? undefined : Number(data.yTopRaw),
     yBottomRaw: data.yBottomRaw == null ? undefined : Number(data.yBottomRaw),
     avgDecimals: data.avgDecimals == null ? undefined : Number(data.avgDecimals),
@@ -306,6 +316,8 @@ export function CustomMetricsProvider({ children, initialMetrics }: ProviderProp
       if (def.unit !== undefined) writePayload.unit = def.unit;
       if (def.timePrecision !== undefined) writePayload.timePrecision = def.timePrecision;
       if (def.goalRaw !== undefined) writePayload.goalRaw = def.goalRaw;
+      if (def.heroName !== undefined) writePayload.heroName = def.heroName;
+      if (def.heroGoalRaw !== undefined) writePayload.heroGoalRaw = def.heroGoalRaw;
       if (def.yTopRaw !== undefined) writePayload.yTopRaw = def.yTopRaw;
       if (def.yBottomRaw !== undefined) writePayload.yBottomRaw = def.yBottomRaw;
       if (def.avgDecimals !== undefined) writePayload.avgDecimals = def.avgDecimals;

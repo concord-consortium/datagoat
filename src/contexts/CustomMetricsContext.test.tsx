@@ -219,6 +219,14 @@ describe("CustomMetricsContext.fromDoc", () => {
       fromDoc("c_a3", { ...base, schedule: "daily" }).schedule,
     ).toBeUndefined();
   });
+  it("reads a hero, dropping a blank name or null value", () => {
+    const def = fromDoc("c_x", { name: "Dash", primitive: "numeric", heroName: "Lamar", heroGoalRaw: 4.34 });
+    expect(def.heroName).toBe("Lamar");
+    expect(def.heroGoalRaw).toBe(4.34);
+    const bad = fromDoc("c_x", { name: "Dash", primitive: "numeric", heroName: " ", heroGoalRaw: null });
+    expect(bad.heroName).toBeUndefined();
+    expect(bad.heroGoalRaw).toBeUndefined();
+  });
 });
 
 describe("CustomMetricsContext (Firestore-backed)", () => {

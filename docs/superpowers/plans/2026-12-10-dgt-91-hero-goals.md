@@ -14,7 +14,7 @@
 - Run single test files with `npx vitest run <path>`.
 - Comments: only where they state a why or constraint. No ticket numbers in comments or test names.
 - `clsx` for any conditional className.
-- Commit messages start with `DGT-91: ` and end with the `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` trailer.
+- Commit subjects use Conventional Commits with the key in brackets, e.g. `feat(charts): ... [DGT-91]`, and end with the `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` trailer. The per-task commit commands below predate this and show the old form.
 - `src/test/setup.ts` runs `cleanup()` after each test; `globals` is false, so import `describe`/`it`/`expect`/`vi` from `vitest`.
 
 ---

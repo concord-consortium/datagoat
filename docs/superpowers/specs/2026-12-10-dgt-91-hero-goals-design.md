@@ -1,7 +1,7 @@
 # DGT-91 - Hero Goals
 
 **Jira:** [DGT-91](https://concord-consortium.atlassian.net/browse/DGT-91) (Epic DGT-10 Personalization)
-**Status:** Implemented, pending localhost check
+**Status:** Implemented
 **Date:** 2026-12-10
 
 ## Problem

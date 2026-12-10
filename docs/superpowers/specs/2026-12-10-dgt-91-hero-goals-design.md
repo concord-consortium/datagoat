@@ -76,7 +76,7 @@ This covers `MetricOverrideForm` for built-ins and `CustomMetricForm` for custom
 
 ### Chart rendering
 
-There is a new `HeroGoalLine` component in `src/charts`, rendered by `MetricBarChart` when a `heroGoal` prop is passed.
+There is a new `HeroGoalLine` component in `src/charts`, rendered by `MetricBarChart` when its config has a hero.
 
 **The line**
 - A dashed horizontal line across the plot area, in `--hero-goal: #FF9F43` (a new token in `src/index.css`), 1.5px wide.
@@ -85,8 +85,8 @@ There is a new `HeroGoalLine` component in `src/charts`, rendered by `MetricBarC
 
 **The label**
 - The hero's name in 11px text, in the same color, right-aligned at the plot's right edge, just above the line.
-- Text that overflows the plot width is truncated with an ellipsis, and the SVG `<title>` carries the full name.
-- The label goes below the hero line when the goal line lies within one label height above it, or when there's no room above (the hero is at the top of the plot).
+- A name wider than half the plot is truncated with an ellipsis, and the SVG `<title>` carries the full name.
+- The label goes below the hero line when the goal line or the average badge would overlap it above, or when there's no room above (the hero is at the top of the plot). It stays above if there's no room below either.
 - The label shows the name only, not the value.
 
 **Bars**

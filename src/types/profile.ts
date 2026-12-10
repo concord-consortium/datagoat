@@ -53,8 +53,11 @@ export interface UserProfile {
 // to prevent setDoc(merge:true) from clobbering the unmigrated doc.
 export type ProfileLoadErrorKind = "subscription" | "migration";
 
+// fromCache: the result came from Firestore's local copy, not yet from the
+// server. The local copy can be out of date, for example when the athlete
+// changed the profile on another device.
 export type ProfileLoadState =
   | { status: "loading" }
-  | { status: "missing" }
-  | { status: "loaded"; profile: UserProfile }
+  | { status: "missing"; fromCache?: boolean }
+  | { status: "loaded"; profile: UserProfile; fromCache?: boolean }
   | { status: "error"; error: unknown; kind: ProfileLoadErrorKind };

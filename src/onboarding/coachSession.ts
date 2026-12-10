@@ -48,9 +48,10 @@ export function isFirstVisitProfile(
 }
 
 // Whether this tab's session is the athlete's first visit. The answer is
-// decided the first time the profile loads, then kept for the rest of the
-// session, even after onboarding finishes. While the profile is loading or
-// failed to load, nothing is decided and this returns undefined.
+// decided the first time the profile loads from the server, then kept for
+// the rest of the session, even after onboarding finishes. While the
+// profile is loading, failed to load, or has come only from the local copy,
+// nothing is decided and this returns undefined.
 export function decideFirstVisit(
   uid: string,
   loadState: ProfileLoadState,
@@ -59,6 +60,7 @@ export function decideFirstVisit(
   if (stored === "1") return true;
   if (stored === "0") return false;
   if (loadState.status === "loading" || loadState.status === "error") return undefined;
+  if (loadState.fromCache) return undefined;
   const firstVisit = isFirstVisitProfile(loadState);
   write(firstVisitKey(uid), firstVisit ? "1" : "0");
   return firstVisit;

@@ -59,6 +59,16 @@ describe("decideFirstVisit", () => {
     expect(decideFirstVisit("u1", loaded({ trackingSetupComplete: false }))).toBe(true);
   });
 
+  it("waits for the server, not the local copy", () => {
+    // The local copy is out of date: onboarding was finished on another device.
+    expect(
+      decideFirstVisit("u1", { ...loaded({ profileComplete: false }), fromCache: true }),
+    ).toBeUndefined();
+    expect(decideFirstVisit("u1", { status: "missing", fromCache: true })).toBeUndefined();
+    expect(sessionStorage.length).toBe(0);
+    expect(decideFirstVisit("u1", { ...loaded({}), fromCache: false })).toBe(false);
+  });
+
   it("decides on a missing profile", () => {
     expect(decideFirstVisit("u1", MISSING)).toBe(true);
   });

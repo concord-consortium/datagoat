@@ -434,6 +434,14 @@ describe("customDefToChartConfig hero", () => {
     expect(c.heroGoalRaw).toBe(4.34);
   });
 
+  it("ignores a hero on a non-numeric def", () => {
+    const c = customDefToChartConfig(
+      customDef({ primitive: "ordinal", heroName: "Lamar", heroGoalRaw: 4 }),
+    );
+    expect(c.heroName).toBeUndefined();
+    expect(c.heroGoalRaw).toBeUndefined();
+  });
+
   it("drops a non-finite hero value", () => {
     const c = customDefToChartConfig(customDef({ heroName: "Lamar", heroGoalRaw: NaN }));
     expect(c.heroGoalRaw).toBeUndefined();

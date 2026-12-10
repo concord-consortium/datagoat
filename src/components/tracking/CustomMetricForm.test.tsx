@@ -2027,8 +2027,69 @@ describe("CustomMetricForm (hero goal)", () => {
     await chooseCategory(user, "Wellness");
     await user.type(screen.getByLabelText("Metric Name"), "Dash");
     await user.type(screen.getByLabelText("Hero goal (optional)"), "4.34");
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
     await user.click(screen.getByRole("button", { name: /save/i }));
     expect(screen.getByText("Add the hero's name.")).toBeInTheDocument();
+    expect(mockedSetDoc).not.toHaveBeenCalled();
+  });
+
+  it("hides the hero fields for a Scale metric", async () => {
+    const user = userEvent.setup();
+    renderAt("/add-metric/health/new");
+    await user.click(screen.getByRole("radio", { name: /scale/i }));
+    expect(screen.queryByLabelText("Hero (optional)")).toBeNull();
+    expect(screen.queryByLabelText("Hero goal (optional)")).toBeNull();
+  });
+
+  it("saves with no hero when the name is whitespace and the value is blank", async () => {
+    const user = userEvent.setup();
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    renderAt("/add-metric/health/new");
+    await chooseCategory(user, "Wellness");
+    await user.type(screen.getByLabelText("Metric Name"), "Dash");
+    await user.type(screen.getByLabelText("Hero (optional)"), "   ");
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() =>
+      expect(screen.getByText("back to tracking setup")).toBeInTheDocument(),
+    );
+    const payload = (mockedSetDoc as ReturnType<typeof vi.fn>).mock.calls.at(
+      -1,
+    )![1];
+    expect(payload.heroName).toBeUndefined();
+    expect(payload.heroGoalRaw).toBeUndefined();
+  });
+
+  it("clears a saved hero when the metric is switched to Y/N", async () => {
+    const user = userEvent.setup();
+    (mockedUpdateDoc as ReturnType<typeof vi.fn>).mockClear();
+    renderEditForm("health", {
+      id: "c_h2",
+      ownerId: "u1",
+      name: "Stretch Minutes",
+      metricType: "health",
+      primitive: "numeric",
+      inputType: "numeric",
+      unit: "min",
+      goalRaw: 15,
+      yTopRaw: 60,
+      yBottomRaw: 0,
+      avgDecimals: 0,
+      heroName: "Coach",
+      heroGoalRaw: 50,
+      referenceUrl: "",
+      createdAt: 0,
+      updatedAt: 0,
+    });
+    await user.click(screen.getByRole("radio", { name: /y\/n/i }));
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+    await waitFor(() => expect(mockedUpdateDoc).toHaveBeenCalled());
+    expect(mockedUpdateDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        heroName: { __op: "delete" },
+        heroGoalRaw: { __op: "delete" },
+      }),
+    );
   });
 
   it("hides the hero fields for Y/N", async () => {

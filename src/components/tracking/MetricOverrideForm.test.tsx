@@ -720,6 +720,17 @@ describe("MetricOverrideForm hero goal", () => {
     expect(navigateSpy).not.toHaveBeenCalled();
   });
 
+  it("treats a whitespace-only hero name as missing", () => {
+    mockedSetDoc.mockClear();
+    renderForm(leanMass);
+    setField("Hero (optional)", "   ");
+    setField("Hero goal (optional)", "70");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Add the hero's name.")).toBeInTheDocument();
+    expect(mockedSetDoc).not.toHaveBeenCalled();
+    expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
   it("rejects a hero value outside the metric's range", () => {
     renderForm(sleepEfficiency);
     setField("Hero (optional)", "Coach");

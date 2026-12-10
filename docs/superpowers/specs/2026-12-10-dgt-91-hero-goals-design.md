@@ -1,7 +1,7 @@
 # DGT-91 - Hero Goals
 
 **Jira:** [DGT-91](https://concord-consortium.atlassian.net/browse/DGT-91) (Epic DGT-10 Personalization)
-**Status:** Design approved, pending spec review
+**Status:** Implemented, pending localhost check
 **Date:** 2026-12-10
 
 ## Problem
@@ -114,4 +114,4 @@ There is a new `HeroGoalLine` component in `src/charts`, rendered by `MetricBarC
 - **Resolution:** `heroGoalOf` returns `undefined` when either field is missing or the value isn't finite; both the override overlay and `customDefToChartConfig` carry the fields through.
 - **Chart:** the line and label render only when a hero is passed; the label flips below when the goal line is close above; the domain widens only when the hero is out of range, in both the normal and inverted directions.
 - **Description:** `DashboardChartCard` includes the hero sentence when a hero is set, and omits it otherwise.
-- **Quick views:** a metric with a hero renders no hero line in its card.
+- **Quick views:** checked by hand on localhost. The sparkline never renders `MetricBarChart`, so no unit test covers it.

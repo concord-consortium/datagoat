@@ -70,7 +70,6 @@ export function formatMetricValue(metricId: string, raw: number): string {
   return config.unit ? `${formatted} ${config.unit}` : formatted;
 }
 
-// The hero goal as the chart's screen-reader text says it, or null.
 export function describeHeroGoal(metricId: string): string | null {
   const hero = heroGoalOf(getMetricChartConfig(metricId));
   return hero

@@ -501,7 +501,11 @@ export function customDefToChartConfig(
     yBottomRaw = FALLBACK_Y_BOTTOM;
   }
   const goalRaw = Number.isFinite(def.goalRaw) ? (def.goalRaw ?? undefined) : undefined;
-  const heroGoalRaw = Number.isFinite(def.heroGoalRaw) ? def.heroGoalRaw : undefined;
+  // Hero goals only apply to numeric metrics; ignore one on an older or
+  // hand-edited scale doc.
+  const isNumeric = def.primitive === "numeric";
+  const heroGoalRaw =
+    isNumeric && Number.isFinite(def.heroGoalRaw) ? def.heroGoalRaw : undefined;
   // Round to `decimals` places via toFixed, then round-trip through
   // Number so trailing zeros drop. Cleaner everywhere it's displayed:
   // y-axis labels for an integer bound (Y/N's 1 / 0) render as "1" / "0"
@@ -514,7 +518,7 @@ export function customDefToChartConfig(
     yTopRaw,
     yBottomRaw,
     goalRaw,
-    heroName: def.heroName,
+    heroName: isNumeric ? def.heroName : undefined,
     heroGoalRaw,
     formatValue: timeLayout
       ? (v) => formatDecimalToTime(v, timeLayout, decimals)

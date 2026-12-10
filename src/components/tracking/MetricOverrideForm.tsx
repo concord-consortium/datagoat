@@ -237,13 +237,13 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
       setError("Goal must be a number.");
       return;
     }
-    // Range check: the goal must fit the metric's built-in data range
-    // when the definition declares both bounds.
-    if (
+    // Range check: values must fit the metric's built-in data range when
+    // the definition declares both bounds.
+    const outsideRange = (v: number) =>
       metric.min !== undefined &&
       metric.max !== undefined &&
-      (goal < metric.min || goal > metric.max)
-    ) {
+      (v < metric.min || v > metric.max);
+    if (outsideRange(goal)) {
       setError(`Goal must be between ${metric.min} and ${metric.max}.`);
       return;
     }
@@ -296,12 +296,7 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
         setError((err as Error).message);
         return;
       }
-      if (
-        hero &&
-        metric.min !== undefined &&
-        metric.max !== undefined &&
-        (hero.heroGoalRaw < metric.min || hero.heroGoalRaw > metric.max)
-      ) {
+      if (hero && outsideRange(hero.heroGoalRaw)) {
         setError(`Hero goal must be between ${metric.min} and ${metric.max}.`);
         return;
       }

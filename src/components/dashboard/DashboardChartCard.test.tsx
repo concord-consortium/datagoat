@@ -120,6 +120,21 @@ function getSvgDesc(container: HTMLElement): string {
 }
 
 describe("DashboardChartCard", () => {
+  it("marks the picker, chart and range picker for the guided tour", () => {
+    const { container } = render(
+      <Card
+        tracked={trackedOf("health", ["hydration"])}
+        healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[]}
+      />,
+    );
+    const hook = (id: string) => container.querySelector(`[data-tour="${id}"]`);
+    expect(hook("dash-chart-picker")?.tagName.toLowerCase()).toBe("select");
+    expect(hook("dash-chart")?.tagName.toLowerCase()).toBe("svg");
+    expect(hook("dash-range")?.getAttribute("role")).toBe("group");
+  });
+
   it("seeds the dropdown to the first tracked metric and reflects its name in the chart <title>", () => {
     const { container } = render(
       <Card

@@ -50,18 +50,22 @@ export interface TimeRangePickerProps {
   // associated metric name so SR users hear "Hydration time range"
   // when the picker is active.
   ariaLabel?: string;
+  // The data-tour id, for the guided tours (see onboarding/tourSteps).
+  tourTarget?: string;
 }
 
 export function TimeRangePicker({
   value,
   onChange,
   ariaLabel = "Chart time range",
+  tourTarget,
 }: TimeRangePickerProps) {
   return (
     <div
       className={css.timeRangePicker}
       role="group"
       aria-label={ariaLabel}
+      data-tour={tourTarget}
     >
       {RANGES.map((range) => {
         const isActive = value === range;

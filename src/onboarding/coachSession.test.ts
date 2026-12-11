@@ -3,11 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProfileLoadState, UserProfile } from "../types/profile";
 import {
   clearClosed,
+  clearPausedTour,
   coachCardKey,
   decideFirstVisit,
+  getPausedTour,
   isClosed,
   isFirstVisitProfile,
   markClosed,
+  markTourPaused,
 } from "./coachSession";
 
 function loaded(partial: Partial<UserProfile>): Extract<ProfileLoadState, { status: "loaded" }> {
@@ -122,6 +125,38 @@ describe("closed records", () => {
   });
 });
 
+describe("paused tours", () => {
+  it("records, reads and clears a paused step by its target id", () => {
+    expect(getPausedTour("u1", "dashboard")).toBeNull();
+    markTourPaused("u1", "dashboard", "dash-chart");
+    expect(getPausedTour("u1", "dashboard")).toBe("dash-chart");
+    markTourPaused("u1", "dashboard", "dash-range");
+    expect(getPausedTour("u1", "dashboard")).toBe("dash-range");
+    clearPausedTour("u1", "dashboard");
+    expect(getPausedTour("u1", "dashboard")).toBeNull();
+  });
+
+  it("keeps separate records for each uid and each card", () => {
+    const hydration = coachCardKey("metricInfo", "hydration");
+    const sleep = coachCardKey("metricInfo", "sleep");
+    markTourPaused("u1", hydration, "info-chart");
+    expect(getPausedTour("u1", sleep)).toBeNull();
+    expect(getPausedTour("u2", hydration)).toBeNull();
+    markTourPaused("u1", sleep, "info-range");
+    clearPausedTour("u1", hydration);
+    expect(getPausedTour("u1", sleep)).toBe("info-range");
+  });
+
+  it("treats an unreadable stored value as no records", () => {
+    sessionStorage.setItem("datagoat:coach:u1:pausedTours", "[1,2]");
+    expect(getPausedTour("u1", "dashboard")).toBeNull();
+    sessionStorage.setItem("datagoat:coach:u1:pausedTours", "not json");
+    expect(getPausedTour("u1", "dashboard")).toBeNull();
+    markTourPaused("u1", "dashboard", "dash-chart");
+    expect(getPausedTour("u1", "dashboard")).toBe("dash-chart");
+  });
+});
+
 describe("when sessionStorage throws", () => {
   function breakStorage() {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
@@ -144,6 +179,14 @@ describe("when sessionStorage throws", () => {
     expect(isClosed("mem2", "dashboard")).toBe(true);
     clearClosed("mem2", "dashboard");
     expect(isClosed("mem2", "dashboard")).toBe(false);
+  });
+
+  it("keeps paused tours in memory", () => {
+    breakStorage();
+    markTourPaused("mem5", "dashboard", "dash-chart");
+    expect(getPausedTour("mem5", "dashboard")).toBe("dash-chart");
+    clearPausedTour("mem5", "dashboard");
+    expect(getPausedTour("mem5", "dashboard")).toBeNull();
   });
 
   it("keeps a value in memory when only writing fails", () => {

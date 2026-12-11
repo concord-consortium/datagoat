@@ -12,7 +12,17 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 import { useUser } from "../contexts/UserContext";
 import type { CoachScreen } from "./coachCardContent";
-import { clearClosed, decideFirstVisit, isClosed, markClosed } from "./coachSession";
+import {
+  clearClosed,
+  clearPausedTour,
+  decideFirstVisit,
+  getPausedTour,
+  isClosed,
+  markClosed,
+  markTourPaused,
+} from "./coachSession";
+import { findResumeIndex, resolveTourSteps } from "./resolveTourSteps";
+import { useGuidedTour, type TourEnding } from "./useGuidedTour";
 
 // Shared state for the Goat-o-gram coach cards.
 //
@@ -24,6 +34,10 @@ import { clearClosed, decideFirstVisit, isClosed, markClosed } from "./coachSess
 // Opening rule: on the athlete's first visit (see coachSession), a card opens
 // on its own unless they closed it earlier in this session. Otherwise it
 // starts closed, and the logo opens it.
+//
+// Guided tours: the card's "More" starts the screen's tour (startTour). A
+// tour closed partway through is saved as paused, and the logo resumes it
+// before it opens the card.
 
 export interface CoachCardRegistration {
   // The screen, plus the metric id on Metric Info (see coachCardKey).
@@ -42,8 +56,13 @@ export interface CoachMarkContextValue {
   firstVisit: boolean | undefined;
   register: (card: CoachCardRegistration) => void;
   unregister: (cardKey: string) => void;
-  // The logo's one entry point. It toggles the card for now; guided tours
-  // will resume a paused tour here first.
+  isTourOpen: boolean;
+  // Starts the registered card's tour and hides the card (without recording
+  // it as closed). With a step id, resumes there (see findResumeIndex).
+  // Returns false, and does nothing, when no step is on screen.
+  startTour: (fromStepId?: string) => boolean;
+  // The logo's one entry point. It resumes a paused tour, or toggles the
+  // card.
   activateFromLogo: () => void;
   // The card's ✕.
   close: () => void;
@@ -58,6 +77,8 @@ const NO_COACH: CoachMarkContextValue = {
   firstVisit: undefined,
   register: () => {},
   unregister: () => {},
+  isTourOpen: false,
+  startTour: () => false,
   activateFromLogo: () => {},
   close: () => {},
   logoButtonRef: { current: null },
@@ -76,6 +97,7 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
   const [registered, setRegistered] = useState<CoachCardRegistration | null>(null);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const logoButtonRef = useRef<HTMLButtonElement | null>(null);
+  const tour = useGuidedTour();
 
   // register() runs in a card's layout effect, which can run before this
   // provider re-renders, so it reads the latest values through refs.
@@ -102,7 +124,13 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
     [shouldOpen],
   );
 
+  // The card key of the open tour, so leaving its screen can end it.
+  const tourCardKeyRef = useRef<string | null>(null);
+  const leaveTour = tour.leave;
+
   const unregister = useCallback((cardKey: string) => {
+    // A tour doesn't outlive its screen. It is saved as paused.
+    if (tourCardKeyRef.current === cardKey) leaveTour();
     // The next screen's card may have registered already; leave it alone.
     if (registeredRef.current?.cardKey === cardKey) {
       registeredRef.current = null;
@@ -111,7 +139,7 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
     // No open state outlives its card. This isn't a close, so nothing is
     // recorded.
     setOpenKey((key) => (key === cardKey ? null : key));
-  }, []);
+  }, [leaveTour]);
 
   // Apply the opening rule again when the first-visit answer is decided
   // (or the athlete changes) while a card is registered. For the same
@@ -127,9 +155,65 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
     else if (!sameAthlete) setOpenKey(null);
   }, [firstVisit, uid, shouldOpen]);
 
+  // Back on the first step: show the card again at the top of the screen,
+  // and move focus to its "More" button (or ✕).
+  const reopenCardAfterTour = useCallback((card: CoachCardRegistration) => {
+    if (registeredRef.current?.cardKey !== card.cardKey) return;
+    setOpenKey(card.cardKey);
+    const main = document.getElementById("main-content");
+    if (main) main.scrollTop = 0;
+    // The card renders on the next commit.
+    requestAnimationFrame(() => {
+      const el = document.getElementById(card.domId);
+      const target =
+        el?.querySelector<HTMLElement>("[data-coach-more]") ??
+        el?.querySelector<HTMLElement>("[data-coach-close]");
+      target?.focus();
+    });
+  }, []);
+
+  const startGuidedTour = tour.start;
+  const startTour = useCallback(
+    (fromStepId?: string): boolean => {
+      const card = registeredRef.current;
+      if (!card) return false;
+      const steps = resolveTourSteps(card.screen, { firstVisit: firstVisitRef.current });
+      const index = fromStepId ? findResumeIndex(card.screen, steps, fromStepId) : 0;
+      if (index < 0) return false;
+      // Hidden, not closed: the opening rule still applies on the next visit.
+      setOpenKey(null);
+      tourCardKeyRef.current = card.cardKey;
+      startGuidedTour(steps, index, (ending: TourEnding, stepId: string) => {
+        tourCardKeyRef.current = null;
+        const currentUid = uidRef.current;
+        if (ending === "paused" || ending === "left") {
+          if (currentUid) markTourPaused(currentUid, card.cardKey, stepId);
+        } else if (currentUid) {
+          clearPausedTour(currentUid, card.cardKey);
+        }
+        if (ending === "back") {
+          reopenCardAfterTour(card);
+        } else if (ending !== "left") {
+          // The control that started the tour is gone; the logo is where
+          // the tour can be found again.
+          logoButtonRef.current?.focus();
+        }
+      });
+      return true;
+    },
+    [startGuidedTour, reopenCardAfterTour],
+  );
+
   const activateFromLogo = useCallback(() => {
     const card = registeredRef.current;
     if (!card) return;
+    // A tour closed partway through picks up where it was left.
+    const pausedStep = uid ? getPausedTour(uid, card.cardKey) : null;
+    if (pausedStep) {
+      if (startTour(pausedStep)) return;
+      // None of its steps are on screen any more.
+      if (uid) clearPausedTour(uid, card.cardKey);
+    }
     if (openKey === card.cardKey) {
       if (uid) markClosed(uid, card.cardKey);
       setOpenKey(null);
@@ -142,7 +226,7 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
     // The card is always first on the screen; bring it into view.
     const main = document.getElementById("main-content");
     if (main) main.scrollTop = 0;
-  }, [openKey, uid]);
+  }, [openKey, uid, startTour]);
 
   const close = useCallback(() => {
     const card = registeredRef.current;
@@ -160,11 +244,23 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
       firstVisit,
       register,
       unregister,
+      isTourOpen: tour.isOpen,
+      startTour,
       activateFromLogo,
       close,
       logoButtonRef,
     }),
-    [registered, openKey, firstVisit, register, unregister, activateFromLogo, close],
+    [
+      registered,
+      openKey,
+      firstVisit,
+      register,
+      unregister,
+      tour.isOpen,
+      startTour,
+      activateFromLogo,
+      close,
+    ],
   );
 
   return <CoachMarkContext.Provider value={value}>{children}</CoachMarkContext.Provider>;
@@ -174,8 +270,13 @@ export function useCoachMark(): CoachMarkContextValue {
   return useContext(CoachMarkContext);
 }
 
-// True when the screen's registered card is open. The logo uses this for
-// aria-expanded and the "?" badge color.
+// True when the screen's registered card is open.
 export function isRegisteredCardOpen(ctx: CoachMarkContextValue): boolean {
   return ctx.registered !== null && ctx.openKey === ctx.registered.cardKey;
+}
+
+// True when the screen's card or its tour is open. The logo uses this for
+// aria-expanded and the "?" badge color.
+export function isCoachExpanded(ctx: CoachMarkContextValue): boolean {
+  return isRegisteredCardOpen(ctx) || (ctx.registered !== null && ctx.isTourOpen);
 }

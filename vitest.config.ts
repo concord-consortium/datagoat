@@ -23,5 +23,12 @@ export default defineConfig({
     globals: false,
     setupFiles: ["./src/test/setup.ts"],
     exclude: ["**/node_modules/**", "**/dist/**", "**/lib/**", "functions/**"],
+    server: {
+      deps: {
+        // The coachmarks library imports its own CSS file, which Node can't
+        // load. Let Vitest process the package, as it does the app's code.
+        inline: ["@concord-consortium/coachmarks"],
+      },
+    },
   },
 });

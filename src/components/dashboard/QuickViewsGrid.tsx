@@ -70,7 +70,8 @@ function demoSeries(metricId: string, real: QuickViewItem["series"]): QuickViewI
   return real.map((slot, i) => ({ date: slot.date, value: demo[i].value }));
 }
 
-function QuickViewCard({ item }: { item: QuickViewItem }) {
+// `tourTarget` marks the first card for the Dashboard's guided tour.
+function QuickViewCard({ item, tourTarget }: { item: QuickViewItem; tourTarget?: string }) {
   const config = getMetricChartConfig(item.id);
   const hasData = item.series.some((d) => d.value !== null);
   const average = hasData ? computeAverage(item.series, { nullsCountAsZero: config.nullsCountAsZero }) : undefined;
@@ -79,7 +80,11 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
   const Icon = item.Icon ?? CustomMetricIcon;
 
   return (
-    <Link to={`/log?metric=${encodeURIComponent(item.id)}`} className={css.qvCard}>
+    <Link
+      to={`/log?metric=${encodeURIComponent(item.id)}`}
+      className={css.qvCard}
+      data-tour={tourTarget}
+    >
       <span className={common.visuallyHidden}>
         {`${item.name}: ${average === undefined ? "" : `average ${value}, `}${trend.summary}`}
       </span>
@@ -110,7 +115,13 @@ export function QuickViewsGrid({ items }: { items: QuickViewItem[] }) {
       {items.length === 0 ? (
         <p className={css.qvEmpty}>Track metrics to see their trends here.</p>
       ) : (
-        items.map((item) => <QuickViewCard key={item.id} item={item} />)
+        items.map((item, i) => (
+          <QuickViewCard
+            key={item.id}
+            item={item}
+            tourTarget={i === 0 ? "dash-quick-view" : undefined}
+          />
+        ))
       )}
     </div>
   );

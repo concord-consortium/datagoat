@@ -120,6 +120,12 @@
      wordmark. */
   --font-body:    'Barlow', system-ui, -apple-system, sans-serif;
   --font-display: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
+
+  /* Fonts for the guided tour's cards (coachmarks DataGOAT theme). The
+     library's default z-index (10001) already sits above every app layer
+     (the highest is the skip link, 1000), so it isn't set here. */
+  --coachmarks-font-body: var(--font-body);
+  --coachmarks-font-display: var(--font-display);
 }
 
 *,

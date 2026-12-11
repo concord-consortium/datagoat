@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { Link, MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
@@ -293,6 +293,21 @@ describe("guided tours", () => {
     expect(fake.engines).toHaveLength(0);
     expect(card()).not.toBeNull();
     expect(getPausedTour("u1", "dashboard")).toBeNull();
+  });
+
+  it("keeps the card and changes nothing when the steps go away while the card collapses", async () => {
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query: string) => ({ matches: false, media: query }) as MediaQueryList,
+    );
+    render(tree());
+    await userEvent.click(more());
+    await userEvent.click(screen.getByRole("button", { name: "hide all" }));
+    fireEvent.transitionEnd(card()!, { propertyName: "max-height" });
+    expect(fake.engines).toHaveLength(0);
+    expect(card()?.style.maxHeight).toBe("");
+    expect(main().style.overflow).toBe("");
+    expect(screen.getByTestId("overlay").textContent).toBe("closed");
+    expect(logo().getAttribute("aria-expanded")).toBe("true");
   });
 
   it("Back on step 1 reopens the card and focuses 'More'", async () => {

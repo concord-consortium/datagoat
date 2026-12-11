@@ -179,7 +179,8 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
       if (!card) return false;
       const steps = resolveTourSteps(card.screen, { firstVisit: firstVisitRef.current });
       const index = fromStepId ? findResumeIndex(card.screen, steps, fromStepId) : 0;
-      if (index < 0) return false;
+      // Nothing on screen: change nothing, so the card can come back.
+      if (steps.length === 0 || index < 0) return false;
       // Hidden, not closed: the opening rule still applies on the next visit.
       setOpenKey(null);
       tourCardKeyRef.current = card.cardKey;

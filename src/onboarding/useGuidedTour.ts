@@ -51,6 +51,12 @@ export function tourEngineOptions(main: HTMLElement | null): EngineOptions {
 // - back: Back on the first step.
 export type TourEnding = "finished" | "paused" | "left" | "back";
 
+export interface TourStartOptions {
+  // Fade the first step in and rise it into place. Used when the tour starts
+  // from the card's "More" button, not when a paused tour resumes.
+  entrance?: boolean;
+}
+
 export interface TourEndHandler {
   // `stepId` is the data-tour id of the step that was showing.
   (ending: TourEnding, stepId: string): void;
@@ -67,7 +73,12 @@ export function useGuidedTour() {
   const [isOpen, setIsOpen] = useState(false);
 
   const start = useCallback(
-    (steps: ResolvedTourStep[], startIndex: number, onEnd: TourEndHandler) => {
+    (
+      steps: ResolvedTourStep[],
+      startIndex: number,
+      onEnd: TourEndHandler,
+      { entrance = false }: TourStartOptions = {},
+    ) => {
       tourRef.current?.end("left");
       const main = scrollArea();
       // The tour does the scrolling while it is open.
@@ -79,6 +90,7 @@ export function useGuidedTour() {
 
       const engine = createCoachmarksEngine({
         ...tourEngineOptions(main),
+        entrance,
         onHighlightStarted: (_el, _step, { state }) => {
           current = state.activeIndex;
         },

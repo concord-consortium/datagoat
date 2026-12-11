@@ -214,6 +214,15 @@ describe("guided tours", () => {
     );
   });
 
+  it("fades the tour in when it starts from 'More', but not when it resumes", async () => {
+    const e = await startFromMore();
+    expect(e.args.entrance).toBe(true);
+    act(() => e.show(1));
+    act(() => e.cancel());
+    await userEvent.click(logo());
+    expect(engine().args.entrance).toBe(false);
+  });
+
   it("cancels the tour's scroll before <main> can scroll again", async () => {
     const e = await startFromMore();
     const overflowAtCancel: string[] = [];

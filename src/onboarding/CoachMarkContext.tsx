@@ -183,7 +183,7 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
       // Hidden, not closed: the opening rule still applies on the next visit.
       setOpenKey(null);
       tourCardKeyRef.current = card.cardKey;
-      startGuidedTour(steps, index, (ending: TourEnding, stepId: string) => {
+      const onEnd = (ending: TourEnding, stepId: string) => {
         tourCardKeyRef.current = null;
         const currentUid = uidRef.current;
         if (ending === "paused" || ending === "left") {
@@ -198,7 +198,9 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
           // the tour can be found again.
           logoButtonRef.current?.focus();
         }
-      });
+      };
+      // A tour started from "More" fades in; a resumed one just appears.
+      startGuidedTour(steps, index, onEnd, { entrance: !fromStepId });
       return true;
     },
     [startGuidedTour, reopenCardAfterTour],

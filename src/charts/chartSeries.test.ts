@@ -440,7 +440,7 @@ describe("goalAttainment", () => {
 describe("describeGoalAttainment", () => {
   const config = { formatValue: (v: number) => `${v}`, unit: "kg", avgDecimals: 1 };
   it("states the goal and the percentage", () => {
-    expect(describeGoalAttainment(config, days(70, 60), 65)).toBe("Goal 65 kg achieved on 50% of logged days.");
+    expect(describeGoalAttainment(config, days(70, 60), 65)).toBe("Goal of 65 kg achieved 50% of days this period.");
   });
   it("states the empty cases", () => {
     expect(describeGoalAttainment(config, days(70), undefined)).toBe("No goal set.");

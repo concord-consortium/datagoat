@@ -529,7 +529,7 @@ describe("graph type", () => {
     const { container } = render(
       <Card tracked={trackedOf("health", ["leanMass"])} healthEntries={[]} performanceEntries={[]} competitionEntries={[]} />,
     );
-    expect(container.querySelector("desc")!.textContent).toMatch(/No entries\.|achieved on/);
+    expect(container.querySelector("desc")!.textContent).toMatch(/No entries\.|achieved \d+% of days this period\./);
   });
 
   it("does not save when the pressed type is picked again", async () => {

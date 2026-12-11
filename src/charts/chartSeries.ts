@@ -113,7 +113,7 @@ export function describeGoalAttainment(
   const a = goalAttainment(data, goalRaw, config);
   if (a.status === "noGoal") return "No goal set.";
   if (a.status === "noEntries") return "No entries.";
-  return `Goal ${formatConfigValue(config, a.goalRaw)} achieved on ${a.percent}% of logged days.`;
+  return `Goal of ${formatConfigValue(config, a.goalRaw)} achieved ${a.percent}% of days this period.`;
 }
 
 export function describeHeroGoal(metricId: string): string | null {

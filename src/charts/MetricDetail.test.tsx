@@ -274,7 +274,7 @@ describe("MetricDetail - schedule display", () => {
     setMetricOverrides({ leanMass: { chartType: "donut" } });
     renderAt("/health/leanMass", "health");
     const desc = document.querySelector("svg desc")!.textContent!;
-    expect(desc).toMatch(/No entries\.|achieved on \d+% of logged days\./);
+    expect(desc).toMatch(/No entries\.|achieved \d+% of days this period\./);
     expect(document.querySelector('circle[class*="donutTrack"]')).toBeTruthy();
   });
 

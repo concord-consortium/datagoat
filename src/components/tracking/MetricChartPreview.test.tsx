@@ -229,6 +229,6 @@ describe("MetricChartPreview", () => {
       />,
     );
     const desc = document.querySelector("svg desc")!.textContent!;
-    expect(desc).toMatch(/^Sample data\. Goal 65 kg achieved on \d+% of logged days\.$/);
+    expect(desc).toMatch(/^Sample data\. Goal of 65 kg achieved \d+% of days this period\.$/);
   });
 });

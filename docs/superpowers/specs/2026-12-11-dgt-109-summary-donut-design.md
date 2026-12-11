@@ -87,7 +87,7 @@ For a metric whose type is donut:
 
 ### Accessibility
 
-The donut's description: "<name> <range phrase>. Goal <value> achieved on <nn>% of logged days." When empty: "No entries <range phrase>." or "No goal set." The ring and labels are `aria-hidden` within the SVG, as the bars are. The data table toggle stays and still lists the daily values.
+The donut's description: "<name> <range phrase>. Goal of <value> achieved <nn>% of days this period." (the same words as the label box) When empty: "No entries <range phrase>." or "No goal set." The ring and labels are `aria-hidden` within the SVG, as the bars are. The data table toggle stays and still lists the daily values.
 
 ## Testing
 

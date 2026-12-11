@@ -87,9 +87,9 @@ export type GoalAttainment =
 export function goalAttainment(
   data: Array<{ value: number | null }>,
   goalRaw: number | undefined,
-  config: Pick<MetricChartConfig, "lowerIsBetter" | "nullsCountAsZero" | "scaleKind">,
+  config: Pick<MetricChartConfig, "lowerIsBetter" | "nullsCountAsZero" | "isYesNo">,
 ): GoalAttainment {
-  const goal = goalRaw ?? (config.scaleKind === "yesNo" ? 1 : undefined);
+  const goal = goalRaw ?? (config.isYesNo ? 1 : undefined);
   if (goal === undefined) return { status: "noGoal" };
   const values = data
     .map((d) => d.value ?? (config.nullsCountAsZero ? 0 : null))

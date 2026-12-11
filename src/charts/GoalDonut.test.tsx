@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
-import { GoalDonut, GoalBar, metClass } from "./GoalDonut";
+import { GoalDonut, GoalBar } from "./GoalDonut";
 import { getMetricChartConfig } from "./metricChartConfig";
 
 const days = (...v: Array<number | null>) => v.map((value, i) => ({ date: `2026-01-0${i + 1}`, value }));
@@ -22,14 +22,14 @@ describe("GoalDonut", () => {
     const arc = container.querySelector('circle[class*="donutMet"]')!;
     const [len] = arc.getAttribute("stroke-dasharray")!.split(" ").map(Number);
     expect(len).toBeCloseTo(C * 0.75, 1);
-    expect(arc.getAttribute("class")).not.toMatch(/donutMetScale/);
     expect(container.querySelector('text[class*="donutValue"]')!.textContent).toBe("75%");
     const box = [...container.querySelectorAll('text[class*="goalBadgeText"]')].map((t) => t.textContent);
     expect(box).toEqual(["Goal 65 kg Achieved", "75% of days"]);
   });
-  it("uses the goal color for scales", () => {
+  it("uses the bar chart's green for scales too, label included", () => {
     const { container } = donut({ data: days(4, 5), goalRaw: 4, config: getMetricChartConfig("mood") });
-    expect(container.querySelector('circle[class*="donutMetScale"]')).toBeTruthy();
+    expect(container.querySelector('circle[class*="donutMet"]')).toBeTruthy();
+    expect(container.querySelector('g[class*="donutLabel"]')).toBeTruthy();
   });
   it("draws only the track at 0%", () => {
     const { container } = donut({ data: days(10, 20), goalRaw: 65 });
@@ -47,10 +47,8 @@ describe("GoalDonut", () => {
 
 describe("GoalBar", () => {
   it("fills to the percentage", () => {
-    const { container } = render(<GoalBar percent={40} met={metClass(getMetricChartConfig("leanMass"))} />);
+    const { container } = render(<GoalBar percent={40} />);
     const fill = container.querySelector('rect[class*="goalBarFill"]')!;
     expect(fill.getAttribute("width")).toBe("60");
-    expect(fill.getAttribute("class")).toMatch(/donutMet/);
-    expect(fill.getAttribute("class")).not.toMatch(/donutMetScale/);
   });
 });

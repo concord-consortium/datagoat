@@ -40,7 +40,7 @@ The dashboard shows each metric only as daily bars. An athlete who wants to know
 - **Built-in choice:** `chartType` is added to `MetricOverride` (`users/{uid}/metricOverrides/{metricId}`) and to `MetricOverrideFields`, so the existing overlay merges it into `getMetricChartConfig`. `MetricOverridePatch` gains `chartType?: "bar" | "donut" | null`. As with the schedule, choosing the metric's default clears the stored value (`null`, so `deleteField`), which keeps the metric following its default if that default changes later.
 - **Custom choice:** `chartType?: "bar" | "donut"` on `CustomMetricDef`, copied by `customDefToChartConfig`. Absent means bar.
 - Readers accept only the known values; anything else falls back to the base config.
-- `MetricChartConfig` also gains `scaleKind?: "scale" | "yesNo"` (absent means numeric), which the donut needs for its color and for the implied Y/N goal. Built-ins set it in their config entries (hydration, mood, perceived exertion and perceived fatigue are scales; winning percentage is Y/N-like, win = 1). Customs derive it from the definition: an ordinal with the canonical Y/N levels is `"yesNo"`, any other ordinal is `"scale"`.
+- `MetricChartConfig` also gains `isYesNo?: boolean`, for the implied Y/N goal (Yes = 1). Winning percentage sets it (win = 1); customs set it when an ordinal has the canonical Y/N levels.
 - Firestore rules: no change. The `users/{uid}/**` rule checks ownership only.
 
 Every chart call site already resolves `chartType` through `getMetricChartConfig`, so no new props are threaded through.
@@ -60,9 +60,9 @@ A shared helper computes the percentage, reusing the meets-goal rule that `Bars`
 A new `GoalDonut` chart component, drawn by `MetricChart` when the type is `"donut"`, inside the same SVG, title and description as the bars.
 
 - The ring is centred in the plot area. The met arc starts at 12 o'clock and runs clockwise.
-- **Met arc color:** `--above-goal` green for numeric and Y/N metrics, and the goal-badge yellow (`#E8E29A`) for scale metrics.
+- **Met arc color:** `--above-goal`, the bar chart's green, for every metric, scales included.
 - **Remainder:** left unfilled: only the ring's inner and outer edges are drawn, in the border color, so the card shows through. The quick-view bar's empty part is an outline the same way.
-- **Labels:** the percentage in large display type in the centre, and above the ring one outlined box (the bar chart's goal-badge look) with two lines: "Goal <value> Achieved" and "<nn>% of days".
+- **Labels:** the percentage in large display type in the centre, and above the ring one outlined box, in the same green, with two lines: "Goal <value> Achieved" and "<nn>% of days".
 - **Empty states:** with no counted entries the ring is empty and the box's second line reads "No entries". With no goal the box holds the single line "No goal set".
 - The average badge, hero line and today-ghost are not drawn on the donut.
 

@@ -479,20 +479,18 @@ describe("chart kind and scale kind", () => {
     const numeric = { ...base, primitive: "numeric" as const, inputType: "numeric" as const, goalRaw: 5, yTopRaw: 10, yBottomRaw: 0 };
     expect(customDefToChartConfig(numeric).chartType).toBe("bar");
     expect(customDefToChartConfig({ ...numeric, chartType: "donut" }).chartType).toBe("donut");
-    expect(customDefToChartConfig(numeric).scaleKind).toBeUndefined();
+    expect(customDefToChartConfig(numeric).isYesNo).toBeUndefined();
   });
-  it("marks Y/N and other scale customs", () => {
+  it("marks Y/N customs only", () => {
     const yn = { ...base, primitive: "ordinal" as const, inputType: "radio" as const,
       levels: [{ label: "No", value: 0 }, { label: "Yes", value: 1 }] };
     const scale = { ...yn, levels: [{ label: "Low", value: 1 }, { label: "Mid", value: 2 }, { label: "High", value: 3 }] };
-    expect(customDefToChartConfig(yn).scaleKind).toBe("yesNo");
-    expect(customDefToChartConfig(scale).scaleKind).toBe("scale");
+    expect(customDefToChartConfig(yn).isYesNo).toBe(true);
+    expect(customDefToChartConfig(scale).isYesNo).toBeUndefined();
   });
-  it("marks the built-in scales", () => {
-    expect(getMetricChartConfig("mood").scaleKind).toBe("scale");
-    expect(getMetricChartConfig("hydration").scaleKind).toBe("scale");
-    expect(getMetricChartConfig("winningPercentage").scaleKind).toBe("yesNo");
-    expect(getMetricChartConfig("leanMass").scaleKind).toBeUndefined();
+  it("marks winning percentage as the built-in Y/N metric", () => {
+    expect(getMetricChartConfig("winningPercentage").isYesNo).toBe(true);
+    expect(getMetricChartConfig("mood").isYesNo).toBeUndefined();
   });
   it("lets an override switch a built-in to donut", () => {
     setMetricOverrides({ leanMass: { chartType: "donut" } });

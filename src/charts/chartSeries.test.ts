@@ -429,7 +429,7 @@ describe("goalAttainment", () => {
     expect(goalAttainment(days(100, null), 80, { nullsCountAsZero: true })).toMatchObject({ met: 1, total: 2, percent: 50 });
   });
   it("takes Yes as the goal for a Y/N metric with none stored", () => {
-    expect(goalAttainment(days(1, 0, 1, 1), undefined, { scaleKind: "yesNo" })).toMatchObject({ goalRaw: 1, percent: 75 });
+    expect(goalAttainment(days(1, 0, 1, 1), undefined, { isYesNo: true })).toMatchObject({ goalRaw: 1, percent: 75 });
   });
   it("reports no goal and no entries", () => {
     expect(goalAttainment(days(5), undefined, {})).toEqual({ status: "noGoal" });

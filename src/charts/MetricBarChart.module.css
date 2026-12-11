@@ -85,17 +85,18 @@
   stroke-width: 1;
 }
 
-.donutMet,
-.donutMetScale {
-  fill: none;
-}
-
 .donutMet {
+  fill: none;
   stroke: var(--above-goal);
 }
 
-.donutMetScale {
-  stroke: #E8E29A;
+/* The donut's label box takes the bar chart's green, not the goal yellow. */
+.donutLabel .goalBadgeRect {
+  stroke: var(--above-goal);
+}
+
+.donutLabel .goalBadgeText {
+  fill: var(--above-goal);
 }
 
 .donutValue {
@@ -120,10 +121,6 @@
   vector-effect: non-scaling-stroke;
 }
 
-.goalBarFill.donutMet {
+.goalBarFill {
   fill: var(--above-goal);
-}
-
-.goalBarFill.donutMetScale {
-  fill: #E8E29A;
 }

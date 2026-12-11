@@ -20,10 +20,6 @@ const RING_BOTTOM_GAP = 3;
 const BADGE_CHAR_W = 7;
 const BADGE_PAD_X = 10;
 
-export function metClass(config: Pick<MetricChartConfig, "scaleKind">): string {
-  return config.scaleKind === "scale" ? css.donutMetScale : css.donutMet;
-}
-
 export function GoalDonut({ data, goalRaw, config, width, height }: GoalDonutProps) {
   const a = goalAttainment(data, goalRaw, config);
   const cx = width / 2;
@@ -47,7 +43,7 @@ export function GoalDonut({ data, goalRaw, config, width, height }: GoalDonutPro
       <circle className={css.donutTrack} cx={cx} cy={cy} r={RING_R - RING_W / 2} />
       {percent > 0 && (
         <circle
-          className={metClass(config)}
+          className={css.donutMet}
           cx={cx}
           cy={cy}
           r={RING_R}
@@ -56,7 +52,7 @@ export function GoalDonut({ data, goalRaw, config, width, height }: GoalDonutPro
           transform={`rotate(-90 ${cx} ${cy})`}
         />
       )}
-      <g className={css.goalBadge}>
+      <g className={clsx(css.goalBadge, css.donutLabel)}>
         <rect className={css.goalBadgeRect} x={cx - boxW / 2} y={2} width={boxW} height={boxH} rx={4} />
         {lines.map((line, i) => (
           <text
@@ -82,12 +78,12 @@ const BAR_H = 30;
 const TRACK_H = 8;
 
 // The quick-view card's stand-in for the donut: a flat bar filled to the percentage.
-export function GoalBar({ percent, met }: { percent: number; met: string }) {
+export function GoalBar({ percent }: { percent: number }) {
   const y = (BAR_H - TRACK_H) / 2;
   return (
     <svg viewBox={`0 0 ${BAR_W} ${BAR_H}`} preserveAspectRatio="none" aria-hidden="true" className={css.goalBar}>
       <rect className={css.goalBarTrack} x={0} y={y} width={BAR_W} height={TRACK_H} rx={TRACK_H / 2} />
-      <rect className={clsx(css.goalBarFill, met)} x={0} y={y} width={(BAR_W * percent) / 100} height={TRACK_H} rx={TRACK_H / 2} />
+      <rect className={css.goalBarFill} x={0} y={y} width={(BAR_W * percent) / 100} height={TRACK_H} rx={TRACK_H / 2} />
     </svg>
   );
 }

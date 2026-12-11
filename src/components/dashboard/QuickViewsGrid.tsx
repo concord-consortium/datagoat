@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import CustomMetricIcon from "@/icons/custom-metric.svg?react";
-import { GoalBar, metClass } from "../../charts/GoalDonut";
+import { GoalBar } from "../../charts/GoalDonut";
 import { MetricSparkline } from "../../charts/MetricSparkline";
 import {
   buildPeriodSeries,
@@ -103,7 +103,7 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
       <span className={css.qvVal} aria-hidden="true">{value}</span>
       <span className={css.qvSparkWrap}>
         {isDonut ? (
-          <GoalBar percent={percent ?? 0} met={metClass(config)} />
+          <GoalBar percent={percent ?? 0} />
         ) : (
           <MetricSparkline metricId={item.id} data={item.series} goalRaw={item.goalRaw} width={150} height={30} stretch />
         )}

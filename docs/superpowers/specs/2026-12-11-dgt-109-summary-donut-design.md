@@ -37,9 +37,10 @@ The dashboard shows each metric only as daily bars. An athlete who wants to know
 `MetricChartConfig.chartType` widens from `"bar" | "line"` to `"bar" | "line" | "donut"`.
 
 - **Built-in defaults:** the existing `chartType: "bar"` on each base config is the default. No metric changes value in this ticket.
-- **Built-in choice:** `chartType` is added to `MetricOverride` (`users/{uid}/metricOverrides/{metricId}`) and to `MetricOverrideFields`, so the existing overlay merges it into `getMetricChartConfig`. `MetricOverridePatch` gains `chartType?: "bar" | "donut"`. Choosing the metric's default still writes the value; there is no clearing path, and none is needed.
+- **Built-in choice:** `chartType` is added to `MetricOverride` (`users/{uid}/metricOverrides/{metricId}`) and to `MetricOverrideFields`, so the existing overlay merges it into `getMetricChartConfig`. `MetricOverridePatch` gains `chartType?: "bar" | "donut" | null`. As with the schedule, choosing the metric's default clears the stored value (`null`, so `deleteField`), which keeps the metric following its default if that default changes later.
 - **Custom choice:** `chartType?: "bar" | "donut"` on `CustomMetricDef`, copied by `customDefToChartConfig`. Absent means bar.
 - Readers accept only the known values; anything else falls back to the base config.
+- `MetricChartConfig` also gains `scaleKind?: "scale" | "yesNo"` (absent means numeric), which the donut needs for its color and for the implied Y/N goal. Built-ins set it in their config entries (hydration, mood, perceived exertion and perceived fatigue are scales; winning percentage is Y/N-like, win = 1). Customs derive it from the definition: an ordinal with the canonical Y/N levels is `"yesNo"`, any other ordinal is `"scale"`.
 - Firestore rules: no change. The `users/{uid}/**` rule checks ownership only.
 
 Every chart call site already resolves `chartType` through `getMetricChartConfig`, so no new props are threaded through.
@@ -51,7 +52,8 @@ A shared helper computes the percentage, reusing the meets-goal rule that `Bars`
 - Counts only entries with a value in the series. Days with no entry are left out.
 - Metrics with `nullsCountAsZero` (Availability) count a blank day as 0, as their average already does, so blank days count as missed.
 - Rounds to a whole percent.
-- Returns nothing when there are no counted entries or no goal.
+- Reports "no goal" when there is no goal, and "no entries" when nothing is counted.
+- Y/N metrics have no stored goal (the custom form greys Goal out), so their goal is taken as Yes (1).
 
 ### Donut
 
@@ -66,7 +68,7 @@ A new `GoalDonut` chart component, drawn by `MetricChart` when the type is `"don
 
 ### Dashboard controls
 
-- `TimeRangePicker` offers 7d, 2w, 30d and 3mo. `rangeForPeriod` maps monthly, yearly and irregular metrics to 3mo. The 6mo and 1y keys are removed from the picker; `TIME_RANGE_DAYS` keeps only the keys still in use.
+- `TimeRangePicker` offers 7d, 2w, 30d and 3mo. `rangeForPeriod` maps monthly, yearly and irregular metrics to 3mo. Only the picker loses 6mo and 1y: `TIME_RANGE_DAYS` keeps them, because the yearly quick-view series is built from the 1y span.
 - A new two-button toggle (bars icon, donut icon) sits to the right of the time picker, styled to match it, with `aria-pressed` and accessible names "Daily values" and "Average Goal Achievement".
 - Choosing a type saves it immediately: `saveOverride(metricId, { chartType })` for a built-in, `updateMetric(id, { chartType })` for a custom. Like the metric picker, the write is fire-and-forget; the overlay updates when the snapshot lands.
 - The bars icon and donut icon are new SVGs in `src/icons`, drawn to match the mockup.
@@ -97,6 +99,3 @@ The donut's description: "<name> <range phrase>. Goal <value> achieved on <nn>% 
 - **Forms:** both forms show the Graph choice preselected, update the preview, and save it.
 - **By hand on localhost:** the look of the donut, the toggle and the quick-view bar, which the user will tune after seeing them.
 
-## Risks
-
-- DGT-91 (hero goals) is not merged yet and touches the same forms, override context and custom-metric context. Whichever merges second resolves the conflicts; both add fields side by side, so they should be mechanical.

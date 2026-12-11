@@ -30,7 +30,7 @@
     "parity": "node tools/style-parity/run.mjs"
   },
   "dependencies": {
-    "@concord-consortium/coachmarks": "file:.yalc/@concord-consortium/coachmarks",
+    "@concord-consortium/coachmarks": "0.0.1-pre.14",
     "@concord-consortium/codap-plugin-api": "^0.1.9",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",

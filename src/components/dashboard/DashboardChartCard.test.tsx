@@ -359,7 +359,7 @@ describe("DashboardChartCard - metric pick and range", () => {
         competitionEntries={[]}
       />,
     );
-    expect(getActiveRange(container)).toBe("6mo");
+    expect(getActiveRange(container)).toBe("3mo");
   });
 
   it("saves only the metric when the dropdown changes", async () => {
@@ -426,7 +426,7 @@ describe("DashboardChartCard - metric pick and range", () => {
       />,
     );
     await user.selectOptions(getSelect(container), "leanMass");
-    expect(getActiveRange(container)).toBe("6mo");
+    expect(getActiveRange(container)).toBe("3mo");
     await user.selectOptions(getSelect(container), "hydration");
     expect(getActiveRange(container)).toBe("7d");
   });

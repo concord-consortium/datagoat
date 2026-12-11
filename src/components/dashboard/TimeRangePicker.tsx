@@ -3,7 +3,7 @@ import common from "../common.module.css";
 import css from "./TimeRangePicker.module.css";
 import type { TimeRangeKey } from "../../charts/timeRanges";
 
-const RANGES: TimeRangeKey[] = ["7d", "2w", "30d", "3mo", "6mo", "1y"];
+const RANGES: TimeRangeKey[] = ["7d", "2w", "30d", "3mo"];
 
 // Self-describing names for screen readers. Visible buttons keep the
 // short pill label ("7d") for space; a visually-hidden expansion is

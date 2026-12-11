@@ -12,7 +12,7 @@ export interface GoalDonutProps {
 }
 
 const RING_R = 52;
-const RING_W = 14;
+const RING_W = 18;
 const BADGE_H = 22;
 const BADGE_CHAR_W = 7;
 const BADGE_PAD_X = 10;
@@ -42,6 +42,7 @@ export function GoalDonut({ data, goalRaw, config, width, height }: GoalDonutPro
           cx={cx}
           cy={cy}
           r={RING_R}
+          strokeWidth={RING_W}
           strokeDasharray={`${(circumference * percent) / 100} ${circumference}`}
           transform={`rotate(-90 ${cx} ${cy})`}
         />

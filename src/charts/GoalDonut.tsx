@@ -13,10 +13,9 @@ export interface GoalDonutProps {
 
 const RING_R = 52;
 const BADGE_H = 22;
-const BADGE_CHAR_W = 8;
+const BADGE_CHAR_W = 7;
 const BADGE_PAD_X = 10;
 
-// The met color: green, or the goal color for a scale.
 export function metClass(config: Pick<MetricChartConfig, "scaleKind">): string {
   return config.scaleKind === "scale" ? css.donutMetScale : css.donutMet;
 }
@@ -45,13 +44,13 @@ export function GoalDonut({ data, goalRaw, config, width, height }: GoalDonutPro
         />
       )}
       {badge && (
-        <g>
+        <g className={css.goalBadge}>
           <rect className={css.goalBadgeRect} x={cx - badgeW / 2} y={2} width={badgeW} height={BADGE_H} rx={4} />
           <text className={css.goalBadgeText} x={cx} y={2 + BADGE_H - 6} textAnchor="middle">{badge}</text>
         </g>
       )}
       <text className={css.donutValue} x={cx} y={cy + 11} textAnchor="middle">
-        {a.status === "ok" ? `${a.percent}%` : "-"}
+        {a.status === "ok" ? `${a.percent}%` : "—"}
       </text>
       <text className={css.donutCaption} x={cx} y={height - 4} textAnchor="middle">{caption}</text>
     </g>

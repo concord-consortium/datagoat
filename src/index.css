@@ -97,6 +97,8 @@
      days; below-goal renders muted green for "missed goal" days. */
   --above-goal: #2ECC52;
   --below-goal: #4A7A5B;
+  /* The donut's "not met" ring: near-black, outlined so it shows on the dark card. */
+  --donut-track: #05070A;
   --hero-goal: #FF9F43;
 
   /* Motion duration tokens */

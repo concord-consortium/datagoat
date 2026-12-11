@@ -78,3 +78,55 @@
   fill: var(--hero-goal);
   font-size: 11px;
 }
+
+.donutTrack {
+  fill: none;
+  stroke: var(--donut-track);
+  stroke-width: 14;
+  filter: drop-shadow(0 0 0.5px var(--border));
+}
+
+.donutMet,
+.donutMetScale {
+  fill: none;
+  stroke-width: 14;
+}
+
+.donutMet {
+  stroke: var(--above-goal);
+}
+
+.donutMetScale {
+  stroke: #E8E29A;
+}
+
+.donutValue {
+  fill: var(--text);
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 800;
+}
+
+.donutCaption {
+  fill: var(--subtext);
+  font-family: var(--font-display);
+  font-size: 13px;
+}
+
+.goalBar {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.goalBarTrack {
+  fill: var(--donut-track);
+}
+
+.goalBarFill.donutMet {
+  fill: var(--above-goal);
+}
+
+.goalBarFill.donutMetScale {
+  fill: #E8E29A;
+}

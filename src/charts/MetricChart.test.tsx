@@ -137,4 +137,11 @@ describe("MetricChart — hideDataTable", () => {
     expect(screen.queryByRole("button", { name: /show data/i })).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
   });
+  it("renders a GoalDonut for type='donut'", () => {
+    const { container } = render(
+      <MetricChart type="donut" metricId="leanMass" data={[{ date: "2026-05-06", value: 70 }]} goalLine={65} title="Lean Mass" description="d" />,
+    );
+    expect(container.querySelector('circle[class*="donutTrack"]')).toBeTruthy();
+    expect(container.querySelector('rect[class*="barAtOrAboveGoal"]')).toBeNull();
+  });
 });

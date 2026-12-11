@@ -8,6 +8,8 @@ import {
   getMetricOverride,
   setMetricOverrides,
   setCustomChartConfigs,
+  parseChartKind,
+  meetsGoal,
 } from "./metricChartConfig";
 import { formatMetricValue } from "./chartSeries";
 import type { CustomMetricDef } from "../types/customMetrics";
@@ -445,5 +447,56 @@ describe("customDefToChartConfig hero", () => {
   it("drops a non-finite hero value", () => {
     const c = customDefToChartConfig(customDef({ heroName: "Lamar", heroGoalRaw: NaN }));
     expect(c.heroGoalRaw).toBeUndefined();
+  });
+});
+
+describe("parseChartKind", () => {
+  it("accepts bar and donut and rejects anything else", () => {
+    expect(parseChartKind("bar")).toBe("bar");
+    expect(parseChartKind("donut")).toBe("donut");
+    expect(parseChartKind("line")).toBeUndefined();
+    expect(parseChartKind(3)).toBeUndefined();
+  });
+});
+
+describe("meetsGoal", () => {
+  it("meets at or above the goal by default", () => {
+    expect(meetsGoal(5, 5, {})).toBe(true);
+    expect(meetsGoal(4, 5, {})).toBe(false);
+  });
+  it("meets at or below the goal when lower is better", () => {
+    expect(meetsGoal(4.3, 4.5, { lowerIsBetter: true })).toBe(true);
+    expect(meetsGoal(4.6, 4.5, { lowerIsBetter: true })).toBe(false);
+  });
+});
+
+describe("chart kind and scale kind", () => {
+  const base = {
+    id: "c_1", ownerId: "u", name: "X", metricType: "health" as const,
+    referenceUrl: "", createdAt: 0, updatedAt: 0,
+  };
+  it("carries a custom metric's chart type, defaulting to bar", () => {
+    const numeric = { ...base, primitive: "numeric" as const, inputType: "numeric" as const, goalRaw: 5, yTopRaw: 10, yBottomRaw: 0 };
+    expect(customDefToChartConfig(numeric).chartType).toBe("bar");
+    expect(customDefToChartConfig({ ...numeric, chartType: "donut" }).chartType).toBe("donut");
+    expect(customDefToChartConfig(numeric).scaleKind).toBeUndefined();
+  });
+  it("marks Y/N and other scale customs", () => {
+    const yn = { ...base, primitive: "ordinal" as const, inputType: "radio" as const,
+      levels: [{ label: "No", value: 0 }, { label: "Yes", value: 1 }] };
+    const scale = { ...yn, levels: [{ label: "Low", value: 1 }, { label: "Mid", value: 2 }, { label: "High", value: 3 }] };
+    expect(customDefToChartConfig(yn).scaleKind).toBe("yesNo");
+    expect(customDefToChartConfig(scale).scaleKind).toBe("scale");
+  });
+  it("marks the built-in scales", () => {
+    expect(getMetricChartConfig("mood").scaleKind).toBe("scale");
+    expect(getMetricChartConfig("hydration").scaleKind).toBe("scale");
+    expect(getMetricChartConfig("winningPercentage").scaleKind).toBe("yesNo");
+    expect(getMetricChartConfig("leanMass").scaleKind).toBeUndefined();
+  });
+  it("lets an override switch a built-in to donut", () => {
+    setMetricOverrides({ leanMass: { chartType: "donut" } });
+    expect(getMetricChartConfig("leanMass").chartType).toBe("donut");
+    setMetricOverrides({});
   });
 });

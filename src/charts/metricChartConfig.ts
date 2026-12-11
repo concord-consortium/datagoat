@@ -14,9 +14,25 @@ import { useSyncExternalStore } from "react";
 import { randomFloat, randomInt } from "./randomValues";
 import { formatDecimalToTime, resolveTimeLayout, type TimeLayout } from "../utils/timeValue";
 import type { CustomMetricDef, CustomMetricLevel } from "../types/customMetrics";
+import { isYesNoLevels } from "../metrics/yesNo";
+
+// The graph types a user can pick for a metric.
+export type ChartKind = "bar" | "donut";
+
+export function parseChartKind(raw: unknown): ChartKind | undefined {
+  return raw === "bar" || raw === "donut" ? raw : undefined;
+}
+
+export function meetsGoal(
+  value: number,
+  goalRaw: number,
+  config: Pick<MetricChartConfig, "lowerIsBetter">,
+): boolean {
+  return config.lowerIsBetter ? value <= goalRaw : value >= goalRaw;
+}
 
 export interface MetricChartConfig {
-  chartType: "bar" | "line";
+  chartType: "bar" | "line" | "donut";
   yTopRaw: number;
   yBottomRaw: number;
   // When true, the "top of plot" corresponds to yTopRaw being numerically
@@ -30,6 +46,9 @@ export interface MetricChartConfig {
   // charted 4..15 with the goal line sitting low), so the two are
   // separate flags rather than one overloaded one.
   lowerIsBetter?: boolean;
+  // Absent for numeric metrics. The donut colors scales with the goal
+  // color, and treats Yes (1) as a Y/N metric's goal when none is stored.
+  scaleKind?: "scale" | "yesNo";
   // Static goal value in raw units. Profile-keyed metrics omit this and
   // resolve via PROFILE_CHART_GOALS instead.
   goalRaw?: number;
@@ -78,11 +97,8 @@ export interface MetricChartConfig {
 // user-editable fields; everything else (formatValue, inverted,
 // random, unit, ...) is inherited from the metric's base config.
 export type MetricOverrideFields = Partial<
-  Pick<
-    MetricChartConfig,
-    "goalRaw" | "yTopRaw" | "yBottomRaw" | "heroName" | "heroGoalRaw"
-  >
->;
+  Pick<MetricChartConfig, "goalRaw" | "yTopRaw" | "yBottomRaw" | "heroName" | "heroGoalRaw">
+> & { chartType?: ChartKind };
 
 const fmtRaw = (v: number) => `${v}`;
 const fmtPct = (v: number) => `${v}%`;
@@ -94,6 +110,7 @@ function timeFormatValue(layout: TimeLayout, secondsDecimals: number) {
 // Health metrics
 const HYDRATION: MetricChartConfig = {
   chartType: "bar",
+  scaleKind: "scale",
   yTopRaw: 1,
   yBottomRaw: 8,
   inverted: true,
@@ -167,6 +184,7 @@ const AVAILABILITY: MetricChartConfig = {
 
 const MOOD: MetricChartConfig = {
   chartType: "bar",
+  scaleKind: "scale",
   yTopRaw: 5,
   yBottomRaw: 1,
   goalRaw: 4,
@@ -180,6 +198,7 @@ const MOOD: MetricChartConfig = {
 // max effort looked like 0. No goal line: neither is content-defined.
 const PERCEIVED_EXERTION: MetricChartConfig = {
   chartType: "bar",
+  scaleKind: "scale",
   yTopRaw: 10,
   yBottomRaw: 0,
   formatValue: fmtRaw,
@@ -187,6 +206,7 @@ const PERCEIVED_EXERTION: MetricChartConfig = {
 };
 const PERCEIVED_FATIGUE: MetricChartConfig = {
   chartType: "bar",
+  scaleKind: "scale",
   yTopRaw: 10,
   yBottomRaw: 0,
   formatValue: fmtRaw,
@@ -227,6 +247,7 @@ function competitionConfig(
 // shows the overall percentage.
 const WINNING_PERCENTAGE: MetricChartConfig = {
   chartType: "bar",
+  scaleKind: "yesNo",
   yTopRaw: 1,
   yBottomRaw: 0,
   formatValue: (v) => (v === 1 ? "W" : v === 0 ? "L" : `${v}`),
@@ -513,8 +534,15 @@ export function customDefToChartConfig(
   // their decimals ("0.7", "0.583" → "0.6").
   const formatNumber = (v: number): string =>
     String(Number(v.toFixed(decimals)));
+  const scaleKind =
+    def.primitive === "numeric"
+      ? undefined
+      : isYesNoLevels(def.levels)
+        ? "yesNo"
+        : "scale";
   return {
-    chartType: "bar",
+    chartType: def.chartType ?? "bar",
+    scaleKind,
     yTopRaw,
     yBottomRaw,
     goalRaw,

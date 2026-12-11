@@ -100,14 +100,19 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
         </span>
         <span className={css.qvName}>{item.name}</span>
       </span>
-      <span className={css.qvVal} aria-hidden="true">{value}</span>
-      <span className={css.qvSparkWrap}>
-        {isDonut ? (
+      {isDonut ? (
+        <span className={css.qvDonutRow}>
+          <span className={css.qvVal} aria-hidden="true">{value}</span>
           <MiniDonut percent={percent ?? 0} className={css.qvRing} />
-        ) : (
-          <MetricSparkline metricId={item.id} data={item.series} goalRaw={item.goalRaw} width={150} height={30} stretch />
-        )}
-      </span>
+        </span>
+      ) : (
+        <>
+          <span className={css.qvVal} aria-hidden="true">{value}</span>
+          <span className={css.qvSparkWrap}>
+            <MetricSparkline metricId={item.id} data={item.series} goalRaw={item.goalRaw} width={150} height={30} stretch />
+          </span>
+        </>
+      )}
       <span className={css.qvFoot} aria-hidden="true">
         <span className={css.qvCad}>{SCALE_LABEL[item.period]}</span>
         <TrendPill trend={trend} />

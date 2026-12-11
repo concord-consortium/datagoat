@@ -77,7 +77,7 @@ const MINI_SIZE = 30;
 const MINI_W = 6;
 const MINI_R = (MINI_SIZE - MINI_W) / 2 - 1;
 
-// The quick-view card's donut: the same ring at sparkline height, unlabelled.
+// The quick-view card's donut: the same ring, unlabelled, sized by CSS.
 export function MiniDonut({ percent, className }: { percent: number; className?: string }) {
   const c = MINI_SIZE / 2;
   const circumference = 2 * Math.PI * MINI_R;

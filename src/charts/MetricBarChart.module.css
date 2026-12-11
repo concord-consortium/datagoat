@@ -83,6 +83,7 @@
   fill: none;
   stroke: var(--border);
   stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }
 
 .donutMet {

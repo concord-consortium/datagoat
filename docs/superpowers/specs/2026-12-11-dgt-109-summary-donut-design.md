@@ -77,7 +77,7 @@ A new `GoalDonut` chart component, drawn by `MetricChart` when the type is `"don
 
 For a metric whose type is donut:
 - The large value shows the goal-met percentage instead of the average.
-- A small donut (30px across, the same green arc and unfilled outline, no labels), centred in the sparkline's slot, replaces the sparkline, so the card keeps the same format as the main graph.
+- A donut (the same green arc and unfilled outline, no labels) replaces the sparkline, so the card keeps the main graph's format. The value and the ring sit side by side in the space the value and sparkline stack into on other cards, so every card stays the same height; the ring is about 62px across, with its left edge a third of the way across the card.
 - The percentage is over the card's usual series (the last 7 periods).
 - The cadence label and trend pill stay. The hidden summary reads "<name>: goal met on <nn>% of days, <trend>".
 

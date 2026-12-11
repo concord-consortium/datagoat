@@ -454,7 +454,7 @@ describe("MetricDetail - Category", () => {
 });
 
 describe("MetricDetail coach card", () => {
-  it("uses one card for every metric: open stays open, closed stays closed", async () => {
+  it("opens the card on its own on the first metric only, on a first visit", async () => {
     sessionStorage.clear();
     const savedLoadState = userMock.loadState;
     // Tracking setup unfinished, so this session is a first visit.
@@ -476,7 +476,6 @@ describe("MetricDetail coach card", () => {
                   <>
                     <MetricDetail type="health" />
                     <Link to="/health/hydration">next metric</Link>
-                    <Link to="/health/leanMass">first metric</Link>
                   </>
                 }
               />
@@ -486,12 +485,8 @@ describe("MetricDetail coach card", () => {
       );
       const card = () => screen.queryByRole("region", { name: "About This Metric" });
       expect(card()).not.toBeNull();
-      // Not closed yet, so it still shows on the next metric.
+      // Not closed, but it still doesn't open on its own on the next metric.
       await userEvent.click(screen.getByRole("link", { name: "next metric" }));
-      expect(card()).not.toBeNull();
-      // Closed on one metric, so it stays closed on the others.
-      await userEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));
-      await userEvent.click(screen.getByRole("link", { name: "first metric" }));
       expect(card()).toBeNull();
     } finally {
       userMock.loadState = savedLoadState;

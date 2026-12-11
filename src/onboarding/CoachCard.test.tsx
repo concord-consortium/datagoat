@@ -105,6 +105,7 @@ describe("CoachCard", () => {
       cardKey: "dashboard",
       screen: "dashboard",
       domId: "coach-card-dashboard",
+      instance: expect.any(Object),
     });
   });
 });

@@ -6,7 +6,7 @@
 // snapshot resolves. Both paths were added in commits 65028ce and
 // f6600b8 and aren't covered by the in-place chart-engine tests.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, type RenderOptions } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
@@ -251,6 +251,8 @@ describe("MetricDetail — custom-metric handling", () => {
 });
 
 describe("MetricDetail - schedule display", () => {
+  afterEach(() => setMetricOverrides({}));
+
   beforeEach(() => {
     metricOverridesMock.getOverride.mockReturnValue(undefined);
   });
@@ -274,7 +276,6 @@ describe("MetricDetail - schedule display", () => {
     const desc = document.querySelector("svg desc")!.textContent!;
     expect(desc).toMatch(/No entries\.|achieved on \d+% of logged days\./);
     expect(document.querySelector('circle[class*="donutTrack"]')).toBeTruthy();
-    setMetricOverrides({});
   });
 
   it("omits the redundant Schedule line for a built-in already described by When Collected", () => {

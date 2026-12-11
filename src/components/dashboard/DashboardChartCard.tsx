@@ -115,11 +115,9 @@ export function DashboardChartCard({
   const goalLine = lookupGoalLine(metric.id, profileKey);
   const trend = describeTrend(series, config, rangeDescriptionPhrase(range));
 
-  // Compose the chart description for SR users — includes goal and
-  // average context that the visual chart conveys.
   const chartKind: ChartKind = config.chartType === "donut" ? "donut" : "bar";
-  function chooseChartKind(next: ChartKind) {
-    if (!metric) return;
+  const chooseChartKind = (next: ChartKind) => {
+    if (next === chartKind) return;
     // Fire-and-forget like the metric picker; the overlay updates when the
     // write lands. A built-in's default is stored as "no override".
     const save = metric.customDef
@@ -131,8 +129,10 @@ export function DashboardChartCard({
       // eslint-disable-next-line no-console
       console.error("Failed to save the graph type", err);
     });
-  }
+  };
 
+  // Compose the chart description for SR users — includes goal and
+  // average context that the visual chart conveys.
   const description = loading
     ? `${metric.name} chart is loading.`
     : chartKind === "donut"

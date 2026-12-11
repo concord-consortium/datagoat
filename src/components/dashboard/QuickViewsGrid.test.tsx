@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect } from "vitest";
 import { render as rtlRender, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -27,6 +27,8 @@ const item = (patch: Partial<QuickViewItem> = {}): QuickViewItem => ({
 });
 
 describe("QuickViewsGrid", () => {
+  afterEach(() => setMetricOverrides({}));
+
   it("renders one card per item with name, average, and trend", () => {
     render(<QuickViewsGrid items={[item()]} />);
     expect(screen.getByText("Sleep Efficiency")).toBeTruthy();
@@ -65,7 +67,6 @@ describe("QuickViewsGrid", () => {
     expect(container.querySelector('rect[class*="goalBarFill"]')).toBeTruthy();
     expect(container.querySelector('rect[class*="barAtOrAboveGoal"]')).toBeNull();
     expect(screen.getByText(/goal met on 67% of days/)).toBeInTheDocument();
-    setMetricOverrides({});
   });
 
   it("gives each card a visually-hidden summary", () => {

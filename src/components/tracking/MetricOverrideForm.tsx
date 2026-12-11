@@ -32,6 +32,7 @@ import {
 } from "../../types/metricSchedule";
 import type { MetricDefinition } from "../../metrics/types";
 import fields from "../form/fields.module.css";
+import { CoachCard } from "../../onboarding/CoachCard";
 import css from "./CustomMetricForm.module.css";
 
 interface MetricOverrideFormProps {
@@ -330,126 +331,131 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
   }
 
   return (
-    <form className={css.form} onSubmit={handleSubmit} noValidate>
-      <TextField
-        id="mo-name"
-        label="Name"
-        value={metric.name}
-        locked
-      />
-      {/* Goal sits right after Name so the athlete sees it's theirs to
-          set. The guidance that explains the goal is above the y-axis
-          fields; the recommended goal describes the field. */}
-      <OverrideField
-        metric={metric}
-        isTime={isTime}
-        id="mo-goal"
-        label="Goal"
-        value={goalRaw}
-        onChange={setGoalRaw}
-        secondsDecimals={base.avgDecimals ?? 2}
-        onErrorChange={(hasError) => setTimeFieldError("mo-goal", hasError)}
-        describedBy={goalText !== null ? recommendedGoalId : undefined}
-      />
-      <If condition={allowsHero}>
+    <>
+      <div className={css.coachArea}>
+        <CoachCard screen="editMetric" />
+      </div>
+      <form className={css.form} onSubmit={handleSubmit} noValidate>
         <TextField
-          id="mo-hero"
-          label="Hero (optional)"
-          value={heroName}
-          maxLength={HERO_NAME_MAX}
-          onChange={(e) => setHeroName(e.target.value)}
+          id="mo-name"
+          label="Name"
+          value={metric.name}
+          locked
         />
+        {/* Goal sits right after Name so the athlete sees it's theirs to
+            set. The guidance that explains the goal is above the y-axis
+            fields; the recommended goal describes the field. */}
         <OverrideField
           metric={metric}
           isTime={isTime}
-          id="mo-hero-goal"
-          label="Hero goal (optional)"
-          value={heroGoalRaw}
-          onChange={setHeroGoalRaw}
+          id="mo-goal"
+          label="Goal"
+          value={goalRaw}
+          onChange={setGoalRaw}
           secondsDecimals={base.avgDecimals ?? 2}
-          onErrorChange={(hasError) => setTimeFieldError("mo-hero-goal", hasError)}
+          onErrorChange={(hasError) => setTimeFieldError("mo-goal", hasError)}
+          describedBy={goalText !== null ? recommendedGoalId : undefined}
         />
-      </If>
-      <TextField
-        id="mo-unit"
-        label="Unit"
-        value={metric.displayUnit ?? metric.unit}
-        locked
-      />
-
-      <ScheduleField
-        idPrefix="mo-schedule"
-        value={schedule}
-        onChange={setSchedule}
-      />
-
-      <If condition={existing !== undefined}>
-        <p className={css.hint}>This metric has been customized.</p>
-      </If>
-      {/* Goal-determination guidance: one template for every metric,
-          with the athlete type and metric name filled in. Hidden until
-          the profile loads (the athlete type comes from it). */}
-      <If condition={determinationText !== null}>
-        <p className={css.hint}>{determinationText}</p>
-      </If>
-      <If condition={goalText !== null}>
-        <p id={recommendedGoalId} className={css.hint}>
-          Recommended goal: {goalText}.
-        </p>
-      </If>
-
-      <div className={css.row}>
-        <OverrideField
-          metric={metric}
-          isTime={isTime}
-          id="mo-ytop"
-          label="Y-axis top (optional)"
-          value={yTopRaw}
-          onChange={setYTopRaw}
-          placeholderValue={base.yTopRaw}
-          secondsDecimals={base.avgDecimals ?? 2}
-          onErrorChange={(hasError) => setTimeFieldError("mo-ytop", hasError)}
+        <If condition={allowsHero}>
+          <TextField
+            id="mo-hero"
+            label="Hero (optional)"
+            value={heroName}
+            maxLength={HERO_NAME_MAX}
+            onChange={(e) => setHeroName(e.target.value)}
+          />
+          <OverrideField
+            metric={metric}
+            isTime={isTime}
+            id="mo-hero-goal"
+            label="Hero goal (optional)"
+            value={heroGoalRaw}
+            onChange={setHeroGoalRaw}
+            secondsDecimals={base.avgDecimals ?? 2}
+            onErrorChange={(hasError) => setTimeFieldError("mo-hero-goal", hasError)}
+          />
+        </If>
+        <TextField
+          id="mo-unit"
+          label="Unit"
+          value={metric.displayUnit ?? metric.unit}
+          locked
         />
-        <OverrideField
-          metric={metric}
-          isTime={isTime}
-          id="mo-ybot"
-          label="Y-axis bottom (optional)"
-          value={yBottomRaw}
-          onChange={setYBottomRaw}
-          placeholderValue={base.yBottomRaw}
-          secondsDecimals={base.avgDecimals ?? 2}
-          onErrorChange={(hasError) => setTimeFieldError("mo-ybot", hasError)}
+
+        <ScheduleField
+          idPrefix="mo-schedule"
+          value={schedule}
+          onChange={setSchedule}
         />
-      </div>
 
-      <MetricChartPreview
-        metricId={metric.id}
-        name={metric.name}
-        config={previewConfig}
-        random={base.random}
-        goal={previewGoal}
-        goalRange={
-          metric.min !== undefined && metric.max !== undefined
-            ? { min: metric.min, max: metric.max }
-            : undefined
-        }
-      />
+        <If condition={existing !== undefined}>
+          <p className={css.hint}>This metric has been customized.</p>
+        </If>
+        {/* Goal-determination guidance: one template for every metric,
+            with the athlete type and metric name filled in. Hidden until
+            the profile loads (the athlete type comes from it). */}
+        <If condition={determinationText !== null}>
+          <p className={css.hint}>{determinationText}</p>
+        </If>
+        <If condition={goalText !== null}>
+          <p id={recommendedGoalId} className={css.hint}>
+            Recommended goal: {goalText}.
+          </p>
+        </If>
 
-      {error && <p className={css.error}>{error}</p>}
+        <div className={css.row}>
+          <OverrideField
+            metric={metric}
+            isTime={isTime}
+            id="mo-ytop"
+            label="Y-axis top (optional)"
+            value={yTopRaw}
+            onChange={setYTopRaw}
+            placeholderValue={base.yTopRaw}
+            secondsDecimals={base.avgDecimals ?? 2}
+            onErrorChange={(hasError) => setTimeFieldError("mo-ytop", hasError)}
+          />
+          <OverrideField
+            metric={metric}
+            isTime={isTime}
+            id="mo-ybot"
+            label="Y-axis bottom (optional)"
+            value={yBottomRaw}
+            onChange={setYBottomRaw}
+            placeholderValue={base.yBottomRaw}
+            secondsDecimals={base.avgDecimals ?? 2}
+            onErrorChange={(hasError) => setTimeFieldError("mo-ybot", hasError)}
+          />
+        </div>
 
-      <div className={css.actions}>
-        <button
-          type="button"
-          className={css.secondary}
-          onClick={() => navigate("/setup/tracking")}
-        >
-          Cancel
-        </button>
-        <button type="submit" className={css.primary}>
-          Save
-        </button>
-      </div>
-    </form>
+        <MetricChartPreview
+          metricId={metric.id}
+          name={metric.name}
+          config={previewConfig}
+          random={base.random}
+          goal={previewGoal}
+          goalRange={
+            metric.min !== undefined && metric.max !== undefined
+              ? { min: metric.min, max: metric.max }
+              : undefined
+          }
+        />
+
+        {error && <p className={css.error}>{error}</p>}
+
+        <div className={css.actions}>
+          <button
+            type="button"
+            className={css.secondary}
+            onClick={() => navigate("/setup/tracking")}
+          >
+            Cancel
+          </button>
+          <button type="submit" className={css.primary}>
+            Save
+          </button>
+        </div>
+      </form>
+    </>
   );
 }

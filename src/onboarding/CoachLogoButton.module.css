@@ -1,0 +1,87 @@
+/* The padding and the matching negative margin give a larger tap area
+   without moving the logo or the rest of the header. z-index 3 keeps it
+   above the header's speed lines and gradient. */
+.button {
+  -webkit-tap-highlight-color: transparent;
+  align-items: center;
+  appearance: none;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  flex-shrink: 0;
+  font-family: inherit;
+  font-size: inherit;
+  justify-content: center;
+  margin: -4px -3px;
+  padding: 4px 3px;
+  position: relative;
+  z-index: 3;
+}
+
+.button:active {
+  transform: scale(0.97);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* The "?" badge. Teal with a dark "?" while the card is closed; brand red
+   with a white "?" and a white ring while it's open. White on the red is
+   5.3:1 and the dark "?" on the teal is 7.7:1. The ring is the page
+   background color while closed, so it doesn't show. */
+.badge {
+  align-items: center;
+  background: var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--bg);
+  color: var(--bg);
+  display: flex;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-style: italic;
+  font-weight: 700;
+  height: 18px;
+  justify-content: center;
+  line-height: 1;
+  pointer-events: none;
+  position: absolute;
+  right: -1px;
+  top: 0;
+  transition: transform 0.15s, background 0.15s, color 0.15s, box-shadow 0.15s;
+  width: 18px;
+  z-index: 4;
+}
+
+.badge svg {
+  display: block;
+  height: 20px;
+  width: 20px;
+}
+
+/* Hover and keyboard focus preview the open look, slightly larger. */
+.button:hover .badge,
+.button:focus-visible .badge {
+  background: var(--coach-accent);
+  box-shadow: 0 0 0 2px #FFFFFF;
+  color: #FFFFFF;
+  transform: scale(1.14);
+}
+
+.button[aria-expanded="true"] .badge {
+  background: var(--coach-accent);
+  box-shadow: 0 0 0 2px #FFFFFF;
+  color: #FFFFFF;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button:active,
+  .button:hover .badge,
+  .button:focus-visible .badge {
+    transform: none;
+  }
+}

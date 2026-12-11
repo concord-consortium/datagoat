@@ -7,8 +7,10 @@
 // f6600b8 and aren't covered by the in-place chart-engine tests.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, type RenderOptions } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import {
+  Link,
   MemoryRouter,
   Route,
   Routes,
@@ -65,6 +67,10 @@ const userMock = vi.hoisted(() => ({
 }));
 vi.mock("../contexts/UserContext", () => ({
   useUser: () => userMock,
+}));
+// Only the coach-card provider reads the signed-in user here.
+vi.mock("../contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { uid: "u1" } }),
 }));
 
 const dataMock = vi.hoisted(() => ({
@@ -127,6 +133,8 @@ vi.mock("../data/metricGoals", async () => {
 });
 
 import { MetricDetail } from "./MetricDetail";
+import { OpenCoachCards } from "../test/coachCards";
+import { CoachMarkProvider } from "../onboarding/CoachMarkContext";
 import { buildCodapWrappedUrl } from "../codap/codapUrl";
 
 function customDef(
@@ -162,6 +170,7 @@ function LocationProbe() {
 function renderAt(
   path: string,
   type: MetricType,
+  options: Pick<RenderOptions, "wrapper"> = {},
 ): ReturnType<typeof render> {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -174,6 +183,7 @@ function renderAt(
       </Routes>
       <LocationProbe />
     </MemoryRouter>,
+    options,
   );
 }
 
@@ -439,5 +449,53 @@ describe("MetricDetail - Category", () => {
     ];
     renderAt("/performance/c_v", "performance");
     expect(categoryBody().textContent).toBe("Performance");
+  });
+});
+
+describe("MetricDetail coach card", () => {
+  it("shows the card again on the next metric after it was closed on one", async () => {
+    sessionStorage.clear();
+    const savedLoadState = userMock.loadState;
+    // Tracking setup unfinished, so this session is a first visit.
+    userMock.loadState = {
+      status: "loaded",
+      profile: {
+        ...(savedLoadState as Extract<ProfileLoadState, { status: "loaded" }>).profile,
+        trackingSetupComplete: false,
+      },
+    };
+    try {
+      render(
+        <MemoryRouter initialEntries={["/health/leanMass"]}>
+          <CoachMarkProvider>
+            <Routes>
+              <Route
+                path="/health/:metricId"
+                element={
+                  <>
+                    <MetricDetail type="health" />
+                    <Link to="/health/hydration">next metric</Link>
+                  </>
+                }
+              />
+            </Routes>
+          </CoachMarkProvider>
+        </MemoryRouter>,
+      );
+      const card = () => screen.queryByRole("region", { name: "About This Metric" });
+      expect(card()).not.toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));
+      expect(card()).toBeNull();
+      await userEvent.click(screen.getByRole("link", { name: "next metric" }));
+      expect(card()).not.toBeNull();
+    } finally {
+      userMock.loadState = savedLoadState;
+      sessionStorage.clear();
+    }
+  });
+
+  it("renders the Metric Info card", () => {
+    renderAt("/health/leanMass", "health", { wrapper: OpenCoachCards });
+    expect(screen.getByRole("region", { name: "About This Metric" })).toBeTruthy();
   });
 });

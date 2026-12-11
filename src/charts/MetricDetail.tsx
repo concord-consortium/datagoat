@@ -35,6 +35,7 @@ import {
   capitalizeAthleteType,
   capitalizeGender,
   computeAverage,
+  describeGoalAttainment,
   describeHeroGoal,
   formatMetricValue,
   lookupGoalLine,
@@ -156,12 +157,15 @@ export function MetricDetail({ type }: MetricDetailProps) {
     overrideSchedule !== undefined ||
     (effectiveSchedule.period !== "irregular" && !metric.whenCollected);
 
+  const config = getMetricChartConfig(metric.id);
   const average = computeAverage(series, {
-    nullsCountAsZero: getMetricChartConfig(metric.id).nullsCountAsZero,
+    nullsCountAsZero: config.nullsCountAsZero,
   });
 
   const description = dataLoading
     ? `${metric.name} chart is loading.`
+    : config.chartType === "donut"
+    ? `${metric.name} ${rangeDescriptionPhrase(range)}. ${describeGoalAttainment(config, series, goalLine)}`
     : composeDescription(metric, range, goalLine, average);
 
   // Goal-line text under Estimated Range. Prototype renders only when
@@ -183,7 +187,7 @@ export function MetricDetail({ type }: MetricDetailProps) {
       <div className={css.chartSection}>
         <ChartHeading title={`Your ${metric.name}`} range={range} />
         <MetricChart
-          type={getMetricChartConfig(metric.id).chartType}
+          type={config.chartType}
           metricId={metric.id}
           data={dataLoading ? [] : series}
           goalLine={goalLine}

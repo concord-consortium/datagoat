@@ -133,6 +133,7 @@ vi.mock("../data/metricGoals", async () => {
 });
 
 import { MetricDetail } from "./MetricDetail";
+import { setMetricOverrides } from "./metricChartConfig";
 import { OpenCoachCards } from "../test/coachCards";
 import { CoachMarkProvider } from "../onboarding/CoachMarkContext";
 import { buildCodapWrappedUrl } from "../codap/codapUrl";
@@ -265,6 +266,15 @@ describe("MetricDetail - schedule display", () => {
     renderAt("/health/c_s", "health");
     expect(screen.getByText("Schedule")).toBeInTheDocument();
     expect(screen.getByText("2× Weekly")).toBeInTheDocument();
+  });
+
+  it("draws and describes the donut when the metric's type is donut", () => {
+    setMetricOverrides({ leanMass: { chartType: "donut" } });
+    renderAt("/health/leanMass", "health");
+    const desc = document.querySelector("svg desc")!.textContent!;
+    expect(desc).toMatch(/No entries\.|achieved on \d+% of logged days\./);
+    expect(document.querySelector('circle[class*="donutTrack"]')).toBeTruthy();
+    setMetricOverrides({});
   });
 
   it("omits the redundant Schedule line for a built-in already described by When Collected", () => {

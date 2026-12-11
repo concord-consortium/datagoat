@@ -77,10 +77,10 @@ function readClosed(uid: string): string[] {
   }
 }
 
-// A card's key is its screen, plus the metric id on Metric Info, because
-// that card is remembered per metric (for example "metricInfo:hydration").
-export function coachCardKey(screen: string, instance?: string): string {
-  return instance ? `${screen}:${instance}` : screen;
+// A card's key is its screen. Every Metric Info screen shares one card, so
+// closing it on one metric closes it on all of them.
+export function coachCardKey(screen: string): string {
+  return screen;
 }
 
 export function isClosed(uid: string, cardKey: string): boolean {

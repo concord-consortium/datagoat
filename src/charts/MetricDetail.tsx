@@ -177,9 +177,7 @@ export function MetricDetail({ type }: MetricDetailProps) {
 
   return (
     <div className={css.detailScreen}>
-      {/* Remembered per metric: moving to another metric applies the
-          opening rule again. */}
-      <CoachCard screen="metricInfo" instance={metric.id} />
+      <CoachCard screen="metricInfo" />
       <div className={css.chartSection}>
         <ChartHeading title={`Your ${metric.name}`} range={range} />
         <MetricChart

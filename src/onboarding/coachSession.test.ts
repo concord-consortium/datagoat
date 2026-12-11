@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProfileLoadState, UserProfile } from "../types/profile";
 import {
   clearClosed,
-  coachCardKey,
   decideFirstVisit,
   isClosed,
   isFirstVisitProfile,
@@ -103,15 +102,6 @@ describe("closed records", () => {
   it("keeps separate records for each uid", () => {
     markClosed("u1", "dashboard");
     expect(isClosed("u2", "dashboard")).toBe(false);
-  });
-
-  it("keeps Metric Info records per metric", () => {
-    const hydration = coachCardKey("metricInfo", "hydration");
-    const sleep = coachCardKey("metricInfo", "sleepTime");
-    expect(hydration).toBe("metricInfo:hydration");
-    markClosed("u1", hydration);
-    expect(isClosed("u1", hydration)).toBe(true);
-    expect(isClosed("u1", sleep)).toBe(false);
   });
 
   it("treats an unreadable stored value as no records", () => {

@@ -107,11 +107,4 @@ describe("CoachCard", () => {
       domId: "coach-card-dashboard",
     });
   });
-
-  it("registers Metric Info per metric", () => {
-    render(<CoachCard screen="metricInfo" instance="hydration" />);
-    expect(ctx.register).toHaveBeenCalledWith(
-      expect.objectContaining({ cardKey: "metricInfo:hydration" }),
-    );
-  });
 });

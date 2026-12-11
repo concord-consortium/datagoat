@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render as rtlRender, within } from "@testing-library/react";
+import { render as rtlRender, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
@@ -29,6 +29,8 @@ const ctx = vi.hoisted(() => ({
     } as UserProfile,
   } as ProfileLoadState,
   updateProfile: vi.fn(() => Promise.resolve()),
+  saveOverride: vi.fn(() => Promise.resolve()),
+  updateMetric: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock("../../contexts/UserContext", () => ({
@@ -36,6 +38,13 @@ vi.mock("../../contexts/UserContext", () => ({
     loadState: ctx.loadState,
     updateProfile: ctx.updateProfile,
   }),
+}));
+
+vi.mock("../../contexts/MetricOverridesContext", () => ({
+  useMetricOverrides: () => ({ saveOverride: ctx.saveOverride }),
+}));
+vi.mock("../../contexts/CustomMetricsContext", () => ({
+  useCustomMetrics: () => ({ updateMetric: ctx.updateMetric }),
 }));
 
 import { HEALTH_METRICS } from "../../metrics/healthMetrics";
@@ -486,5 +495,34 @@ describe("DashboardChartCard - metric pick and range", () => {
     );
     await user.selectOptions(getSelect(container), "sleepTime");
     expect(onSelect).toHaveBeenCalledWith("sleepTime");
+  });
+});
+
+describe("graph type", () => {
+  afterEach(() => setMetricOverrides({}));
+
+  it("draws a donut when the metric's type is donut", () => {
+    setMetricOverrides({ leanMass: { chartType: "donut" } });
+    const { container } = render(
+      <Card tracked={trackedOf("health", ["leanMass"])} healthEntries={[]} performanceEntries={[]} competitionEntries={[]} />,
+    );
+    expect(container.querySelector('circle[class*="donutTrack"]')).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Average Goal Achievement" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("saves a built-in's pick, clearing it when it matches the default", async () => {
+    render(<Card tracked={trackedOf("health", ["leanMass"])} healthEntries={[]} performanceEntries={[]} competitionEntries={[]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Average Goal Achievement" }));
+    expect(ctx.saveOverride).toHaveBeenLastCalledWith("leanMass", { chartType: "donut" });
+    await userEvent.click(screen.getByRole("button", { name: "Daily values" }));
+    expect(ctx.saveOverride).toHaveBeenLastCalledWith("leanMass", { chartType: null });
+  });
+
+  it("describes the donut to screen readers", () => {
+    setMetricOverrides({ leanMass: { chartType: "donut" } });
+    const { container } = render(
+      <Card tracked={trackedOf("health", ["leanMass"])} healthEntries={[]} performanceEntries={[]} competitionEntries={[]} />,
+    );
+    expect(container.querySelector("desc")!.textContent).toMatch(/No entries\.|achieved on/);
   });
 });

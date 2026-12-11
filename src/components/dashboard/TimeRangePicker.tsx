@@ -18,7 +18,7 @@ const RANGE_LABELS: Record<TimeRangeKey, string> = {
   "1y": "Last year",
 };
 
-// Heading-style label (e.g. "Last 7 days", "Last year") used by MetricDetail's
+// Heading-style label (e.g. "Last 7 days", "Last 3 months") used by MetricDetail's
 // chart-date strip and shared by the SR description phrase below.
 export function rangeLabel(range: TimeRangeKey): string {
   switch (range) {

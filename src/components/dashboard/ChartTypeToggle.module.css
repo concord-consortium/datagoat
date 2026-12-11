@@ -1,0 +1,15 @@
+.toggle {
+  flex: 0 0 auto;
+}
+
+.btn {
+  flex: 0 0 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon {
+  width: 22px;
+  height: 22px;
+}

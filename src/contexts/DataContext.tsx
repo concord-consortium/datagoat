@@ -66,8 +66,8 @@ const DataContext = createContext<DataContextValue | null>(null);
 
 const DEBOUNCE_MS = 500;
 
-// Largest window the chart UI can display ("All time" in TimeRangePicker
-// is 365 days). Listeners filter at this floor so we don't pay reads on
+// Largest window any chart reads (the yearly quick view's 1y span).
+// Listeners filter at this floor so we don't pay reads on
 // docs the UI cannot render. Floor is computed once at session start;
 // see floorISO state below for why it isn't advanced at midnight.
 const LISTENER_WINDOW_DAYS = 365;

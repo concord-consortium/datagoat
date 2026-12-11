@@ -2,6 +2,7 @@ import { useState } from "react";
 import CustomMetricIcon from "@/icons/custom-metric.svg?react";
 import { MetricChart } from "../../charts/MetricChart";
 import { SelectField } from "../form/SelectField";
+import { ChartTypeToggle } from "./ChartTypeToggle";
 import { TimeRangePicker, rangeDescriptionPhrase } from "./TimeRangePicker";
 import { TrendPill, describeTrend } from "./TrendPill";
 import { TIME_RANGE_DAYS, rangeForPeriod, type TimeRangeKey } from "../../charts/timeRanges";
@@ -16,15 +17,20 @@ import {
   capitalizeAthleteType,
   capitalizeGender,
   computeAverage,
+  describeGoalAttainment,
   describeHeroGoal,
   formatMetricValue,
   lookupGoalLine,
 } from "../../charts/chartSeries";
 import {
+  getBaseMetricChartConfig,
   getMetricChartConfig,
   useChartConfigSync,
+  type ChartKind,
 } from "../../charts/metricChartConfig";
 import { useChartSeries } from "../../charts/useChartSeries";
+import { useCustomMetrics } from "../../contexts/CustomMetricsContext";
+import { useMetricOverrides } from "../../contexts/MetricOverridesContext";
 import { useDemoMode } from "../../contexts/DemoModeContext";
 import type { TrackedMetric } from "../logs/useTrackedMetrics";
 import css from "./DashboardChartCard.module.css";
@@ -67,6 +73,8 @@ export function DashboardChartCard({
     : DEFAULT_PROFILE_KEY;
 
   const demoMode = useDemoMode();
+  const { saveOverride } = useMetricOverrides();
+  const { updateMetric } = useCustomMetrics();
 
   // metric is undefined when nothing is tracked - handled by the
   // empty-state return below.
@@ -109,8 +117,30 @@ export function DashboardChartCard({
 
   // Compose the chart description for SR users — includes goal and
   // average context that the visual chart conveys.
+  const chartKind: ChartKind = config.chartType === "donut" ? "donut" : "bar";
+  function chooseChartKind(next: ChartKind) {
+    if (!metric) return;
+    // Fire-and-forget like the metric picker; the overlay updates when the
+    // write lands. A built-in's default is stored as "no override".
+    const save = metric.customDef
+      ? updateMetric(metric.id, { chartType: next })
+      : saveOverride(metric.id, {
+          chartType: next === getBaseMetricChartConfig(metric.id).chartType ? null : next,
+        });
+    save.catch((err) => {
+      // eslint-disable-next-line no-console
+      console.error("Failed to save the graph type", err);
+    });
+  }
+
   const description = loading
     ? `${metric.name} chart is loading.`
+    : chartKind === "donut"
+    ? [
+        `${metric.name} ${rangeDescriptionPhrase(range)}.`,
+        describeGoalAttainment(config, series, goalLine),
+        `Trend: ${trend.summary}.`,
+      ].join(" ")
     : [
         `${metric.name} ${rangeDescriptionPhrase(range)}.`,
         goalLine !== undefined
@@ -172,11 +202,18 @@ export function DashboardChartCard({
         href={`/log?metric=${encodeURIComponent(metric.id)}`}
         linkLabel={`Log ${metric.name} data`}
       />
-      <TimeRangePicker
-        value={range}
-        onChange={(next) => setPicked({ metricId: metric.id, range: next })}
-        ariaLabel={`${metric.name} time range`}
-      />
+      <div className={css.rangeRow}>
+        <TimeRangePicker
+          value={range}
+          onChange={(next) => setPicked({ metricId: metric.id, range: next })}
+          ariaLabel={`${metric.name} time range`}
+        />
+        <ChartTypeToggle
+          value={chartKind}
+          onChange={chooseChartKind}
+          ariaLabel={`${metric.name} graph type`}
+        />
+      </div>
     </div>
   );
 }

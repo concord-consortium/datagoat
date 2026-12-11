@@ -93,7 +93,7 @@ export interface MetricChartConfig {
   random: (rng: () => number) => number;
 }
 
-// Partial chart-config override for a built-in metric. Only the three
+// Partial chart-config override for a built-in metric. Only the
 // user-editable fields; everything else (formatValue, inverted,
 // random, unit, ...) is inherited from the metric's base config.
 export type MetricOverrideFields = Partial<

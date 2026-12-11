@@ -62,7 +62,7 @@ A new `GoalDonut` chart component, drawn by `MetricChart` when the type is `"don
 - The ring is centred in the plot area. The met arc starts at 12 o'clock and runs clockwise.
 - **Met arc color:** `--above-goal`, the bar chart's green, for every metric, scales included.
 - **Remainder:** left unfilled: only the ring's inner and outer edges are drawn, in the border color, so the card shows through. The quick-view bar's empty part is an outline the same way.
-- **Labels:** the percentage in large display type in the centre, and above the ring one outlined box, in the same green, with two lines: "Goal <value> Achieved" and "<nn>% of days".
+- **Labels:** the percentage in large display type in the centre, and above the ring one outlined box, in the same green, with two lines: "Goal of <value> achieved" and "<nn>% of days this period".
 - **Empty states:** with no counted entries the ring is empty and the box's second line reads "No entries". With no goal the box holds the single line "No goal set".
 - The average badge, hero line and today-ghost are not drawn on the donut.
 

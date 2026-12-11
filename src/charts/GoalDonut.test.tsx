@@ -24,7 +24,7 @@ describe("GoalDonut", () => {
     expect(len).toBeCloseTo(C * 0.75, 1);
     expect(container.querySelector('text[class*="donutValue"]')!.textContent).toBe("75%");
     const box = [...container.querySelectorAll('text[class*="goalBadgeText"]')].map((t) => t.textContent);
-    expect(box).toEqual(["Goal 65 kg Achieved", "75% of days"]);
+    expect(box).toEqual(["Goal of 65 kg achieved", "75% of days this period"]);
   });
   it("uses the bar chart's green for scales too, label included", () => {
     const { container } = donut({ data: days(4, 5), goalRaw: 4, config: getMetricChartConfig("mood") });
@@ -41,7 +41,7 @@ describe("GoalDonut", () => {
     expect(donut({ goalRaw: undefined }).container.textContent).toContain("No goal set");
     const empty = donut({ data: days(null) }).container;
     const box = [...empty.querySelectorAll('text[class*="goalBadgeText"]')].map((t) => t.textContent);
-    expect(box).toEqual(["Goal 65 kg Achieved", "No entries"]);
+    expect(box).toEqual(["Goal of 65 kg achieved", "No entries"]);
   });
 });
 

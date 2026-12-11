@@ -31,8 +31,8 @@ export function GoalDonut({ data, goalRaw, config, width, height }: GoalDonutPro
     a.status === "noGoal"
       ? ["No goal set"]
       : [
-          `Goal ${formatConfigValue(config, a.goalRaw)} Achieved`,
-          a.status === "ok" ? `${a.percent}% of days` : "No entries",
+          `Goal of ${formatConfigValue(config, a.goalRaw)} achieved`,
+          a.status === "ok" ? `${a.percent}% of days this period` : "No entries",
         ];
   const boxW = Math.max(...lines.map((l) => l.length)) * BADGE_CHAR_W + BADGE_PAD_X * 2;
   const boxH = lines.length * BADGE_LINE_H + BADGE_PAD_Y * 2;

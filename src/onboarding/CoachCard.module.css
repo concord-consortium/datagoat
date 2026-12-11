@@ -143,7 +143,7 @@
   outline-offset: 2px;
 }
 
-/* "More" folds the card up from the bottom before the tour starts. The
+/* "More" collapses the card (shrinks its height to 0) before the tour starts. The
    script sets max-height to the card's height, adds this class, then sets
    max-height to 0. Padding, borders and the space above and below shrink
    too, so nothing jumps when the card is removed. Listed after .card and

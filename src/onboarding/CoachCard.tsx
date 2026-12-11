@@ -43,16 +43,25 @@ export function CoachCard({ screen, instance, tightBottom, onboarding }: CoachCa
   const hasTour = useHasTourSteps(isOpen, screen, firstVisit);
   const sectionRef = useRef<HTMLElement>(null);
   const [collapsing, setCollapsing] = useState(false);
+  // Cancels the wait for the collapse to end. The tour must not start if the
+  // card closed or the screen changed in the meantime: startTour() would
+  // start whichever card is registered then.
+  const cancelCollapseRef = useRef<(() => void) | null>(null);
 
   // A new opening never starts collapsed.
   useLayoutEffect(() => {
     if (!isOpen) setCollapsing(false);
+    return () => {
+      cancelCollapseRef.current?.();
+      cancelCollapseRef.current = null;
+    };
   }, [isOpen]);
 
   const onMore = () => {
     const card = sectionRef.current;
     if (!card || collapsing) return;
-    collapseCard(card, () => {
+    cancelCollapseRef.current = collapseCard(card, () => {
+      cancelCollapseRef.current = null;
       // The steps are found again here, so the tour shows what is on
       // screen now. If nothing is, the card comes back as it was.
       if (!startTour()) {
@@ -149,13 +158,13 @@ function useHasTourSteps(
   return hasSteps;
 }
 
-// How long the card takes to fold up before the tour starts (matches the
+// How long the card takes to collapse before the tour starts (matches the
 // .collapsing transition), plus a margin in case transitionend never fires.
 const COLLAPSE_FALLBACK_MS = 480;
 
-// Folds the card up from the bottom, then calls onDone. Instant under
-// reduced motion.
-function collapseCard(card: HTMLElement, onDone: () => void) {
+// Collapses the card (shrinks its height to 0), then calls onDone. Instant under
+// reduced motion. Returns a function that stops onDone from being called.
+function collapseCard(card: HTMLElement, onDone: () => void): () => void {
   let done = false;
   const finish = () => {
     if (done) return;
@@ -170,7 +179,7 @@ function collapseCard(card: HTMLElement, onDone: () => void) {
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   if (reduceMotion) {
     onDone();
-    return;
+    return () => {};
   }
   // Fix the starting height, so max-height has something to shrink from.
   card.style.maxHeight = `${card.offsetHeight}px`;
@@ -179,6 +188,11 @@ function collapseCard(card: HTMLElement, onDone: () => void) {
   card.style.maxHeight = "0px";
   card.addEventListener("transitionend", onTransitionEnd);
   const timer = window.setTimeout(finish, COLLAPSE_FALLBACK_MS);
+  return () => {
+    done = true;
+    card.removeEventListener("transitionend", onTransitionEnd);
+    window.clearTimeout(timer);
+  };
 }
 
 function resetCollapse(card: HTMLElement) {

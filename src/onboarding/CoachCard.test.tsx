@@ -185,20 +185,20 @@ describe("CoachCard", () => {
       expect(ctx.startTour).toHaveBeenCalledOnce();
     });
 
-    it("folds the card up first, then starts the tour", () => {
+    it("collapses the card first, then starts the tour", () => {
       vi.useFakeTimers();
       setReducedMotion(false);
       renderInMain("dash-calendar");
       fireEvent.click(more()!);
       expect(section().style.maxHeight).toBe("0px");
       expect(ctx.startTour).not.toHaveBeenCalled();
-      // A second click while folding does nothing.
+      // A second click while collapsing does nothing.
       fireEvent.click(more()!);
       act(() => vi.advanceTimersByTime(480));
       expect(ctx.startTour).toHaveBeenCalledOnce();
     });
 
-    it("starts the tour when the fold's transition ends", () => {
+    it("starts the tour when the collapse transition ends", () => {
       setReducedMotion(false);
       renderInMain("dash-calendar");
       fireEvent.click(more()!);
@@ -208,7 +208,34 @@ describe("CoachCard", () => {
       expect(ctx.startTour).toHaveBeenCalledOnce();
     });
 
-    it("unfolds the card if the tour can't start", () => {
+    it("doesn't start the tour if the card is hidden while it collapses", () => {
+      vi.useFakeTimers();
+      setReducedMotion(false);
+      const { rerender } = renderInMain("dash-calendar");
+      fireEvent.click(more()!);
+      // The logo hides the card.
+      ctx.openKey = null;
+      rerender(
+        <main id="main-content">
+          <CoachCard screen="dashboard" />
+          <div data-tour="dash-calendar" />
+        </main>,
+      );
+      act(() => vi.advanceTimersByTime(480));
+      expect(ctx.startTour).not.toHaveBeenCalled();
+    });
+
+    it("doesn't start the tour if the screen changes while the card collapses", () => {
+      vi.useFakeTimers();
+      setReducedMotion(false);
+      const { unmount } = renderInMain("dash-calendar");
+      fireEvent.click(more()!);
+      unmount();
+      act(() => vi.advanceTimersByTime(480));
+      expect(ctx.startTour).not.toHaveBeenCalled();
+    });
+
+    it("restores the card if the tour can't start", () => {
       setReducedMotion(false);
       ctx.startTour = vi.fn(() => false);
       renderInMain("dash-calendar");

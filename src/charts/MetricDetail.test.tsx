@@ -135,6 +135,7 @@ vi.mock("../data/metricGoals", async () => {
 import { MetricDetail } from "./MetricDetail";
 import { OpenCoachCards } from "../test/coachCards";
 import { CoachMarkProvider } from "../onboarding/CoachMarkContext";
+import { CoachLogoButton } from "../onboarding/CoachLogoButton";
 import { buildCodapWrappedUrl } from "../codap/codapUrl";
 
 function customDef(
@@ -494,6 +495,38 @@ describe("MetricDetail coach card", () => {
       expect(card()).toBeNull();
     } finally {
       userMock.loadState = savedLoadState;
+      sessionStorage.clear();
+    }
+  });
+
+  it("closes a card a returning athlete opened when they move to another metric", async () => {
+    sessionStorage.clear();
+    try {
+      render(
+        <MemoryRouter initialEntries={["/health/leanMass"]}>
+          <CoachMarkProvider>
+            <CoachLogoButton imgClassName="" />
+            <Routes>
+              <Route
+                path="/health/:metricId"
+                element={
+                  <>
+                    <MetricDetail type="health" />
+                    <Link to="/health/hydration">next metric</Link>
+                  </>
+                }
+              />
+            </Routes>
+          </CoachMarkProvider>
+        </MemoryRouter>,
+      );
+      const card = () => screen.queryByRole("region", { name: "About This Metric" });
+      expect(card()).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Tips for this screen" }));
+      expect(card()).not.toBeNull();
+      await userEvent.click(screen.getByRole("link", { name: "next metric" }));
+      expect(card()).toBeNull();
+    } finally {
       sessionStorage.clear();
     }
   });

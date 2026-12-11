@@ -1,12 +1,12 @@
 import clsx from "clsx";
-import type { ChartKind } from "../../charts/metricChartConfig";
+import { CHART_KIND_LABEL, type ChartKind } from "../../charts/metricChartConfig";
 import fields from "../form/fields.module.css";
 import radioCss from "../form/RadioGroup.module.css";
 import css from "./CustomMetricForm.module.css";
 
 const OPTIONS: Array<{ value: ChartKind; label: string }> = [
-  { value: "bar", label: "Daily values" },
-  { value: "donut", label: "Average Goal Achievement" },
+  { value: "bar", label: CHART_KIND_LABEL.bar },
+  { value: "donut", label: CHART_KIND_LABEL.donut },
 ];
 
 export interface ChartTypeFieldProps {

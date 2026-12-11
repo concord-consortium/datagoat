@@ -23,6 +23,7 @@ import {
   lookupGoalLine,
 } from "../../charts/chartSeries";
 import {
+  chartKindOf,
   getBaseMetricChartConfig,
   getMetricChartConfig,
   useChartConfigSync,
@@ -115,7 +116,7 @@ export function DashboardChartCard({
   const goalLine = lookupGoalLine(metric.id, profileKey);
   const trend = describeTrend(series, config, rangeDescriptionPhrase(range));
 
-  const chartKind: ChartKind = config.chartType === "donut" ? "donut" : "bar";
+  const chartKind = chartKindOf(config);
   const chooseChartKind = (next: ChartKind) => {
     if (next === chartKind) return;
     // Fire-and-forget like the metric picker; the overlay updates when the
@@ -123,7 +124,7 @@ export function DashboardChartCard({
     const save = metric.customDef
       ? updateMetric(metric.id, { chartType: next })
       : saveOverride(metric.id, {
-          chartType: next === getBaseMetricChartConfig(metric.id).chartType ? null : next,
+          chartType: next === chartKindOf(getBaseMetricChartConfig(metric.id)) ? null : next,
         });
     save.catch((err) => {
       // eslint-disable-next-line no-console

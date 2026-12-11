@@ -71,19 +71,22 @@ export function MetricChartPreview({
     average === undefined || config.timeLayout
       ? average
       : Number(average.toFixed(config.avgDecimals ?? 1));
-  const parts = [
-    goal !== undefined
-      ? `goal ${withUnit(goal)}${goalOutside ? " (outside the y-axis, not shown)" : ""}`
-      : null,
-    hero ? `hero goal ${hero.name} ${withUnit(hero.valueRaw)}` : null,
-    shownAverage !== undefined ? `average ${withUnit(shownAverage)}` : null,
-    `y-axis from ${fmt(shownConfig.yBottomRaw)} to ${fmt(shownConfig.yTopRaw)}`,
-  ].filter((part) => part !== null);
-  const summary = parts.join(", ");
   const isDonut = config.chartType === "donut";
-  const description = isDonut
-    ? `Sample data. ${describeGoalAttainment(config, series, goal)}`
-    : `Sample data. ${summary[0].toUpperCase()}${summary.slice(1)}.`;
+  let description: string;
+  if (isDonut) {
+    description = `Sample data. ${describeGoalAttainment(config, series, goal)}`;
+  } else {
+    const parts = [
+      goal !== undefined
+        ? `goal ${withUnit(goal)}${goalOutside ? " (outside the y-axis, not shown)" : ""}`
+        : null,
+      hero ? `hero goal ${hero.name} ${withUnit(hero.valueRaw)}` : null,
+      shownAverage !== undefined ? `average ${withUnit(shownAverage)}` : null,
+      `y-axis from ${fmt(shownConfig.yBottomRaw)} to ${fmt(shownConfig.yTopRaw)}`,
+    ].filter((part) => part !== null);
+    const summary = parts.join(", ");
+    description = `Sample data. ${summary[0].toUpperCase()}${summary.slice(1)}.`;
+  }
 
   return (
     <section className={css.preview} aria-labelledby={labelId}>

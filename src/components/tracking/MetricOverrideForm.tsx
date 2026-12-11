@@ -11,6 +11,7 @@ import {
   lookupGoalLine,
 } from "../../charts/chartSeries";
 import {
+  chartKindOf,
   getBaseMetricChartConfig,
   type ChartKind,
 } from "../../charts/metricChartConfig";
@@ -181,7 +182,7 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
   const [schedule, setSchedule] = useState<MetricSchedule>(() =>
     resolveSchedule(metric.schedule, existing?.schedule),
   );
-  const defaultKind: ChartKind = base.chartType === "donut" ? "donut" : "bar";
+  const defaultKind: ChartKind = chartKindOf(base);
   const [chartKind, setChartKind] = useState<ChartKind>(
     existing?.chartType ?? defaultKind,
   );

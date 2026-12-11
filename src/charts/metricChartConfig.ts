@@ -19,8 +19,17 @@ import { isYesNoLevels } from "../metrics/yesNo";
 // The graph types a user can pick for a metric.
 export type ChartKind = "bar" | "donut";
 
+export const CHART_KIND_LABEL: Record<ChartKind, string> = {
+  bar: "Daily values",
+  donut: "Average Goal Achievement",
+};
+
 export function parseChartKind(raw: unknown): ChartKind | undefined {
   return raw === "bar" || raw === "donut" ? raw : undefined;
+}
+
+export function chartKindOf(config: Pick<MetricChartConfig, "chartType">): ChartKind {
+  return config.chartType === "donut" ? "donut" : "bar";
 }
 
 export function meetsGoal(

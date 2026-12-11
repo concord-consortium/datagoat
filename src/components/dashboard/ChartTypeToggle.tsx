@@ -1,13 +1,13 @@
 import clsx from "clsx";
 import BarsIcon from "@/icons/chart-bars.svg?react";
 import DonutIcon from "@/icons/chart-donut.svg?react";
-import type { ChartKind } from "../../charts/metricChartConfig";
+import { CHART_KIND_LABEL, type ChartKind } from "../../charts/metricChartConfig";
 import picker from "./TimeRangePicker.module.css";
 import css from "./ChartTypeToggle.module.css";
 
 const OPTIONS = [
-  { value: "bar", label: "Daily values", Icon: BarsIcon },
-  { value: "donut", label: "Average Goal Achievement", Icon: DonutIcon },
+  { value: "bar", label: CHART_KIND_LABEL.bar, Icon: BarsIcon },
+  { value: "donut", label: CHART_KIND_LABEL.donut, Icon: DonutIcon },
 ] as const;
 
 export interface ChartTypeToggleProps {

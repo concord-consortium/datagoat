@@ -9,7 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, type RenderOptions } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { tourTargetIds } from "../test/tourTargets";
+import { countTourTarget, tourTargetIds } from "../test/tourTargets";
 import {
   Link,
   MemoryRouter,
@@ -521,6 +521,28 @@ describe("MetricDetail guided-tour hooks", () => {
     const questions = document.querySelector('[data-tour="info-questions"]')!;
     expect(questions).toContainElement(screen.getByText("Questions to Explore"));
     expect(questions).toContainElement(screen.getByRole("link", { name: /codap/i }));
+  });
+
+  it("puts the How Often hook on the athlete's Schedule when it shows", () => {
+    // leanMass has When Collected prose. With a schedule override, the
+    // Schedule section shows too, and the hook moves to it.
+    metricOverridesMock.getOverride.mockReturnValue({
+      schedule: { period: "irregular" },
+    });
+    renderAt("/health/leanMass", "health");
+    expect(countTourTarget("info-schedule")).toBe(1);
+    expect(document.querySelector('[data-tour="info-schedule"]')).toContainElement(
+      screen.getByText("Schedule"),
+    );
+  });
+
+  it("puts the How Often hook on When Collected when there is no Schedule", () => {
+    metricOverridesMock.getOverride.mockReturnValue(undefined);
+    renderAt("/health/leanMass", "health");
+    expect(countTourTarget("info-schedule")).toBe(1);
+    expect(document.querySelector('[data-tour="info-schedule"]')).toContainElement(
+      screen.getByText("When / How Many Times Collected"),
+    );
   });
 
   it("has no hooks for sections a metric doesn't show", () => {

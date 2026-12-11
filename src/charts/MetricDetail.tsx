@@ -283,10 +283,13 @@ export function MetricDetail({ type }: MetricDetailProps) {
         </InfoSection>
       </If>
 
-      {/* Both cadence sections carry the "How Often" tour hook. Usually only
-          one shows; when both do, the tour uses the first. */}
+      {/* The "How Often" tour step highlights the athlete's own Schedule
+          when it shows, and this section otherwise. */}
       {metric.whenCollected && (
-        <InfoSection heading="When / How Many Times Collected" tourTarget="info-schedule">
+        <InfoSection
+          heading="When / How Many Times Collected"
+          tourTarget={showSchedule ? undefined : "info-schedule"}
+        >
           {metric.whenCollected}
         </InfoSection>
       )}
@@ -353,7 +356,8 @@ function InfoSection({
   children,
 }: {
   heading: string;
-  tourTarget: string;
+  // The section's guided-tour hook. Left out when another section has it.
+  tourTarget?: string;
   children: ReactNode;
 }) {
   return (

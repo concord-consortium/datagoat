@@ -35,6 +35,7 @@ import {
 import { mintCustomMetricId } from "../utils/customMetricId";
 import {
   customDefToChartConfig,
+  parseChartKind,
   setCustomChartConfigs,
   type MetricChartConfig,
 } from "../charts/metricChartConfig";
@@ -185,6 +186,7 @@ export function fromDoc(id: string, data: Record<string, unknown>): CustomMetric
         ? data.heroName
         : undefined,
     heroGoalRaw: data.heroGoalRaw == null ? undefined : Number(data.heroGoalRaw),
+    chartType: parseChartKind(data.chartType),
     yTopRaw: data.yTopRaw == null ? undefined : Number(data.yTopRaw),
     yBottomRaw: data.yBottomRaw == null ? undefined : Number(data.yBottomRaw),
     avgDecimals: data.avgDecimals == null ? undefined : Number(data.avgDecimals),
@@ -318,6 +320,7 @@ export function CustomMetricsProvider({ children, initialMetrics }: ProviderProp
       if (def.goalRaw !== undefined) writePayload.goalRaw = def.goalRaw;
       if (def.heroName !== undefined) writePayload.heroName = def.heroName;
       if (def.heroGoalRaw !== undefined) writePayload.heroGoalRaw = def.heroGoalRaw;
+      if (def.chartType !== undefined) writePayload.chartType = def.chartType;
       if (def.yTopRaw !== undefined) writePayload.yTopRaw = def.yTopRaw;
       if (def.yBottomRaw !== undefined) writePayload.yBottomRaw = def.yBottomRaw;
       if (def.avgDecimals !== undefined) writePayload.avgDecimals = def.avgDecimals;

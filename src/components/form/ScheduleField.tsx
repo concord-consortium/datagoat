@@ -124,6 +124,7 @@ export function ScheduleField({
         <SelectField
           id={`${idPrefix}-period`}
           label="Schedule"
+          tourTarget="form-schedule"
           options={PERIOD_OPTIONS}
           value={value.period}
           onChange={(e) => handlePeriodChange(e.target.value as SchedulePeriod)}
@@ -141,6 +142,7 @@ export function ScheduleField({
             value={countText}
             onChange={(e) => handleCountChange(e.target.value)}
             onBlur={handleCountBlur}
+            tourTarget="form-times"
           />
         </If>
       </div>

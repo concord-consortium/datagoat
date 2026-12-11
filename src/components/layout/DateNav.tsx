@@ -41,7 +41,7 @@ export function DateNav({ offset, withChip, chipState }: DateNavProps) {
   const containerCls = clsx(css.dateNav, withChip && css.dateNavWithLegend);
 
   return (
-    <div className={containerCls} data-sticky-chrome>
+    <div className={containerCls} data-sticky-chrome data-tour="log-date-nav">
       <div className={css.dateNavRow}>
         <button
           type="button"

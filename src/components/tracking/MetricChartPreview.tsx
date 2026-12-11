@@ -84,7 +84,7 @@ export function MetricChartPreview({
     `Sample data. ${summary[0].toUpperCase()}${summary.slice(1)}.`;
 
   return (
-    <section className={css.preview} aria-labelledby={labelId}>
+    <section className={css.preview} aria-labelledby={labelId} data-tour="form-chart-preview">
       <h2 id={labelId} className={clsx(fields.fieldLabel, css.label)}>
         Chart Preview
       </h2>
@@ -123,6 +123,7 @@ export function MetricChartPreview({
           value={range}
           onChange={setRange}
           ariaLabel={`${name} preview time range`}
+          tourTarget="form-range"
         />
       </div>
     </section>

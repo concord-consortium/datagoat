@@ -177,6 +177,7 @@ export function TrackedDataSetup() {
           screenCss.addMeasurementBtn,
           !coachCardOpen && screenCss.tightTop,
         )}
+        data-tour="setup-add-metric"
       >
         <PlusCircleIcon />
         Add Personal Metric
@@ -185,6 +186,7 @@ export function TrackedDataSetup() {
       <TrackedMetricsTable
         type="health"
         heading="Wellness Metrics"
+        tourTargets
         registry={healthRegistry}
         customIds={customHealthIds}
         trackedIds={healthIds}
@@ -226,6 +228,7 @@ export function TrackedDataSetup() {
           type="button"
           className={buttons.setupBtn}
           onClick={handleGoToDashboard}
+          data-tour="setup-go-to-dashboard"
         >
           <DashboardIcon aria-hidden="true" />
           Go To Dashboard

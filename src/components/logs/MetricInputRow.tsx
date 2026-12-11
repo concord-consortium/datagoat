@@ -91,8 +91,10 @@ export function MetricInputRow(props: MetricInputRowProps) {
     [metric.max],
   );
   return (
+    // Every row carries the guided tour's hooks. Closed sections don't render
+    // their rows, so the tour finds the first row of the first open section.
     <tr className={css.metricInputRow} data-metric-row={metric.id}>
-      <td>
+      <td data-tour="log-avg">
         <div className={css.trackCell}>
           <If condition={sparklineData !== undefined}>
             <MetricSparkline
@@ -104,7 +106,7 @@ export function MetricInputRow(props: MetricInputRowProps) {
           <span className={css.avgValue}>{avgLabel ?? "—"}</span>
         </div>
       </td>
-      <td id={nameId} className={css.metricName}>
+      <td id={nameId} className={css.metricName} data-tour="log-metric-name">
         {detailHref ? (
           <Link to={detailHref} className={css.metricLink}>
             {metric.name}
@@ -113,7 +115,7 @@ export function MetricInputRow(props: MetricInputRowProps) {
           metric.name
         )}
       </td>
-      <td>
+      <td data-tour="log-record">
         {props.inputType === "numeric" &&
           (resolveTimeLayout(metric) ? (
             <TimeInput

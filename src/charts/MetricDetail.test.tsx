@@ -9,6 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, type RenderOptions } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { tourTargetIds } from "../test/tourTargets";
 import {
   Link,
   MemoryRouter,
@@ -497,5 +498,35 @@ describe("MetricDetail coach card", () => {
   it("renders the Metric Info card", () => {
     renderAt("/health/leanMass", "health", { wrapper: OpenCoachCards });
     expect(screen.getByRole("region", { name: "About This Metric" })).toBeTruthy();
+  });
+});
+
+describe("MetricDetail guided-tour hooks", () => {
+  it("marks the chart, the range picker and each section shown", () => {
+    // leanMass has When Collected prose and Questions to Explore.
+    renderAt("/health/leanMass", "health");
+    expect(tourTargetIds()).toEqual(
+      expect.arrayContaining([
+        "info-chart",
+        "info-range",
+        "info-definition",
+        "info-category",
+        "info-who",
+        "info-how",
+        "info-schedule",
+        "info-questions",
+      ]),
+    );
+    // A section's hook covers its heading and its content.
+    const questions = document.querySelector('[data-tour="info-questions"]')!;
+    expect(questions).toContainElement(screen.getByText("Questions to Explore"));
+    expect(questions).toContainElement(screen.getByRole("link", { name: /codap/i }));
+  });
+
+  it("has no hooks for sections a metric doesn't show", () => {
+    customMetricsMock.metrics = [customDef("c_w", "Stretch Time", "health")];
+    customMetricsMock.loading = false;
+    renderAt("/health/c_w", "health");
+    expect(tourTargetIds()).not.toContain("info-questions");
   });
 });

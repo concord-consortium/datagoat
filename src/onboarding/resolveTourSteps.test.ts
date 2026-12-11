@@ -57,6 +57,19 @@ describe("resolveTourSteps", () => {
     ]);
   });
 
+  it("shows Setup's Go To Dashboard step on a first visit only, and drops Home when it isn't a link", () => {
+    // During onboarding the header shows a disabled Home stand-in with no
+    // hook, so there is no nav-home element here.
+    addTargets("nav-menu", "setup-go-to-dashboard");
+    expect(ids(resolveTourSteps("trackedMetricsSetup", { firstVisit: true }))).toEqual([
+      "nav-menu",
+      "setup-go-to-dashboard",
+    ]);
+    expect(ids(resolveTourSteps("trackedMetricsSetup", { firstVisit: false }))).toEqual([
+      "nav-menu",
+    ]);
+  });
+
   it("uses the alternate text while its other target is on screen", () => {
     addTargets("form-actions");
     const save = () => resolveTourSteps("editMetric", { firstVisit: false })[0].step.popover;

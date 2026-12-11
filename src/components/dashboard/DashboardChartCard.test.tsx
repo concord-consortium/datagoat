@@ -130,7 +130,7 @@ describe("DashboardChartCard", () => {
       />,
     );
     const hook = (id: string) => container.querySelector(`[data-tour="${id}"]`);
-    expect(hook("dash-chart-picker")?.tagName.toLowerCase()).toBe("select");
+    expect(hook("dash-chart-picker")?.querySelector("select")).toBeTruthy();
     expect(hook("dash-chart")?.tagName.toLowerCase()).toBe("svg");
     expect(hook("dash-range")?.getAttribute("role")).toBe("group");
   });

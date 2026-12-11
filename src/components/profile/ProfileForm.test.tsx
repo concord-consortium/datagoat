@@ -10,6 +10,7 @@ import {
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 
 import type { ProfileLoadState, UserProfile } from "../../types/profile";
+import { tourTargetIds } from "../../test/tourTargets";
 
 // Hoisted mock state.
 const ctx = vi.hoisted(() => ({
@@ -553,3 +554,22 @@ function fillRequiredOnboardingFields() {
   setSelectById("profile-sport", "endurance");
   setSelectById("profile-competition-term", "game");
 }
+
+describe("ProfileForm guided-tour hooks", () => {
+  it("marks the Full Name field and the Set Up button while onboarding", () => {
+    ctx.loadState = { status: "missing" };
+    renderForm();
+    expect(tourTargetIds()).toEqual(
+      expect.arrayContaining(["profile-fullname", "profile-setup-tracking"]),
+    );
+    expect(document.querySelector('[data-tour="profile-fullname"]')).toContainElement(
+      screen.getByRole("textbox", { name: /full name/i }),
+    );
+  });
+
+  it("has no Set Up hook after onboarding, when the button is gone", () => {
+    ctx.loadState = { status: "loaded", profile: makeProfile() };
+    renderForm();
+    expect(tourTargetIds()).not.toContain("profile-setup-tracking");
+  });
+});

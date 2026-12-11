@@ -91,6 +91,15 @@ describe("scrollDeltaFor", () => {
     expect(scrollDeltaFor(target, main, 150)).toBe(900 - 280);
   });
 
+  it("keeps a long target's highlight inside the visible area", () => {
+    const main = makeMain();
+    // 400px tall: not too tall for the card (412 <= 600 - 174 - 12), but
+    // centered at 292 it would start at 92, above <main>'s top (100). Its
+    // highlight should start 10px down instead: target top at 100 + 16.
+    const target = addTarget(main, 1000, 400);
+    expect(scrollDeltaFor(target, main, 150)).toBe(1000 - 116);
+  });
+
   it("doesn't scroll for a target outside <main>", () => {
     const main = makeMain();
     const header = document.createElement("header");

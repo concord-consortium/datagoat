@@ -78,6 +78,12 @@ export function scrollDeltaFor(
     const visibleTop = mr.top + sticky;
     from = tr.top + tr.height / 2;
     want = visibleTop + (mr.bottom - visibleTop) * TARGET_POSITION;
+    // A long target centered there can start above the visible area, with
+    // its highlight's top edge out of sight. Scroll less, so the highlight
+    // starts CARD_TOP_PADDING below the top. (The prototype doesn't do this.)
+    const highestTop = topPadding + SPOTLIGHT_PADDING;
+    const topAfter = tr.top - (from - want);
+    if (topAfter < mr.top + highestTop) want = from - (tr.top - (mr.top + highestTop));
   }
   const maxScroll = main.scrollHeight - main.clientHeight;
   const newTop = Math.max(0, Math.min(maxScroll, main.scrollTop + (from - want)));

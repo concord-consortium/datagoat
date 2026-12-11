@@ -13,7 +13,10 @@ export interface GoalDonutProps {
 
 const RING_R = 52;
 const RING_W = 18;
-const BADGE_H = 22;
+const BADGE_LINE_H = 18;
+const BADGE_PAD_Y = 4;
+// Gap between the ring and the bottom of the plot.
+const RING_BOTTOM_GAP = 3;
 const BADGE_CHAR_W = 7;
 const BADGE_PAD_X = 10;
 
@@ -24,13 +27,19 @@ export function metClass(config: Pick<MetricChartConfig, "scaleKind">): string {
 export function GoalDonut({ data, goalRaw, config, width, height }: GoalDonutProps) {
   const a = goalAttainment(data, goalRaw, config);
   const cx = width / 2;
-  const cy = height / 2 + 8;
+  // The ring sits at the bottom so the two-line label box fits above it.
+  const cy = height - RING_R - RING_W / 2 - RING_BOTTOM_GAP;
   const circumference = 2 * Math.PI * RING_R;
   const percent = a.status === "ok" ? a.percent : 0;
-  const caption =
-    a.status === "noGoal" ? "No goal set" : a.status === "noEntries" ? "No entries" : `${a.percent}% of days`;
-  const badge = a.status === "noGoal" ? null : `Goal ${formatConfigValue(config, a.goalRaw)}`;
-  const badgeW = badge ? badge.length * BADGE_CHAR_W + BADGE_PAD_X * 2 : 0;
+  const lines =
+    a.status === "noGoal"
+      ? ["No goal set"]
+      : [
+          `Goal ${formatConfigValue(config, a.goalRaw)} Achieved`,
+          a.status === "ok" ? `${a.percent}% of days` : "No entries",
+        ];
+  const boxW = Math.max(...lines.map((l) => l.length)) * BADGE_CHAR_W + BADGE_PAD_X * 2;
+  const boxH = lines.length * BADGE_LINE_H + BADGE_PAD_Y * 2;
   return (
     <g aria-hidden="true">
       {/* The not-met part is left unfilled: only the ring's two edges are drawn. */}
@@ -47,16 +56,23 @@ export function GoalDonut({ data, goalRaw, config, width, height }: GoalDonutPro
           transform={`rotate(-90 ${cx} ${cy})`}
         />
       )}
-      {badge && (
-        <g className={css.goalBadge}>
-          <rect className={css.goalBadgeRect} x={cx - badgeW / 2} y={2} width={badgeW} height={BADGE_H} rx={4} />
-          <text className={css.goalBadgeText} x={cx} y={2 + BADGE_H - 6} textAnchor="middle">{badge}</text>
-        </g>
-      )}
+      <g className={css.goalBadge}>
+        <rect className={css.goalBadgeRect} x={cx - boxW / 2} y={2} width={boxW} height={boxH} rx={4} />
+        {lines.map((line, i) => (
+          <text
+            key={line}
+            className={css.goalBadgeText}
+            x={cx}
+            y={2 + BADGE_PAD_Y + (i + 1) * BADGE_LINE_H - 4}
+            textAnchor="middle"
+          >
+            {line}
+          </text>
+        ))}
+      </g>
       <text className={css.donutValue} x={cx} y={cy + 11} textAnchor="middle">
         {a.status === "ok" ? `${a.percent}%` : "—"}
       </text>
-      <text className={css.donutCaption} x={cx} y={height - 4} textAnchor="middle">{caption}</text>
     </g>
   );
 }

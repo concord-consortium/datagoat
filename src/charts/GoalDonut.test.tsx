@@ -24,8 +24,8 @@ describe("GoalDonut", () => {
     expect(len).toBeCloseTo(C * 0.75, 1);
     expect(arc.getAttribute("class")).not.toMatch(/donutMetScale/);
     expect(container.querySelector('text[class*="donutValue"]')!.textContent).toBe("75%");
-    expect(container.textContent).toContain("Goal 65 kg");
-    expect(container.textContent).toContain("75% of days");
+    const box = [...container.querySelectorAll('text[class*="goalBadgeText"]')].map((t) => t.textContent);
+    expect(box).toEqual(["Goal 65 kg Achieved", "75% of days"]);
   });
   it("uses the goal color for scales", () => {
     const { container } = donut({ data: days(4, 5), goalRaw: 4, config: getMetricChartConfig("mood") });
@@ -39,7 +39,9 @@ describe("GoalDonut", () => {
   });
   it("shows the empty states", () => {
     expect(donut({ goalRaw: undefined }).container.textContent).toContain("No goal set");
-    expect(donut({ data: days(null) }).container.textContent).toContain("No entries");
+    const empty = donut({ data: days(null) }).container;
+    const box = [...empty.querySelectorAll('text[class*="goalBadgeText"]')].map((t) => t.textContent);
+    expect(box).toEqual(["Goal 65 kg Achieved", "No entries"]);
   });
 });
 

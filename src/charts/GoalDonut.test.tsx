@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
-import { GoalDonut, GoalBar } from "./GoalDonut";
+import { GoalDonut, MiniDonut } from "./GoalDonut";
 import { getMetricChartConfig } from "./metricChartConfig";
 
 const days = (...v: Array<number | null>) => v.map((value, i) => ({ date: `2026-01-0${i + 1}`, value }));
@@ -45,10 +45,17 @@ describe("GoalDonut", () => {
   });
 });
 
-describe("GoalBar", () => {
-  it("fills to the percentage", () => {
-    const { container } = render(<GoalBar percent={40} />);
-    const fill = container.querySelector('rect[class*="goalBarFill"]')!;
-    expect(fill.getAttribute("width")).toBe("60");
+describe("MiniDonut", () => {
+  it("draws the met arc to the percentage", () => {
+    const { container } = render(<MiniDonut percent={40} />);
+    const arc = container.querySelector('circle[class*="donutMet"]')!;
+    const r = Number(arc.getAttribute("r"));
+    const [len] = arc.getAttribute("stroke-dasharray")!.split(" ").map(Number);
+    expect(len).toBeCloseTo(2 * Math.PI * r * 0.4, 1);
+  });
+  it("draws only the outline at 0%", () => {
+    const { container } = render(<MiniDonut percent={0} />);
+    expect(container.querySelectorAll('circle[class*="donutTrack"]')).toHaveLength(2);
+    expect(container.querySelector('circle[class*="donutMet"]')).toBeNull();
   });
 });

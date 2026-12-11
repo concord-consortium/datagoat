@@ -61,7 +61,7 @@ A new `GoalDonut` chart component, drawn by `MetricChart` when the type is `"don
 
 - The ring is centred in the plot area. The met arc starts at 12 o'clock and runs clockwise.
 - **Met arc color:** `--above-goal`, the bar chart's green, for every metric, scales included.
-- **Remainder:** left unfilled: only the ring's inner and outer edges are drawn, in the border color, so the card shows through. The quick-view bar's empty part is an outline the same way.
+- **Remainder:** left unfilled: only the ring's inner and outer edges are drawn, in the border color, so the card shows through.
 - **Labels:** the percentage in large display type in the centre, and above the ring one outlined box, in the same green, with two lines: "Goal of <value> achieved" and "<nn>% of days this period".
 - **Empty states:** with no counted entries the ring is empty and the box's second line reads "No entries". With no goal the box holds the single line "No goal set".
 - The average badge, hero line and today-ghost are not drawn on the donut.
@@ -77,7 +77,7 @@ A new `GoalDonut` chart component, drawn by `MetricChart` when the type is `"don
 
 For a metric whose type is donut:
 - The large value shows the goal-met percentage instead of the average.
-- A horizontal bar, filled to that percentage in the same met color as the donut, replaces the sparkline in the 150 by 30 slot.
+- A small donut (30px across, the same green arc and unfilled outline, no labels), centred in the sparkline's slot, replaces the sparkline, so the card keeps the same format as the main graph.
 - The percentage is over the card's usual series (the last 7 periods).
 - The cadence label and trend pill stay. The hidden summary reads "<name>: goal met on <nn>% of days, <trend>".
 
@@ -97,5 +97,5 @@ The donut's description: "<name> <range phrase>. Goal of <value> achieved <nn>% 
 - **Dashboard:** the toggle switches the graph and saves the choice; the picker shows four ranges; a monthly metric opens at 3mo.
 - **Quick views:** a donut metric's card shows the percentage and the bar instead of the sparkline.
 - **Forms:** both forms show the Graph choice preselected, update the preview, and save it.
-- **By hand on localhost:** the look of the donut, the toggle and the quick-view bar, which the user will tune after seeing them.
+- **By hand on localhost:** the look of the donut, the toggle and the quick-view donut, which the user will tune after seeing them.
 

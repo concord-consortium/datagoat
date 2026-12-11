@@ -58,13 +58,13 @@ describe("QuickViewsGrid", () => {
     expect(screen.getByText("Sleep Efficiency: average 80%, no trend")).toBeTruthy();
   });
 
-  it("shows the goal-met percentage and a goal bar for a donut metric", () => {
+  it("shows the goal-met percentage and a small donut for a donut metric", () => {
     setMetricOverrides({ sleepEfficiency: { chartType: "donut" } });
     const { container } = render(
       <QuickViewsGrid items={[item({ series: series(80, 90, 70, null), goalRaw: 80 })]} />,
     );
     expect(screen.getByText("67%")).toBeInTheDocument();
-    expect(container.querySelector('rect[class*="goalBarFill"]')).toBeTruthy();
+    expect(container.querySelector('circle[class*="donutMet"]')).toBeTruthy();
     expect(container.querySelector('rect[class*="barAtOrAboveGoal"]')).toBeNull();
     expect(screen.getByText(/goal met on 67% of days/)).toBeInTheDocument();
   });

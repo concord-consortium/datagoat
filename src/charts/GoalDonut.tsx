@@ -73,17 +73,29 @@ export function GoalDonut({ data, goalRaw, config, width, height }: GoalDonutPro
   );
 }
 
-const BAR_W = 150;
-const BAR_H = 30;
-const TRACK_H = 8;
+const MINI_SIZE = 30;
+const MINI_W = 6;
+const MINI_R = (MINI_SIZE - MINI_W) / 2 - 1;
 
-// The quick-view card's stand-in for the donut: a flat bar filled to the percentage.
-export function GoalBar({ percent }: { percent: number }) {
-  const y = (BAR_H - TRACK_H) / 2;
+// The quick-view card's donut: the same ring at sparkline height, unlabelled.
+export function MiniDonut({ percent, className }: { percent: number; className?: string }) {
+  const c = MINI_SIZE / 2;
+  const circumference = 2 * Math.PI * MINI_R;
   return (
-    <svg viewBox={`0 0 ${BAR_W} ${BAR_H}`} preserveAspectRatio="none" aria-hidden="true" className={css.goalBar}>
-      <rect className={css.goalBarTrack} x={0} y={y} width={BAR_W} height={TRACK_H} rx={TRACK_H / 2} />
-      <rect className={css.goalBarFill} x={0} y={y} width={(BAR_W * percent) / 100} height={TRACK_H} rx={TRACK_H / 2} />
+    <svg viewBox={`0 0 ${MINI_SIZE} ${MINI_SIZE}`} aria-hidden="true" className={className}>
+      <circle className={css.donutTrack} cx={c} cy={c} r={MINI_R + MINI_W / 2} />
+      <circle className={css.donutTrack} cx={c} cy={c} r={MINI_R - MINI_W / 2} />
+      {percent > 0 && (
+        <circle
+          className={css.donutMet}
+          cx={c}
+          cy={c}
+          r={MINI_R}
+          strokeWidth={MINI_W}
+          strokeDasharray={`${(circumference * percent) / 100} ${circumference}`}
+          transform={`rotate(-90 ${c} ${c})`}
+        />
+      )}
     </svg>
   );
 }

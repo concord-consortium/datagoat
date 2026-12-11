@@ -122,6 +122,12 @@
   overflow: visible;
 }
 
+/* A ring keeps its shape: as tall as the sparkline, centred in its slot. */
+.qvSparkWrap .qvRing {
+  width: 30px;
+  margin: 0 auto;
+}
+
 .qvFoot {
   display: flex;
   align-items: center;

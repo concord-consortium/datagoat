@@ -203,6 +203,40 @@ describe("MetricOverridesProvider", () => {
     ];
     expect("schedule" in payload).toBe(false);
   });
+  it("saveOverride writes a hero name and value", async () => {
+    setDocSpy.mockClear();
+    const save = captureSave();
+    await save()("fortyYardDash", { heroName: "Lamar Jackson", heroGoalRaw: 4.34 });
+    const payload = setDocSpy.mock.calls[0][1] as Record<string, unknown>;
+    expect(payload.heroName).toBe("Lamar Jackson");
+    expect(payload.heroGoalRaw).toBe(4.34);
+  });
+
+  it("saveOverride writes deleteField() for a null hero (clearing)", async () => {
+    setDocSpy.mockClear();
+    const save = captureSave();
+    await save()("fortyYardDash", { heroName: null, heroGoalRaw: null });
+    const payload = setDocSpy.mock.calls[0][1] as Record<string, unknown>;
+    expect(payload.heroName).toBe(DELETE_SENTINEL);
+    expect(payload.heroGoalRaw).toBe(DELETE_SENTINEL);
+  });
+
+  it("registers the hero in the chart-config overlay", () => {
+    render(
+      <MetricOverridesProvider
+        initialOverrides={[seed({
+          id: "fortyYardDash", metricId: "fortyYardDash",
+          heroName: "Lamar", heroGoalRaw: 4.34,
+        })]}
+      >
+        <div />
+      </MetricOverridesProvider>,
+    );
+    expect(getMetricOverride("fortyYardDash")).toMatchObject({
+      heroName: "Lamar",
+      heroGoalRaw: 4.34,
+    });
+  });
 });
 
 describe("MetricOverridesContext.fromDoc", () => {
@@ -217,5 +251,13 @@ describe("MetricOverridesContext.fromDoc", () => {
       fromDoc("leanMass", { ownerId: "u1", schedule: { period: "weekly-ish" } })
         .schedule,
     ).toBeUndefined();
+  });
+
+  it("reads a hero, dropping a blank name or non-numeric value", () => {
+    expect(fromDoc("fortyYardDash", { heroName: "Lamar", heroGoalRaw: 4.34 }))
+      .toMatchObject({ heroName: "Lamar", heroGoalRaw: 4.34 });
+    const bad = fromDoc("fortyYardDash", { heroName: "  ", heroGoalRaw: "4" });
+    expect(bad.heroName).toBeUndefined();
+    expect(bad.heroGoalRaw).toBeUndefined();
   });
 });

@@ -41,6 +41,15 @@ function sleepEffAverage(): string {
 }
 
 describe("MetricChartPreview", () => {
+  it("describes the hero and the axis stretched to reach it", () => {
+    const region = renderPreview(85, { ...sleepEff, heroName: "Coach", heroGoalRaw: 120 });
+    expect(
+      within(region).getByRole("img", { name: "Sleep Efficiency chart preview" }),
+    ).toHaveAccessibleDescription(
+      `Sample data. Goal 85%, hero goal Coach 120%, average ${sleepEffAverage()}, y-axis from 0% to 120%.`,
+    );
+  });
+
   it("titles the card and the chart with the metric name", () => {
     const region = renderPreview(85);
     expect(within(region).getByText("Sleep Efficiency")).toBeInTheDocument();

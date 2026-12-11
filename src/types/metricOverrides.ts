@@ -20,6 +20,8 @@ export interface MetricOverride {
   goalRaw?: number;
   yTopRaw?: number;
   yBottomRaw?: number;
+  heroName?: string;
+  heroGoalRaw?: number;
   // Per-user override of the metric's schedule (built-in default or
   // custom-def value). Absent => fall back to the metric's own schedule.
   schedule?: MetricSchedule;

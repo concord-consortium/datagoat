@@ -66,3 +66,15 @@
 .goalBadgeText {
   fill: #E8E29A;
 }
+
+/* Dashed so it reads as distinct from the solid goal line without color. */
+.heroLine {
+  stroke: var(--hero-goal);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.heroLabel {
+  fill: var(--hero-goal);
+  font-size: 11px;
+}

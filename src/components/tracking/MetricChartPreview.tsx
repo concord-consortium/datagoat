@@ -2,7 +2,12 @@ import { useId, useState } from "react";
 import clsx from "clsx";
 import { MetricChart } from "../../charts/MetricChart";
 import { computeAverage } from "../../charts/chartSeries";
-import { isOnAxis, type MetricChartConfig } from "../../charts/metricChartConfig";
+import {
+  heroGoalOf,
+  isOnAxis,
+  stretchToInclude,
+  type MetricChartConfig,
+} from "../../charts/metricChartConfig";
 import { generatePreviewSeries } from "../../charts/previewSeries";
 import { TIME_RANGE_DAYS, type TimeRangeKey } from "../../charts/timeRanges";
 import { TimeRangePicker } from "../dashboard/TimeRangePicker";
@@ -26,8 +31,8 @@ interface MetricChartPreviewProps {
 }
 
 // The chart as it will look with the goal and y-axis on the form, drawn
-// over sample data. The axis is never stretched to fit the goal; a note
-// says when the goal is outside it.
+// over sample data. The axis is stretched for a hero goal but never for the
+// goal; a note says when the goal is outside it.
 export function MetricChartPreview({
   metricId,
   name,
@@ -44,7 +49,11 @@ export function MetricChartPreview({
     nullsCountAsZero: config.nullsCountAsZero,
   });
 
-  const goalOutside = goal !== undefined && !isOnAxis(goal, config);
+  const hero = heroGoalOf(config);
+  // What MetricBarChart will actually draw, so the description matches.
+  const shownConfig = hero ? stretchToInclude(config, hero.valueRaw) : config;
+
+  const goalOutside = goal !== undefined && !isOnAxis(goal, shownConfig);
   const goalOutsideRange =
     goal !== undefined &&
     goalRange !== undefined &&
@@ -66,8 +75,9 @@ export function MetricChartPreview({
     goal !== undefined
       ? `goal ${withUnit(goal)}${goalOutside ? " (outside the y-axis, not shown)" : ""}`
       : null,
+    hero ? `hero goal ${hero.name} ${withUnit(hero.valueRaw)}` : null,
     shownAverage !== undefined ? `average ${withUnit(shownAverage)}` : null,
-    `y-axis from ${fmt(config.yBottomRaw)} to ${fmt(config.yTopRaw)}`,
+    `y-axis from ${fmt(shownConfig.yBottomRaw)} to ${fmt(shownConfig.yTopRaw)}`,
   ].filter((part) => part !== null);
   const summary = parts.join(", ");
   const description =

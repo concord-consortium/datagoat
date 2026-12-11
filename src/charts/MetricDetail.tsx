@@ -35,6 +35,7 @@ import {
   capitalizeAthleteType,
   capitalizeGender,
   computeAverage,
+  describeHeroGoal,
   formatMetricValue,
   lookupGoalLine,
 } from "./chartSeries";
@@ -473,6 +474,7 @@ function composeDescription(
     goalLine !== undefined
       ? `Goal: ${formatMetricValue(metric.id, goalLine)}.`
       : null,
+    describeHeroGoal(metric.id),
     average !== undefined
       ? `Recent average: ${formatMetricValue(metric.id, average)}.`
       : null,

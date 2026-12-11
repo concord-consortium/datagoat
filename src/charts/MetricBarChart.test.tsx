@@ -204,3 +204,69 @@ describe("MetricBarChart — config prop", () => {
     expect(txts).not.toContain("0%");
   });
 });
+
+describe("MetricBarChart hero goal", () => {
+  const base = getBaseMetricChartConfig("sleepEfficiency");
+
+  it("draws no hero line without a hero", () => {
+    const { container } = renderInSvg(
+      <MetricBarChart metricId="sleepEfficiency" data={sampleData} rangeKey="7d"
+        width={320} height={180} config={base} />,
+    );
+    expect(container.querySelector('line[class*="heroLine"]')).toBeNull();
+  });
+
+  it("draws the hero line and name on top of the goal line", () => {
+    const { container } = renderInSvg(
+      <MetricBarChart metricId="sleepEfficiency" data={sampleData} goalRaw={75}
+        rangeKey="7d" width={320} height={180}
+        config={{ ...base, heroName: "Coach", heroGoalRaw: 90 }} />,
+    );
+    const lines = Array.from(container.querySelectorAll("line"));
+    const goalIdx = lines.findIndex((l) => l.getAttribute("class")?.includes("goalLine"));
+    const heroIdx = lines.findIndex((l) => l.getAttribute("class")?.includes("heroLine"));
+    expect(heroIdx).toBeGreaterThan(goalIdx);
+    expect(container.querySelector('text[class*="heroLabel"]')!.textContent).toBe("Coach");
+  });
+
+  it("stretches the axis to an off-axis hero and labels the new bound", () => {
+    const { container } = renderInSvg(
+      <MetricBarChart metricId="sleepEfficiency" data={sampleData} rangeKey="7d"
+        width={320} height={180}
+        config={{ ...base, heroName: "Coach", heroGoalRaw: 120 }} />,
+    );
+    const txts = Array.from(container.querySelectorAll("text")).map((t) => t.textContent);
+    expect(txts).toContain("120%");
+    expect(txts).not.toContain("100%");
+    // The hero sits at the new top of the plot.
+    expect(container.querySelector('line[class*="heroLine"]')!.getAttribute("y1")).toBe("0");
+  });
+
+  it("draws the goal line when the stretched axis brings the goal onto it", () => {
+    const { container } = renderInSvg(
+      <MetricBarChart metricId="sleepEfficiency" data={sampleData} goalRaw={110}
+        rangeKey="7d" width={320} height={180}
+        config={{ ...base, heroName: "Coach", heroGoalRaw: 120 }} />,
+    );
+    expect(container.querySelector('line[class*="goalLine"]')).not.toBeNull();
+  });
+
+  it("stretches an inverted axis for a hero better than its top", () => {
+    const { container } = renderInSvg(
+      <MetricBarChart metricId="hydration" data={sampleData} rangeKey="7d"
+        width={320} height={180}
+        config={{ ...getBaseMetricChartConfig("hydration"), heroName: "Coach", heroGoalRaw: 0.5 }} />,
+    );
+    expect(container.querySelector('line[class*="heroLine"]')!.getAttribute("y1")).toBe("0");
+  });
+
+  it("does not stretch the axis when the hero is on it", () => {
+    const { container } = renderInSvg(
+      <MetricBarChart metricId="sleepEfficiency" data={sampleData} rangeKey="7d"
+        width={320} height={180}
+        config={{ ...base, heroName: "Coach", heroGoalRaw: 90 }} />,
+    );
+    const txts = Array.from(container.querySelectorAll("text")).map((t) => t.textContent);
+    expect(txts).toContain("100%");
+  });
+});

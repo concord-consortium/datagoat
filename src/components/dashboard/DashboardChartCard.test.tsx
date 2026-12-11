@@ -78,6 +78,7 @@ function setProfile(partial: Partial<UserProfile>) {
 import { useState, type ComponentProps, type ReactElement } from "react";
 import CustomMetricIcon from "@/icons/custom-metric.svg?react";
 import { DashboardChartCard } from "./DashboardChartCard";
+import { setMetricOverrides } from "../../charts/metricChartConfig";
 
 // Stands in for the dashboard, which owns the selection. Fallback for an
 // untracked or saved id is the dashboard's job and is tested there.
@@ -279,6 +280,23 @@ describe("DashboardChartCard", () => {
     // One picker spans every category, so its label names no category.
     const label = within(container as HTMLElement).getByText("Metric");
     expect(label).toBeTruthy();
+  });
+
+  it("adds the hero goal to the chart description", () => {
+    setMetricOverrides({ leanMass: { heroName: "Coach", heroGoalRaw: 70 } });
+    try {
+      const { container } = render(
+        <Card
+          tracked={trackedOf("health", ["leanMass"])}
+          healthEntries={[]}
+          performanceEntries={[]}
+          competitionEntries={[]}
+        />,
+      );
+      expect(getSvgDesc(container)).toContain("Hero goal: Coach, 70 kg.");
+    } finally {
+      setMetricOverrides({});
+    }
   });
 });
 

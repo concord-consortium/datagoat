@@ -1,6 +1,8 @@
 import {
   getMetricChartConfig,
+  heroGoalOf,
   isOnAxis,
+  stretchToInclude,
   useChartConfigSync,
   type MetricChartConfig,
 } from "./metricChartConfig";
@@ -11,7 +13,8 @@ import { Axes } from "./Axes";
 import { Bars } from "./Bars";
 import { TodayGhost } from "./TodayGhost";
 import { GoalLineAndBadge } from "./GoalLineAndBadge";
-import { AverageBadge } from "./AverageBadge";
+import { AverageBadge, averageBadgeBand } from "./AverageBadge";
+import { HeroGoalLine, type Band } from "./HeroGoalLine";
 import { If } from "../components/common/If";
 
 export interface MetricBarChartProps {
@@ -50,7 +53,11 @@ export function MetricBarChart({
   config: configProp,
 }: MetricBarChartProps) {
   useChartConfigSync();
-  const config = configProp ?? getMetricChartConfig(metricId);
+  const baseConfig = configProp ?? getMetricChartConfig(metricId);
+  const hero = heroGoalOf(baseConfig);
+  // The axis grows to include an off-axis hero; a goal stays clipped to
+  // the axis instead (see the goal line below).
+  const config = hero ? stretchToInclude(baseConfig, hero.valueRaw) : baseConfig;
 
   const geom: ChartGeom = {
     plotLeft: M_LEFT,
@@ -88,6 +95,16 @@ export function MetricBarChart({
         ? averageRaw
         : Number(averageRaw.toFixed(avgDecimals));
 
+  const goalY =
+    goalRaw !== undefined && isOnAxis(goalRaw, config)
+      ? yScale(goalRaw)
+      : undefined;
+  const avoid: Band[] = [];
+  if (goalY !== undefined) avoid.push({ top: goalY, bottom: goalY });
+  if (roundedAverage !== undefined) {
+    avoid.push(averageBadgeBand(yScale(roundedAverage), geom));
+  }
+
   return (
     <g aria-hidden="true">
       {/* Data layer first — bars and today-ghost are painted before
@@ -111,7 +128,7 @@ export function MetricBarChart({
           Otherwise they would draw outside the plot: over the date labels
           for a goal below the axis, or off the top of the chart for a goal
           above it. The bars still use the goal for their colors. */}
-      <If condition={goalRaw !== undefined && isOnAxis(goalRaw, config)}>
+      <If condition={goalY !== undefined}>
         <GoalLineAndBadge
           goalRaw={goalRaw!}
           formatValue={config.formatValue}
@@ -121,6 +138,14 @@ export function MetricBarChart({
           isLongUnit={config.isLongUnit}
         />
       </If>
+      {hero && (
+        <HeroGoalLine
+          name={hero.name}
+          y={yScale(hero.valueRaw)}
+          geom={geom}
+          avoid={avoid}
+        />
+      )}
       <If condition={roundedAverage !== undefined}>
         <AverageBadge
           averageRaw={roundedAverage!}

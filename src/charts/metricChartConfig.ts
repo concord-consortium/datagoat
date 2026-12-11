@@ -33,6 +33,10 @@ export interface MetricChartConfig {
   // Static goal value in raw units. Profile-keyed metrics omit this and
   // resolve via PROFILE_CHART_GOALS instead.
   goalRaw?: number;
+  // Optional hero goal, drawn as a separate reference line. Only the
+  // student sets these (override or custom def); no built-in default.
+  heroName?: string;
+  heroGoalRaw?: number;
   // Format a raw value for display in axis labels and goal/avg badges.
   // Returns the bare number (no unit). The unit, if any, is appended by
   // the chart components according to the unit / showUnitOnGoalBadge
@@ -74,7 +78,10 @@ export interface MetricChartConfig {
 // user-editable fields; everything else (formatValue, inverted,
 // random, unit, ...) is inherited from the metric's base config.
 export type MetricOverrideFields = Partial<
-  Pick<MetricChartConfig, "goalRaw" | "yTopRaw" | "yBottomRaw">
+  Pick<
+    MetricChartConfig,
+    "goalRaw" | "yTopRaw" | "yBottomRaw" | "heroName" | "heroGoalRaw"
+  >
 >;
 
 const fmtRaw = (v: number) => `${v}`;
@@ -427,6 +434,33 @@ export function isOnAxis(
   return value >= low && value <= high;
 }
 
+export interface HeroGoal {
+  name: string;
+  valueRaw: number;
+}
+
+export function heroGoalOf(
+  config: Pick<MetricChartConfig, "heroName" | "heroGoalRaw">,
+): HeroGoal | undefined {
+  const name = config.heroName?.trim();
+  const valueRaw = config.heroGoalRaw;
+  if (!name || valueRaw === undefined || !Number.isFinite(valueRaw)) return undefined;
+  return { name, valueRaw };
+}
+
+// The axis widened just enough to include `value`, keeping its
+// orientation. Returns the same object when `value` is already on it.
+export function stretchToInclude<
+  T extends Pick<MetricChartConfig, "yTopRaw" | "yBottomRaw">,
+>(config: T, value: number): T {
+  if (isOnAxis(value, config)) return config;
+  const low = Math.min(config.yTopRaw, config.yBottomRaw);
+  const bound = value < low ? low : Math.max(config.yTopRaw, config.yBottomRaw);
+  return config.yTopRaw === bound
+    ? { ...config, yTopRaw: value }
+    : { ...config, yBottomRaw: value };
+}
+
 // Build a MetricChartConfig from a user-authored CustomMetricDef.
 // Inseparable percent suffix is folded into formatValue (matching the
 // existing built-in pattern); other units render as the separable
@@ -467,6 +501,11 @@ export function customDefToChartConfig(
     yBottomRaw = FALLBACK_Y_BOTTOM;
   }
   const goalRaw = Number.isFinite(def.goalRaw) ? (def.goalRaw ?? undefined) : undefined;
+  // Hero goals only apply to numeric metrics; ignore one on an older or
+  // hand-edited scale doc.
+  const isNumeric = def.primitive === "numeric";
+  const heroGoalRaw =
+    isNumeric && Number.isFinite(def.heroGoalRaw) ? def.heroGoalRaw : undefined;
   // Round to `decimals` places via toFixed, then round-trip through
   // Number so trailing zeros drop. Cleaner everywhere it's displayed:
   // y-axis labels for an integer bound (Y/N's 1 / 0) render as "1" / "0"
@@ -479,6 +518,8 @@ export function customDefToChartConfig(
     yTopRaw,
     yBottomRaw,
     goalRaw,
+    heroName: isNumeric ? def.heroName : undefined,
+    heroGoalRaw,
     formatValue: timeLayout
       ? (v) => formatDecimalToTime(v, timeLayout, decimals)
       : isPct

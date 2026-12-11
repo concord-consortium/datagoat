@@ -19,6 +19,16 @@ const BADGE_H = 22;
 const CHAR_W = 6;
 const PADDING_X = 4;
 
+// The badge's vertical extent: centred on the average, clamped inside
+// the plot.
+export function averageBadgeBand(avgY: number, geom: ChartGeom) {
+  const top = Math.max(
+    geom.plotTop,
+    Math.min(geom.plotBottom - BADGE_H, avgY - BADGE_H / 2),
+  );
+  return { top, bottom: top + BADGE_H };
+}
+
 export function AverageBadge({
   averageRaw,
   formatValue,
@@ -33,11 +43,7 @@ export function AverageBadge({
   const badgeW = Math.ceil(text.length * CHAR_W) + PADDING_X * 2;
   const badgeRight = geom.plotRight - 4;
   const badgeLeft = badgeRight - badgeW;
-  const rawTop = avgY - BADGE_H / 2;
-  const badgeY = Math.max(
-    geom.plotTop,
-    Math.min(geom.plotBottom - BADGE_H, rawTop),
-  );
+  const badgeY = averageBadgeBand(avgY, geom).top;
 
   return (
     <g className={css.avgBadge} aria-hidden="true">

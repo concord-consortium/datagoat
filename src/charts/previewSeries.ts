@@ -74,3 +74,21 @@ export function parseAxisPair(
   if (!Number.isFinite(top - bottom)) return undefined;
   return { top, bottom };
 }
+
+export const HERO_NAME_MAX = 40;
+
+// The hero typed on an edit form: undefined when both fields are blank,
+// otherwise both are required. Throws the message to show the user.
+export function parseHeroGoal(
+  nameText: string,
+  valueText: string,
+): { heroName: string; heroGoalRaw: number } | undefined {
+  const heroName = nameText.trim();
+  const valueBlank = valueText.trim() === "";
+  if (!heroName && valueBlank) return undefined;
+  if (!heroName) throw new Error("Add the hero's name.");
+  if (valueBlank) throw new Error("Add the hero's goal.");
+  const heroGoalRaw = parseOptionalNumber(valueText);
+  if (heroGoalRaw === undefined) throw new Error("Hero goal must be a number.");
+  return { heroName, heroGoalRaw };
+}

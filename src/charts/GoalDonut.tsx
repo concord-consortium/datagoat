@@ -12,6 +12,7 @@ export interface GoalDonutProps {
 }
 
 const RING_R = 52;
+const RING_W = 14;
 const BADGE_H = 22;
 const BADGE_CHAR_W = 7;
 const BADGE_PAD_X = 10;
@@ -32,7 +33,9 @@ export function GoalDonut({ data, goalRaw, config, width, height }: GoalDonutPro
   const badgeW = badge ? badge.length * BADGE_CHAR_W + BADGE_PAD_X * 2 : 0;
   return (
     <g aria-hidden="true">
-      <circle className={css.donutTrack} cx={cx} cy={cy} r={RING_R} />
+      {/* The not-met part is left unfilled: only the ring's two edges are drawn. */}
+      <circle className={css.donutTrack} cx={cx} cy={cy} r={RING_R + RING_W / 2} />
+      <circle className={css.donutTrack} cx={cx} cy={cy} r={RING_R - RING_W / 2} />
       {percent > 0 && (
         <circle
           className={metClass(config)}

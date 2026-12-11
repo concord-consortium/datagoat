@@ -81,9 +81,8 @@
 
 .donutTrack {
   fill: none;
-  stroke: var(--donut-track);
-  stroke-width: 14;
-  filter: drop-shadow(0 0 0.5px var(--border));
+  stroke: var(--border);
+  stroke-width: 1;
 }
 
 .donutMet,
@@ -120,7 +119,11 @@
 }
 
 .goalBarTrack {
-  fill: var(--donut-track);
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1;
+  /* The bar's SVG stretches to the card, so keep the outline 1px. */
+  vector-effect: non-scaling-stroke;
 }
 
 .goalBarFill.donutMet {

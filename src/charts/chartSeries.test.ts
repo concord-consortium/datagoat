@@ -6,6 +6,9 @@ import {
   buildPeriodSeries,
   computeTrend,
   describeHeroGoal,
+  goalAttainment,
+  describeGoalAttainment,
+  formatConfigValue,
 } from "./chartSeries";
 import { setMetricOverrides } from "./metricChartConfig";
 import { emptyHealthEntry, type HealthEntry, type PerformanceEntry } from "../types/data";
@@ -407,5 +410,46 @@ describe("describeHeroGoal", () => {
   it("returns null without a hero", () => {
     setMetricOverrides({});
     expect(describeHeroGoal("leanMass")).toBeNull();
+  });
+});
+
+const day = (value: number | null, i: number) => ({ date: `2026-01-0${i + 1}`, value });
+const days = (...v: Array<number | null>) => v.map(day);
+
+describe("goalAttainment", () => {
+  it("counts logged days only and rounds to a whole percent", () => {
+    expect(goalAttainment(days(5, 6, null, 2, 7, null), 5, {})).toEqual({
+      status: "ok", goalRaw: 5, met: 3, total: 4, percent: 75,
+    });
+  });
+  it("respects lower-is-better", () => {
+    expect(goalAttainment(days(4.3, 4.6, 4.5), 4.5, { lowerIsBetter: true })).toMatchObject({ met: 2, total: 3, percent: 67 });
+  });
+  it("counts a blank day as 0 when the metric does", () => {
+    expect(goalAttainment(days(100, null), 80, { nullsCountAsZero: true })).toMatchObject({ met: 1, total: 2, percent: 50 });
+  });
+  it("takes Yes as the goal for a Y/N metric with none stored", () => {
+    expect(goalAttainment(days(1, 0, 1, 1), undefined, { scaleKind: "yesNo" })).toMatchObject({ goalRaw: 1, percent: 75 });
+  });
+  it("reports no goal and no entries", () => {
+    expect(goalAttainment(days(5), undefined, {})).toEqual({ status: "noGoal" });
+    expect(goalAttainment(days(null, null), 5, {})).toEqual({ status: "noEntries", goalRaw: 5 });
+  });
+});
+
+describe("describeGoalAttainment", () => {
+  const config = { formatValue: (v: number) => `${v}`, unit: "kg", avgDecimals: 1 };
+  it("states the goal and the percentage", () => {
+    expect(describeGoalAttainment(config, days(70, 60), 65)).toBe("Goal 65 kg achieved on 50% of logged days.");
+  });
+  it("states the empty cases", () => {
+    expect(describeGoalAttainment(config, days(70), undefined)).toBe("No goal set.");
+    expect(describeGoalAttainment(config, days(null), 65)).toBe("No entries.");
+  });
+});
+
+describe("formatConfigValue", () => {
+  it("rounds, formats and appends the unit", () => {
+    expect(formatConfigValue({ formatValue: (v) => `${v}`, unit: "kg", avgDecimals: 1 }, 65.04)).toBe("65 kg");
   });
 });

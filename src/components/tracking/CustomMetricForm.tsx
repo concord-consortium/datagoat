@@ -26,7 +26,11 @@ import {
 import { useMetricOverrides } from "../../contexts/MetricOverridesContext";
 import { MetricOverrideForm } from "./MetricOverrideForm";
 import { MetricChartPreview } from "./MetricChartPreview";
-import { customDefToChartConfig } from "../../charts/metricChartConfig";
+import {
+  customDefToChartConfig,
+  type ChartKind,
+} from "../../charts/metricChartConfig";
+import { ChartTypeField } from "./ChartTypeField";
 import {
   HERO_NAME_MAX,
   parseAxisPair,
@@ -155,6 +159,7 @@ function buildPayload(
       yBottomRaw,
       avgDecimals,
       referenceUrl: trimmedRef,
+      chartType: draft.chartType,
     };
   }
 
@@ -198,6 +203,7 @@ function buildPayload(
     yTopRaw,
     yBottomRaw,
     referenceUrl: trimmedRef,
+    chartType: draft.chartType,
   };
 }
 
@@ -266,6 +272,7 @@ function buildCustomPreview(
     avgDecimals: parseOptionalNumber(draft.avgDecimals),
     levels: isNumeric ? undefined : levels,
     referenceUrl: "",
+    chartType: draft.chartType,
     createdAt: 0,
     updatedAt: 0,
   });
@@ -313,6 +320,7 @@ interface DraftState {
   // Categorical-scale display style. Only read when topLevel === "categorical".
   scaleDisplay: "cards" | "dropdown";
   schedule: MetricSchedule;
+  chartType: ChartKind;
 }
 
 // New-metric schedule default: Wellness (health) is daily, Performance is
@@ -348,6 +356,7 @@ const EMPTY_DRAFT: Omit<DraftState, "schedule" | "metricType"> = {
   yBottomRaw: "0",
   avgDecimals: "1",
   referenceUrl: "",
+  chartType: "bar",
   levels: [],
   scaleDisplay: "cards",
 };
@@ -498,6 +507,7 @@ function CustomMetricFormBody({ editing }: BodyProps) {
       // external tool that omitted the field) don't crash the controlled
       // input on undefined.
       referenceUrl: editing.referenceUrl ?? "",
+      chartType: editing.chartType ?? "bar",
       // Y/N opens with an empty draft.levels: the editor + buildPayload
       // both substitute YN_LEVELS for that case, so storing the canonical
       // pair in draft.levels would just be dead state — and would muddy a
@@ -1090,6 +1100,12 @@ function CustomMetricFormBody({ editing }: BodyProps) {
           inputMode="url"
           value={draft.referenceUrl}
           onChange={(e) => update("referenceUrl", e.target.value)}
+        />
+
+        <ChartTypeField
+          name="cm-chart-type"
+          value={draft.chartType}
+          onChange={(v) => update("chartType", v)}
         />
 
         <MetricChartPreview

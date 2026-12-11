@@ -1827,6 +1827,7 @@ const CUSTOM_FORM_ORDER: FormOrder = [
   ["Y-axis bottom", () => screen.getByLabelText("Y-axis bottom")],
   ["Decimals", () => screen.getByLabelText("Decimals")],
   ["Reference URL", () => screen.getByLabelText("Reference URL (optional)")],
+  ["Graph", () => screen.getByRole("group", { name: "Graph" })],
 ];
 
 
@@ -2181,5 +2182,51 @@ describe("CustomMetricForm coach card", () => {
     renderAt("/add-metric/health/new", { wrapper: OpenCoachCards });
     const card = await screen.findByRole("region", { name: "Build Your Own" });
     expect(card.closest("form")).toBeNull();
+  });
+});
+
+describe("CustomMetricForm graph type", () => {
+  it("saves a new metric as a donut", async () => {
+    const user = userEvent.setup();
+    (mockedSetDoc as ReturnType<typeof vi.fn>).mockClear();
+    renderAt("/add-metric/health/new");
+    await chooseCategory(user, "Wellness");
+    await user.type(screen.getByLabelText("Metric Name"), "Dash");
+    await user.click(screen.getByRole("radio", { name: "Average Goal Achievement" }));
+    expect(preview().querySelector('circle[class*="donutTrack"]')).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(screen.getByText("back to tracking setup")).toBeInTheDocument());
+    expect(mockedSetDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ chartType: "donut" }),
+    );
+  });
+
+  it("keeps a stored donut selected and sends the change when editing", async () => {
+    const user = userEvent.setup();
+    (mockedUpdateDoc as ReturnType<typeof vi.fn>).mockClear();
+    renderEditForm("health", {
+      id: "c_d",
+      ownerId: "u1",
+      name: "Stretch Minutes",
+      metricType: "health",
+      primitive: "numeric",
+      inputType: "numeric",
+      unit: "min",
+      goalRaw: 15,
+      yTopRaw: 30,
+      yBottomRaw: 0,
+      avgDecimals: 0,
+      referenceUrl: "",
+      chartType: "donut",
+      createdAt: 0,
+      updatedAt: 0,
+    });
+    expect(screen.getByRole("radio", { name: "Average Goal Achievement" })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: "Daily values" }));
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+    await waitFor(() => expect(mockedUpdateDoc).toHaveBeenCalled());
+    const patch = (mockedUpdateDoc as ReturnType<typeof vi.fn>).mock.calls.at(-1)![1];
+    expect(patch.chartType).toBe("bar");
   });
 });

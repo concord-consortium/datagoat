@@ -10,7 +10,10 @@ import {
   capitalizeGender,
   lookupGoalLine,
 } from "../../charts/chartSeries";
-import { getBaseMetricChartConfig } from "../../charts/metricChartConfig";
+import {
+  getBaseMetricChartConfig,
+  type ChartKind,
+} from "../../charts/metricChartConfig";
 import {
   HERO_NAME_MAX,
   parseAxisPair,
@@ -24,6 +27,7 @@ import { TextField } from "../form/TextField";
 import { ScheduleField } from "../form/ScheduleField";
 import { TimeInput } from "../logs/TimeInput";
 import { MetricChartPreview } from "./MetricChartPreview";
+import { ChartTypeField } from "./ChartTypeField";
 import { resolveTimeLayout } from "../../utils/timeValue";
 import {
   resolveSchedule,
@@ -177,6 +181,10 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
   const [schedule, setSchedule] = useState<MetricSchedule>(() =>
     resolveSchedule(metric.schedule, existing?.schedule),
   );
+  const defaultKind: ChartKind = base.chartType === "donut" ? "donut" : "bar";
+  const [chartKind, setChartKind] = useState<ChartKind>(
+    existing?.chartType ?? defaultKind,
+  );
   const [error, setError] = useState<string | null>(null);
   // Per-field flag for TimeInputs holding an in-progress invalid entry.
   // Those entries never propagate to goalRaw/yTopRaw/yBottomRaw, so
@@ -217,6 +225,7 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
     ...base,
     yTopRaw: previewAxis.top,
     yBottomRaw: previewAxis.bottom,
+    chartType: chartKind,
     heroName,
     heroGoalRaw: timeFieldErrors["mo-hero-goal"]
       ? undefined
@@ -317,6 +326,13 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
       if (existing?.schedule !== undefined) patch.schedule = null;
     } else {
       patch.schedule = schedule;
+    }
+
+    // Like the schedule: the default is stored as no override.
+    if (chartKind === defaultKind) {
+      if (existing?.chartType !== undefined) patch.chartType = null;
+    } else {
+      patch.chartType = chartKind;
     }
 
     try {
@@ -427,6 +443,12 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
             onErrorChange={(hasError) => setTimeFieldError("mo-ybot", hasError)}
           />
         </div>
+
+        <ChartTypeField
+          name="mo-chart-type"
+          value={chartKind}
+          onChange={setChartKind}
+        />
 
         <MetricChartPreview
           metricId={metric.id}

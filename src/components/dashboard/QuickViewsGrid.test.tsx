@@ -9,6 +9,7 @@ import { DEFAULT_PROFILE_KEY } from "../../data/profileVariants";
 import { resolveSchedule } from "../../types/metricSchedule";
 import { sectionFor } from "../../metrics/logSections";
 import type { TrackedMetric } from "../logs/useTrackedMetrics";
+import { setMetricOverrides } from "../../charts/metricChartConfig";
 import { generateDemoSeries } from "../../charts/useChartSeries";
 import type { SchedulePeriod } from "../../types/metricSchedule";
 
@@ -53,6 +54,18 @@ describe("QuickViewsGrid", () => {
     expect(screen.getByText("80%")).toBeTruthy();
     expect(screen.getByText("No trend")).toBeTruthy();
     expect(screen.getByText("Sleep Efficiency: average 80%, no trend")).toBeTruthy();
+  });
+
+  it("shows the goal-met percentage and a goal bar for a donut metric", () => {
+    setMetricOverrides({ sleepEfficiency: { chartType: "donut" } });
+    const { container } = render(
+      <QuickViewsGrid items={[item({ series: series(80, 90, 70, null), goalRaw: 80 })]} />,
+    );
+    expect(screen.getByText("67%")).toBeInTheDocument();
+    expect(container.querySelector('rect[class*="goalBarFill"]')).toBeTruthy();
+    expect(container.querySelector('rect[class*="barAtOrAboveGoal"]')).toBeNull();
+    expect(screen.getByText(/goal met on 67% of days/)).toBeInTheDocument();
+    setMetricOverrides({});
   });
 
   it("gives each card a visually-hidden summary", () => {

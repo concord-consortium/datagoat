@@ -1,10 +1,12 @@
 import { Link } from "react-router-dom";
 import CustomMetricIcon from "@/icons/custom-metric.svg?react";
+import { GoalBar, metClass } from "../../charts/GoalDonut";
 import { MetricSparkline } from "../../charts/MetricSparkline";
 import {
   buildPeriodSeries,
   computeAverage,
   formatMetricValue,
+  goalAttainment,
   lookupGoalLine,
   type BuildSeriesArgs,
 } from "../../charts/chartSeries";
@@ -74,14 +76,22 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
   const config = getMetricChartConfig(item.id);
   const hasData = item.series.some((d) => d.value !== null);
   const average = hasData ? computeAverage(item.series, { nullsCountAsZero: config.nullsCountAsZero }) : undefined;
-  const value = average === undefined ? "—" : formatMetricValue(item.id, average);
+  const isDonut = config.chartType === "donut";
+  const attainment = isDonut ? goalAttainment(item.series, item.goalRaw, config) : undefined;
+  const percent = attainment?.status === "ok" ? attainment.percent : undefined;
+  const value = isDonut
+    ? percent === undefined ? "—" : `${percent}%`
+    : average === undefined ? "—" : formatMetricValue(item.id, average);
   const trend = describeTrend(item.series, config, SPAN_PHRASE[item.period]);
+  const summary = isDonut
+    ? `${item.name}: ${percent === undefined ? "" : `goal met on ${percent}% of days, `}${trend.summary}`
+    : `${item.name}: ${average === undefined ? "" : `average ${value}, `}${trend.summary}`;
   const Icon = item.Icon ?? CustomMetricIcon;
 
   return (
     <Link to={`/log?metric=${encodeURIComponent(item.id)}`} className={css.qvCard}>
       <span className={common.visuallyHidden}>
-        {`${item.name}: ${average === undefined ? "" : `average ${value}, `}${trend.summary}`}
+        {summary}
       </span>
       <span className={common.visuallyHidden}>, log data</span>
       <span className={css.qvTop} aria-hidden="true">
@@ -92,7 +102,11 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
       </span>
       <span className={css.qvVal} aria-hidden="true">{value}</span>
       <span className={css.qvSparkWrap}>
-        <MetricSparkline metricId={item.id} data={item.series} goalRaw={item.goalRaw} width={150} height={30} stretch />
+        {isDonut ? (
+          <GoalBar percent={percent ?? 0} met={metClass(config)} />
+        ) : (
+          <MetricSparkline metricId={item.id} data={item.series} goalRaw={item.goalRaw} width={150} height={30} stretch />
+        )}
       </span>
       <span className={css.qvFoot} aria-hidden="true">
         <span className={css.qvCad}>{SCALE_LABEL[item.period]}</span>

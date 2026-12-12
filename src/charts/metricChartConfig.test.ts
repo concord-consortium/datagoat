@@ -487,6 +487,8 @@ describe("chart kind and scale kind", () => {
     const scale = { ...yn, levels: [{ label: "Low", value: 1 }, { label: "Mid", value: 2 }, { label: "High", value: 3 }] };
     expect(customDefToChartConfig(yn).isYesNo).toBe(true);
     expect(customDefToChartConfig(scale).isYesNo).toBeUndefined();
+    // A metric switched to Y/N can keep its old goal; it must not count.
+    expect(customDefToChartConfig({ ...yn, goalRaw: 5 }).goalRaw).toBeUndefined();
   });
   it("marks winning percentage as the built-in Y/N metric", () => {
     expect(getMetricChartConfig("winningPercentage").isYesNo).toBe(true);

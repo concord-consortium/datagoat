@@ -538,12 +538,15 @@ export function customDefToChartConfig(
   // their decimals ("0.7", "0.583" → "0.6").
   const formatNumber = (v: number): string =>
     String(Number(v.toFixed(decimals)));
+  const isYesNo = isYesNoLevels(def.levels);
   return {
     chartType: def.chartType ?? "bar",
-    isYesNo: isYesNoLevels(def.levels) || undefined,
+    isYesNo: isYesNo || undefined,
     yTopRaw,
     yBottomRaw,
-    goalRaw,
+    // Y/N has no goal field. A metric switched to Y/N can still carry its
+    // old goal (updates keep omitted fields), and it must not count.
+    goalRaw: isYesNo ? undefined : goalRaw,
     heroName: isNumeric ? def.heroName : undefined,
     heroGoalRaw,
     formatValue: timeLayout

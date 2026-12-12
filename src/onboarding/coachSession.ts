@@ -77,8 +77,7 @@ function readClosed(uid: string): string[] {
   }
 }
 
-// A card's key is its screen. Every Metric Info screen shares one card, so
-// closing it on one metric closes it on all of them.
+// A card's key is its screen.
 export function coachCardKey(screen: string): string {
   return screen;
 }

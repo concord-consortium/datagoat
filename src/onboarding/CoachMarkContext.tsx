@@ -22,12 +22,14 @@ import { clearClosed, decideFirstVisit, isClosed, markClosed } from "./coachSess
 // So the list of screens with cards lives in the screens, not in the header.
 //
 // Opening rule: on the athlete's first visit (see coachSession), a card opens
-// on its own unless they closed it earlier in this session. Otherwise it
-// starts closed, and the logo opens it.
+// on its own unless they closed it earlier in this session (except SHOW_ONCE
+// cards, below). Otherwise it starts closed, and the logo opens it.
 //
 // Some cards open on their own only once (SHOW_ONCE). Every screen of that
-// kind shares one card, so after the first one, seeing it again is
-// repetitive. Opening such a card on its own also records it as closed.
+// kind (for example, every metric's Metric Info) shares one card, so after
+// the first one, seeing it again is repetitive. Opening such a card on its
+// own also records it as closed, so it stays closed on later screens even
+// if the athlete never closed it.
 
 const SHOW_ONCE: ReadonlySet<CoachScreen> = new Set(["metricInfo", "editMetric", "addMetric"]);
 
@@ -37,9 +39,11 @@ export interface CoachCardRegistration {
   screen: CoachScreen;
   // The card's DOM id, for the logo button's aria-controls.
   domId: string;
-  // One object per mounted card. It tells a card that registers again (as
-  // React does in development, or when the first-visit answer arrives)
-  // apart from a new card for the same screen.
+  // One object per mounted card. It tells a card whose registration is
+  // checked again apart from a new card for the same screen. React's
+  // development double mount registers a card twice, and the provider
+  // checks it again when the first-visit answer arrives or the athlete
+  // changes.
   instance: object;
 }
 
@@ -103,7 +107,7 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
     if (firstVisitRef.current !== true || !currentUid) return false;
     if (!SHOW_ONCE.has(card.screen)) return !isClosed(currentUid, card.cardKey);
     const shownKey = `${currentUid}:${card.cardKey}`;
-    // The card that opened on its own registered again, so keep it open.
+    // The card that opened on its own is checked again, so keep it open.
     if (shownOnceRef.current.get(shownKey) === card.instance) return true;
     if (isClosed(currentUid, card.cardKey)) return false;
     markClosed(currentUid, card.cardKey);

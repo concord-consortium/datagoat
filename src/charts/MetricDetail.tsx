@@ -177,8 +177,8 @@ export function MetricDetail({ type }: MetricDetailProps) {
 
   return (
     <div className={css.detailScreen}>
-      {/* All metrics share one card. The key replaces it when the metric
-          changes, so the opening rule runs again on each metric. */}
+      {/* The key replaces the card when the metric changes, so the opening
+          rule runs again on each metric. */}
       <CoachCard key={metric.id} screen="metricInfo" />
       <div className={css.chartSection}>
         <ChartHeading title={`Your ${metric.name}`} range={range} />

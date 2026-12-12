@@ -60,6 +60,9 @@ export function CoachCard({ screen, instance, tightBottom, onboarding }: CoachCa
   const onMore = () => {
     const card = sectionRef.current;
     if (!card || collapsing) return;
+    // Set first: under reduced motion the callback below runs at once, and
+    // its reset must be the last write.
+    setCollapsing(true);
     cancelCollapseRef.current = collapseCard(card, () => {
       cancelCollapseRef.current = null;
       // The steps are found again here, so the tour shows what is on
@@ -69,7 +72,6 @@ export function CoachCard({ screen, instance, tightBottom, onboarding }: CoachCa
         setCollapsing(false);
       }
     });
-    setCollapsing(true);
   };
 
   if (!isOpen) return null;

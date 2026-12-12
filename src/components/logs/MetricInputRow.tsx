@@ -93,8 +93,10 @@ export function MetricInputRow(props: MetricInputRowProps) {
   return (
     // Every row carries the guided tour's hooks. Closed sections don't render
     // their rows, so the tour finds the first row of the first open section.
+    // The "Recent Average" hook goes only on cells that show an average and a
+    // sparkline; other rows show a total or today's value there.
     <tr className={css.metricInputRow} data-metric-row={metric.id}>
-      <td data-tour="log-avg">
+      <td data-tour={sparklineData !== undefined ? "log-avg" : undefined}>
         <div className={css.trackCell}>
           <If condition={sparklineData !== undefined}>
             <MetricSparkline

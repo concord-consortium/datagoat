@@ -246,6 +246,15 @@ describe("CoachCard", () => {
       expect(section().style.maxHeight).toBe("0px");
     });
 
+    it("works again under reduced motion after a tour that couldn't start", () => {
+      setReducedMotion(true);
+      ctx.startTour = vi.fn(() => false);
+      renderInMain("dash-calendar");
+      fireEvent.click(more()!);
+      fireEvent.click(more()!);
+      expect(ctx.startTour).toHaveBeenCalledTimes(2);
+    });
+
     it("is passed over by the skip link", () => {
       ctx.openKey = "dashboard";
       render(

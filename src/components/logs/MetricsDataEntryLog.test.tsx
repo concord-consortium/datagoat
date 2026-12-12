@@ -512,4 +512,23 @@ describe("MetricsDataEntryLog guided-tour hooks", () => {
     const firstName = document.querySelector('[data-tour="log-metric-name"]')!;
     expect(firstName.closest("section")).toBe(header.closest("section"));
   });
+
+  it("marks only the Avg cells that show an average", () => {
+    renderPage();
+    // Open every section, so the performance and competition rows show.
+    for (const header of document.querySelectorAll<HTMLElement>(
+      '[data-tour="log-section-header"][aria-expanded="false"]',
+    )) {
+      fireEvent.click(header);
+    }
+    const rows = [...document.querySelectorAll<HTMLTableRowElement>("tr[data-metric-row]")];
+    const avgHook = (id: string) => {
+      const row = rows.find((r) => r.dataset.metricRow === id);
+      expect(row).toBeDefined();
+      return row!.cells[0].dataset.tour;
+    };
+    expect(avgHook("hydration")).toBe("log-avg");
+    expect(avgHook("scores")).toBeUndefined();
+    expect(avgHook("fortyYardDash")).toBeUndefined();
+  });
 });

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useState } from "react";
 import clsx from "clsx";
 import CloseIcon from "@/icons/close.svg?react";
 import { CoachGoatBadge } from "./CoachGoatBadge";
@@ -24,7 +24,7 @@ interface CoachCardProps {
 export function CoachCard({ screen, tightBottom, onboarding }: CoachCardProps) {
   const { register, unregister, openKey, close } = useCoachMark();
   const cardKey = coachCardKey(screen);
-  const instance = useRef({}).current;
+  const [instance] = useState(() => ({}));
   const domId = `coach-card-${screen}`;
   const headingId = `${domId}-heading`;
 

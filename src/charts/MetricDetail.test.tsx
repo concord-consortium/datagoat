@@ -136,6 +136,7 @@ vi.mock("../data/metricGoals", async () => {
 import { MetricDetail } from "./MetricDetail";
 import { OpenCoachCards } from "../test/coachCards";
 import { CoachMarkProvider } from "../onboarding/CoachMarkContext";
+import { CoachLogoButton } from "../onboarding/CoachLogoButton";
 import { buildCodapWrappedUrl } from "../codap/codapUrl";
 
 function customDef(
@@ -454,7 +455,7 @@ describe("MetricDetail - Category", () => {
 });
 
 describe("MetricDetail coach card", () => {
-  it("shows the card again on the next metric after it was closed on one", async () => {
+  it("opens the card on its own on the first metric only, on a first visit", async () => {
     sessionStorage.clear();
     const savedLoadState = userMock.loadState;
     // Tracking setup unfinished, so this session is a first visit.
@@ -485,12 +486,47 @@ describe("MetricDetail coach card", () => {
       );
       const card = () => screen.queryByRole("region", { name: "About This Metric" });
       expect(card()).not.toBeNull();
-      await userEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));
-      expect(card()).toBeNull();
+      // Not closed, but it still doesn't open on its own on the next metric.
       await userEvent.click(screen.getByRole("link", { name: "next metric" }));
-      expect(card()).not.toBeNull();
+      expect(card()).toBeNull();
     } finally {
       userMock.loadState = savedLoadState;
+      sessionStorage.clear();
+    }
+  });
+
+  it("closes a card a returning athlete opened when they move to another metric", async () => {
+    sessionStorage.clear();
+    try {
+      render(
+        <MemoryRouter initialEntries={["/health/leanMass"]}>
+          <CoachMarkProvider>
+            <CoachLogoButton imgClassName="" />
+            <Routes>
+              <Route
+                path="/health/:metricId"
+                element={
+                  <>
+                    <MetricDetail type="health" />
+                    <Link to="/health/hydration">next metric</Link>
+                  </>
+                }
+              />
+            </Routes>
+          </CoachMarkProvider>
+        </MemoryRouter>,
+      );
+      const card = () => screen.queryByRole("region", { name: "About This Metric" });
+      expect(card()).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Tips for this screen" }));
+      expect(card()).not.toBeNull();
+      await userEvent.click(screen.getByRole("link", { name: "next metric" }));
+      expect(card()).toBeNull();
+      // The new card registered, so the logo is still a button.
+      expect(
+        screen.getByRole("button", { name: "Tips for this screen" }).getAttribute("aria-expanded"),
+      ).toBe("false");
+    } finally {
       sessionStorage.clear();
     }
   });

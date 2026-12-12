@@ -11,8 +11,6 @@ import css from "./CoachCard.module.css";
 
 interface CoachCardProps {
   screen: CoachScreen;
-  // The metric id on Metric Info (see coachCardKey).
-  instance?: string;
   // Tighter 12px space below the card (Tracked Metrics Setup and the Log).
   tightBottom?: boolean;
   // Profile only: true shows the first-visit text. It comes from the
@@ -28,17 +26,18 @@ interface CoachCardProps {
 //
 // "More" starts the screen's guided tour. It shows only while at least one
 // tour step's target is on screen.
-export function CoachCard({ screen, instance, tightBottom, onboarding }: CoachCardProps) {
+export function CoachCard({ screen, tightBottom, onboarding }: CoachCardProps) {
   const { register, unregister, openKey, close, firstVisit, startTour } = useCoachMark();
-  const cardKey = coachCardKey(screen, instance);
+  const cardKey = coachCardKey(screen);
+  const [instance] = useState(() => ({}));
   const domId = `coach-card-${screen}`;
   const headingId = `${domId}-heading`;
   const isOpen = openKey === cardKey;
 
   useLayoutEffect(() => {
-    register({ cardKey, screen, domId });
+    register({ cardKey, screen, domId, instance });
     return () => unregister(cardKey);
-  }, [cardKey, screen, domId, register, unregister]);
+  }, [cardKey, screen, domId, instance, register, unregister]);
 
   const hasTour = useHasTourSteps(isOpen, screen, firstVisit);
   const sectionRef = useRef<HTMLElement>(null);

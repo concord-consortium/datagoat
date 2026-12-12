@@ -4,7 +4,6 @@ import type { ProfileLoadState, UserProfile } from "../types/profile";
 import {
   clearClosed,
   clearPausedTour,
-  coachCardKey,
   decideFirstVisit,
   getPausedTour,
   isClosed,
@@ -108,15 +107,6 @@ describe("closed records", () => {
     expect(isClosed("u2", "dashboard")).toBe(false);
   });
 
-  it("keeps Metric Info records per metric", () => {
-    const hydration = coachCardKey("metricInfo", "hydration");
-    const sleep = coachCardKey("metricInfo", "sleepTime");
-    expect(hydration).toBe("metricInfo:hydration");
-    markClosed("u1", hydration);
-    expect(isClosed("u1", hydration)).toBe(true);
-    expect(isClosed("u1", sleep)).toBe(false);
-  });
-
   it("treats an unreadable stored value as no records", () => {
     sessionStorage.setItem("datagoat:coach:u1:closed", "not json");
     expect(isClosed("u1", "dashboard")).toBe(false);
@@ -137,14 +127,12 @@ describe("paused tours", () => {
   });
 
   it("keeps separate records for each uid and each card", () => {
-    const hydration = coachCardKey("metricInfo", "hydration");
-    const sleep = coachCardKey("metricInfo", "sleep");
-    markTourPaused("u1", hydration, "info-chart");
-    expect(getPausedTour("u1", sleep)).toBeNull();
-    expect(getPausedTour("u2", hydration)).toBeNull();
-    markTourPaused("u1", sleep, "info-range");
-    clearPausedTour("u1", hydration);
-    expect(getPausedTour("u1", sleep)).toBe("info-range");
+    markTourPaused("u1", "dashboard", "dash-chart");
+    expect(getPausedTour("u1", "trackedMetricsSetup")).toBeNull();
+    expect(getPausedTour("u2", "dashboard")).toBeNull();
+    markTourPaused("u1", "trackedMetricsSetup", "setup-add-metric");
+    clearPausedTour("u1", "dashboard");
+    expect(getPausedTour("u1", "trackedMetricsSetup")).toBe("setup-add-metric");
   });
 
   it("treats an unreadable stored value as no records", () => {

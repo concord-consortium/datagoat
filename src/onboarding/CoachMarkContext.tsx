@@ -32,19 +32,38 @@ import { useGuidedTour, type TourEnding } from "./useGuidedTour";
 // So the list of screens with cards lives in the screens, not in the header.
 //
 // Opening rule: on the athlete's first visit (see coachSession), a card opens
-// on its own unless they closed it earlier in this session. Otherwise it
-// starts closed, and the logo opens it.
+// on its own unless they closed it earlier in this session (except SHOW_ONCE
+// cards, below). Otherwise it starts closed, and the logo opens it.
+//
+// Some cards open on their own only once (SHOW_ONCE). Every screen of that
+// kind (for example, every metric's Metric Info) shares one card, so after
+// the first one, seeing it again is repetitive. Opening such a card on its
+// own also records it as closed, so it stays closed on later screens even
+// if the athlete never closed it.
 //
 // Guided tours: the card's "More" starts the screen's tour (startTour). A
 // tour closed partway through is saved as paused, and the logo resumes it
 // before it opens the card.
 
+const SHOW_ONCE: ReadonlySet<CoachScreen> = new Set(["metricInfo", "editMetric", "addMetric"]);
+
+// Every metric's Metric Info shares one card, so a tour paused there is
+// forgotten each time a metric opens, even the same one again. Each metric
+// starts from the card.
+const FORGET_TOUR_ON_ENTRY: ReadonlySet<CoachScreen> = new Set(["metricInfo"]);
+
 export interface CoachCardRegistration {
-  // The screen, plus the metric id on Metric Info (see coachCardKey).
+  // See coachCardKey.
   cardKey: string;
   screen: CoachScreen;
   // The card's DOM id, for the logo button's aria-controls.
   domId: string;
+  // One object per mounted card. It tells a card whose registration is
+  // checked again apart from a new card for the same screen. React's
+  // development double mount registers a card twice, and the provider
+  // checks it again when the first-visit answer arrives or the athlete
+  // changes.
+  instance: object;
 }
 
 export interface CoachMarkContextValue {
@@ -107,19 +126,34 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
   firstVisitRef.current = firstVisit;
   uidRef.current = uid;
 
-  const shouldOpen = useCallback((cardKey: string): boolean => {
+  // The show-once card that opened on its own, per athlete and card key.
+  const shownOnceRef = useRef(new Map<string, object>());
+
+  const shouldOpen = useCallback((card: CoachCardRegistration): boolean => {
     const currentUid = uidRef.current;
-    return firstVisitRef.current === true && !!currentUid && !isClosed(currentUid, cardKey);
+    if (firstVisitRef.current !== true || !currentUid) return false;
+    if (!SHOW_ONCE.has(card.screen)) return !isClosed(currentUid, card.cardKey);
+    const shownKey = `${currentUid}:${card.cardKey}`;
+    // The card that opened on its own is checked again, so keep it open.
+    if (shownOnceRef.current.get(shownKey) === card.instance) return true;
+    if (isClosed(currentUid, card.cardKey)) return false;
+    markClosed(currentUid, card.cardKey);
+    shownOnceRef.current.set(shownKey, card.instance);
+    return true;
   }, []);
 
   const register = useCallback(
     (card: CoachCardRegistration) => {
       registeredRef.current = card;
       setRegistered(card);
+      const currentUid = uidRef.current;
+      if (currentUid && FORGET_TOUR_ON_ENTRY.has(card.screen)) {
+        clearPausedTour(currentUid, card.cardKey);
+      }
       // Apply the opening rule on every registration, even for the key that
       // was registered before (returning to a screen). Never reuse an old
       // openKey.
-      setOpenKey(shouldOpen(card.cardKey) ? card.cardKey : null);
+      setOpenKey(shouldOpen(card) ? card.cardKey : null);
     },
     [shouldOpen],
   );
@@ -151,7 +185,7 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
     effectUidRef.current = uid;
     const card = registeredRef.current;
     if (!card) return;
-    if (shouldOpen(card.cardKey)) setOpenKey(card.cardKey);
+    if (shouldOpen(card)) setOpenKey(card.cardKey);
     else if (!sameAthlete) setOpenKey(null);
   }, [firstVisit, uid, shouldOpen]);
 
@@ -223,8 +257,9 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
       return;
     }
     // Reopening clears the closed record, so on a first visit the card
-    // appears on its own again until it's closed again.
-    if (uid) clearClosed(uid, card.cardKey);
+    // appears on its own again until it's closed again. A show-once card
+    // stays recorded as closed.
+    if (uid && !SHOW_ONCE.has(card.screen)) clearClosed(uid, card.cardKey);
     setOpenKey(card.cardKey);
     // The card is always first on the screen; bring it into view.
     const main = document.getElementById("main-content");

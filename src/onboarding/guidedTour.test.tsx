@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { Link, MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Outlet, Route, Routes, useParams } from "react-router-dom";
 import type { ProfileLoadState } from "../types/profile";
 
 // A thin stand-in for the coachmarks engine. It records what the tour asks
@@ -126,13 +126,38 @@ function FakeDashboard() {
   );
 }
 
-function tree() {
+// A Metric Info stand-in. As on the real screen, the key gives each metric
+// a new card.
+function FakeMetricInfo() {
+  const { id } = useParams();
   return (
-    <MemoryRouter initialEntries={["/dashboard"]}>
+    <>
+      <CoachCard key={id} screen="metricInfo" />
+      <div data-tour="info-chart">chart</div>
+      <div data-tour="info-range">range</div>
+      <div data-tour="info-definition">definition</div>
+      <Link to="/metric/sleep">to sleep</Link>
+      <Link to="/about">to about</Link>
+    </>
+  );
+}
+
+function tree(start = "/dashboard") {
+  return (
+    <MemoryRouter initialEntries={[start]}>
       <Routes>
         <Route element={<Shell />}>
           <Route path="/dashboard" element={<FakeDashboard />} />
-          <Route path="/about" element={<Link to="/dashboard">to dashboard</Link>} />
+          <Route path="/metric/:id" element={<FakeMetricInfo />} />
+          <Route
+            path="/about"
+            element={
+              <>
+                <Link to="/dashboard">to dashboard</Link>
+                <Link to="/metric/sleep">to sleep</Link>
+              </>
+            }
+          />
         </Route>
       </Routes>
     </MemoryRouter>
@@ -333,5 +358,45 @@ describe("guided tours", () => {
     await userEvent.click(screen.getByRole("link", { name: "to dashboard" }));
     await userEvent.click(logo());
     expect(engine().index).toBe(1);
+  });
+
+  describe("Metric Info", () => {
+    const infoCard = () => screen.queryByRole("region", { name: "About This Metric" });
+
+    async function pauseOn(start: string) {
+      render(tree(start));
+      await userEvent.click(more());
+      const e = engine();
+      act(() => e.show(1));
+      act(() => e.cancel());
+      expect(getPausedTour("u1", "metricInfo")).toBe("info-range");
+      return e;
+    }
+
+    it("forgets a paused tour when another metric opens", async () => {
+      const e = await pauseOn("/metric/hydration");
+      await userEvent.click(screen.getByRole("link", { name: "to sleep" }));
+      expect(getPausedTour("u1", "metricInfo")).toBeNull();
+      await userEvent.click(logo());
+      expect(infoCard()).not.toBeNull();
+      expect(engine()).toBe(e);
+    });
+
+    it("forgets a paused tour when the same metric opens again", async () => {
+      const e = await pauseOn("/metric/sleep");
+      await userEvent.click(screen.getByRole("link", { name: "to about" }));
+      await userEvent.click(screen.getByRole("link", { name: "to sleep" }));
+      expect(getPausedTour("u1", "metricInfo")).toBeNull();
+      await userEvent.click(logo());
+      expect(infoCard()).not.toBeNull();
+      expect(engine()).toBe(e);
+    });
+
+    it("resumes a paused tour while the metric stays open", async () => {
+      const e = await pauseOn("/metric/hydration");
+      await userEvent.click(logo());
+      expect(engine()).not.toBe(e);
+      expect(engine().index).toBe(1);
+    });
   });
 });

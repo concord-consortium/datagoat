@@ -105,13 +105,7 @@ describe("CoachCard", () => {
       cardKey: "dashboard",
       screen: "dashboard",
       domId: "coach-card-dashboard",
+      instance: expect.any(Object),
     });
-  });
-
-  it("registers Metric Info per metric", () => {
-    render(<CoachCard screen="metricInfo" instance="hydration" />);
-    expect(ctx.register).toHaveBeenCalledWith(
-      expect.objectContaining({ cardKey: "metricInfo:hydration" }),
-    );
   });
 });

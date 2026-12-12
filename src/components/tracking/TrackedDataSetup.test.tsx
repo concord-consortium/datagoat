@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { ProfileLoadState, UserProfile } from "../../types/profile";
+import { countTourTarget } from "../../test/tourTargets";
 
 // CustomMetricsProvider's useAuth is mocked via the auth-context stub
 // so the provider renders without exercising Firestore. We rely on the
@@ -413,5 +414,30 @@ describe("TrackedDataSetup — logging frequency", () => {
     );
     const row = screen.getByRole("link", { name: "Lean Mass" }).closest("tr");
     expect(row).toHaveTextContent("Log: 2× yearly");
+  });
+});
+
+describe("TrackedDataSetup guided-tour hooks", () => {
+  it("marks the Add link, the Go To Dashboard button, and the first Wellness row once each", () => {
+    renderWith();
+    for (const id of [
+      "setup-add-metric",
+      "setup-section-header",
+      "setup-drag-handle",
+      "setup-track-check",
+      "setup-metric-name",
+      "setup-info-btn",
+      "setup-edit-btn",
+      "setup-go-to-dashboard",
+    ]) {
+      expect(countTourTarget(id)).toBe(1);
+    }
+    expect(document.querySelector('[data-tour="setup-section-header"]')).toBe(
+      screen.getByRole("button", { name: /^wellness metrics, /i }),
+    );
+    // The row hooks are on the first Wellness row.
+    const firstRow = document.querySelector('[data-tour="setup-metric-name"]')!.closest("tr")!;
+    expect(firstRow.parentElement!.firstElementChild).toBe(firstRow);
+    expect(firstRow.closest("section")!.textContent).toMatch(/wellness metrics/i);
   });
 });

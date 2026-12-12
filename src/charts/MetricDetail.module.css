@@ -39,6 +39,15 @@
   margin: 4px auto 16px;
 }
 
+/* ── Info section (prototype .metric-info-section) ── */
+
+/* Wraps a section's heading and content, so the guided tour can highlight
+   both. It adds no spacing: with no padding or border, the heading's and
+   content's margins pass through it as before. */
+.infoSection {
+  margin: 0;
+}
+
 /* ── Info section heading (prototype lines 683-697) ── */
 
 .infoSectionHeading {
@@ -59,7 +68,7 @@
 /* The chart divider sits immediately above the first info-section-heading;
    collapse the heading's top margin so the visual rhythm matches the
    prototype (line 2539). */
-.chartDivider + .infoSectionHeading {
+.chartDivider + .infoSection > .infoSectionHeading {
   margin-top: 0;
 }
 

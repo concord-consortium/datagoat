@@ -41,6 +41,7 @@ export function DashLogHeader({
       className={css.dashLogHeader}
       aria-label={label}
       data-skip-link-exclude
+      data-tour="dash-log-today"
     >
       <div className={css.dashLogNavBtn} aria-hidden="true">
         <CalendarIcon />

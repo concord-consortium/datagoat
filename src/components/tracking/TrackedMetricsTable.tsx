@@ -48,6 +48,9 @@ interface TrackedMetricsTableProps {
   // The metric's effective schedule (a user override wins over the
   // metric's own). A function, so this table needs no context of its own.
   scheduleFor: (def: MetricDefinition) => MetricSchedule;
+  // Marks this section's header and first row for the guided tour. Set on
+  // one section only, so each tour target is found once.
+  tourTargets?: boolean;
 }
 
 export function TrackedMetricsTable({
@@ -59,6 +62,7 @@ export function TrackedMetricsTable({
   onChangeOrder,
   onToggleCheck,
   scheduleFor,
+  tourTargets,
 }: TrackedMetricsTableProps) {
   // Display order: any metric in trackedIds first (in user-chosen order),
   // followed by registry metrics not yet in the tracked list (so the user
@@ -151,6 +155,7 @@ export function TrackedMetricsTable({
           aria-expanded={open}
           aria-controls={regionId}
           onClick={() => setOpen((v) => !v)}
+          data-tour={tourTargets ? "setup-section-header" : undefined}
         >
           <span>{heading}</span>
           {/* The visible count is hidden from assistive tech; the
@@ -214,7 +219,7 @@ export function TrackedMetricsTable({
                   </tr>
                 </thead>
                 <tbody>
-                  {orderedRows.map((m) => (
+                  {orderedRows.map((m, i) => (
                     <SortableMetricRow
                       key={m.id}
                       id={m.id}
@@ -228,6 +233,7 @@ export function TrackedMetricsTable({
                       reorderHintId={reorderHintId}
                       isCustom={customIds?.has(m.id)}
                       scheduleLabel={formatLogFrequency(scheduleFor(m))}
+                      tourTargets={tourTargets && i === 0}
                     />
                   ))}
                 </tbody>

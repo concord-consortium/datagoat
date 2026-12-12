@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PROFILE_TEXT, SCREEN_TEXT, type CoachScreen } from "./coachCardContent";
 import type { CoachMarkContextValue } from "./CoachMarkContext";
@@ -9,6 +9,7 @@ const ctx = vi.hoisted(() => ({
   openKey: null as string | null,
   close: (() => {}) as () => void,
   register: (() => {}) as (card: unknown) => void,
+  startTour: (() => true) as () => boolean,
 }));
 
 vi.mock("./CoachMarkContext", () => ({
@@ -17,7 +18,14 @@ vi.mock("./CoachMarkContext", () => ({
     close: ctx.close,
     register: ctx.register,
     unregister: () => {},
+    firstVisit: false,
+    startTour: ctx.startTour,
   }),
+}));
+
+// jsdom has no layout; an element in the page counts as laid out.
+vi.mock("@concord-consortium/coachmarks", () => ({
+  isLaidOut: (el: HTMLElement) => el.isConnected,
 }));
 
 import { CoachCard } from "./CoachCard";
@@ -27,6 +35,12 @@ beforeEach(() => {
   ctx.openKey = null;
   ctx.close = vi.fn();
   ctx.register = vi.fn();
+  ctx.startTour = vi.fn(() => true);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("CoachCard", () => {
@@ -62,12 +76,6 @@ describe("CoachCard", () => {
     expect(section.id).toBe("coach-card-dashboard");
   });
 
-  it("has no More button", () => {
-    ctx.openKey = "dashboard";
-    render(<CoachCard screen="dashboard" />);
-    expect(screen.getAllByRole("button")).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: /more/i })).toBeNull();
-  });
 
   it("calls close() from ✕, which is a plain button so it never submits a form", async () => {
     ctx.openKey = "dashboard";
@@ -106,6 +114,154 @@ describe("CoachCard", () => {
       screen: "dashboard",
       domId: "coach-card-dashboard",
       instance: expect.any(Object),
+    });
+  });
+
+  describe("More", () => {
+    // The card inside <main>, with some of the Dashboard's tour targets.
+    function renderInMain(...targets: string[]) {
+      ctx.openKey = "dashboard";
+      return render(
+        <main id="main-content">
+          <CoachCard screen="dashboard" />
+          {targets.map((t) => (
+            <div key={t} data-tour={t} />
+          ))}
+        </main>,
+      );
+    }
+    const more = () => screen.queryByRole("button", { name: "More" });
+    const section = () => screen.getByRole("region", { name: "Your Dashboard" });
+    function setReducedMotion(reduce: boolean) {
+      vi.spyOn(window, "matchMedia").mockImplementation(
+        (query: string) => ({ matches: reduce, media: query }) as MediaQueryList,
+      );
+    }
+
+    it("is hidden when no tour step is on screen", () => {
+      renderInMain();
+      expect(more()).toBeNull();
+    });
+
+    it("shows when a tour step is on screen, and is a plain button", () => {
+      renderInMain("dash-calendar");
+      expect(more()?.getAttribute("type")).toBe("button");
+    });
+
+    it("shows once a target appears after the card opened", async () => {
+      renderInMain();
+      expect(more()).toBeNull();
+      const target = document.createElement("div");
+      target.dataset.tour = "dash-chart";
+      act(() => {
+        screen.getByRole("main").appendChild(target);
+      });
+      await waitFor(() => expect(more()).not.toBeNull());
+    });
+
+    it("stops watching <main> when the card closes", () => {
+      const disconnect = vi.spyOn(MutationObserver.prototype, "disconnect");
+      const { rerender } = renderInMain("dash-calendar");
+      expect(disconnect).not.toHaveBeenCalled();
+      ctx.openKey = null;
+      rerender(
+        <main id="main-content">
+          <CoachCard screen="dashboard" />
+        </main>,
+      );
+      expect(disconnect).toHaveBeenCalled();
+    });
+
+    it("starts the tour at once under reduced motion", () => {
+      setReducedMotion(true);
+      renderInMain("dash-calendar");
+      fireEvent.click(more()!);
+      expect(ctx.startTour).toHaveBeenCalledOnce();
+    });
+
+    it("collapses the card first, then starts the tour", () => {
+      vi.useFakeTimers();
+      setReducedMotion(false);
+      renderInMain("dash-calendar");
+      fireEvent.click(more()!);
+      expect(section().style.maxHeight).toBe("0px");
+      expect(ctx.startTour).not.toHaveBeenCalled();
+      // A second click while collapsing does nothing.
+      fireEvent.click(more()!);
+      act(() => vi.advanceTimersByTime(480));
+      expect(ctx.startTour).toHaveBeenCalledOnce();
+    });
+
+    it("starts the tour when the collapse transition ends", () => {
+      setReducedMotion(false);
+      renderInMain("dash-calendar");
+      fireEvent.click(more()!);
+      fireEvent.transitionEnd(section(), { propertyName: "opacity" });
+      expect(ctx.startTour).not.toHaveBeenCalled();
+      fireEvent.transitionEnd(section(), { propertyName: "max-height" });
+      expect(ctx.startTour).toHaveBeenCalledOnce();
+    });
+
+    it("doesn't start the tour if the card is hidden while it collapses", () => {
+      vi.useFakeTimers();
+      setReducedMotion(false);
+      const { rerender } = renderInMain("dash-calendar");
+      fireEvent.click(more()!);
+      // The logo hides the card.
+      ctx.openKey = null;
+      rerender(
+        <main id="main-content">
+          <CoachCard screen="dashboard" />
+          <div data-tour="dash-calendar" />
+        </main>,
+      );
+      act(() => vi.advanceTimersByTime(480));
+      expect(ctx.startTour).not.toHaveBeenCalled();
+    });
+
+    it("doesn't start the tour if the screen changes while the card collapses", () => {
+      vi.useFakeTimers();
+      setReducedMotion(false);
+      const { unmount } = renderInMain("dash-calendar");
+      fireEvent.click(more()!);
+      unmount();
+      act(() => vi.advanceTimersByTime(480));
+      expect(ctx.startTour).not.toHaveBeenCalled();
+    });
+
+    it("restores the card if the tour can't start", () => {
+      setReducedMotion(false);
+      ctx.startTour = vi.fn(() => false);
+      renderInMain("dash-calendar");
+      fireEvent.click(more()!);
+      fireEvent.transitionEnd(section(), { propertyName: "max-height" });
+      expect(section().style.maxHeight).toBe("");
+      fireEvent.click(more()!);
+      expect(section().style.maxHeight).toBe("0px");
+    });
+
+    it("works again under reduced motion after a tour that couldn't start", () => {
+      setReducedMotion(true);
+      ctx.startTour = vi.fn(() => false);
+      renderInMain("dash-calendar");
+      fireEvent.click(more()!);
+      fireEvent.click(more()!);
+      expect(ctx.startTour).toHaveBeenCalledTimes(2);
+    });
+
+    it("is passed over by the skip link", () => {
+      ctx.openKey = "dashboard";
+      render(
+        <main id="main-content">
+          <CoachCard screen="dashboard" />
+          <button type="button" data-tour="dash-calendar">
+            First control
+          </button>
+        </main>,
+      );
+      expect(more()).not.toBeNull();
+      focusFirstContentControl(screen.getByRole("main"));
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "First control" }));
     });
   });
 });

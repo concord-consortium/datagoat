@@ -270,6 +270,7 @@ export function ProfileForm() {
           placeholder="Your name"
           value={watched.fullName ?? ""}
           error={errors.fullName?.message}
+          tourTarget="profile-fullname"
           {...register("fullName")}
         />
 
@@ -480,6 +481,7 @@ export function ProfileForm() {
             type="submit"
             className={buttons.setupBtn}
             disabled={isSubmitting}
+            data-tour="profile-setup-tracking"
           >
             Set Up Your Tracked Data
           </button>

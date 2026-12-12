@@ -7,6 +7,7 @@ import {
   setCustomChartConfigs,
 } from "../../charts/metricChartConfig";
 import type { ProfileLoadState, UserProfile } from "../../types/profile";
+import { tourTargetIds } from "../../test/tourTargets";
 import type {
   CompetitionEntry,
   DataLoadState,
@@ -489,5 +490,45 @@ describe("MetricsDataEntryLog coach card", () => {
   it("renders the Log card", () => {
     renderPage("/log", { wrapper: OpenCoachCards });
     expect(screen.getByRole("region", { name: "Your Metrics Data Entry Log" })).toBeTruthy();
+  });
+});
+
+describe("MetricsDataEntryLog guided-tour hooks", () => {
+  it("marks the date bar, and the first header and row of the open sections", () => {
+    renderPage();
+    expect(tourTargetIds()).toEqual(
+      expect.arrayContaining([
+        "log-date-nav",
+        "log-section-header",
+        "log-avg",
+        "log-metric-name",
+        "log-record",
+      ]),
+    );
+    // The tour uses the first of each: the Daily section's header, and the
+    // first row of the first open section (Daily, open by default).
+    const header = document.querySelector('[data-tour="log-section-header"]')!;
+    expect(header.textContent).toMatch(/daily/i);
+    const firstName = document.querySelector('[data-tour="log-metric-name"]')!;
+    expect(firstName.closest("section")).toBe(header.closest("section"));
+  });
+
+  it("marks only the Avg cells that show an average", () => {
+    renderPage();
+    // Open every section, so the performance and competition rows show.
+    for (const header of document.querySelectorAll<HTMLElement>(
+      '[data-tour="log-section-header"][aria-expanded="false"]',
+    )) {
+      fireEvent.click(header);
+    }
+    const rows = [...document.querySelectorAll<HTMLTableRowElement>("tr[data-metric-row]")];
+    const avgHook = (id: string) => {
+      const row = rows.find((r) => r.dataset.metricRow === id);
+      expect(row).toBeDefined();
+      return row!.cells[0].dataset.tour;
+    };
+    expect(avgHook("hydration")).toBe("log-avg");
+    expect(avgHook("scores")).toBeUndefined();
+    expect(avgHook("fortyYardDash")).toBeUndefined();
   });
 });

@@ -37,6 +37,8 @@ export function LogSection({ section, count, defaultOpen, children }: LogSection
           aria-expanded={open}
           aria-controls={regionId}
           onClick={() => setOpen((v) => !v)}
+          // Every section carries the hook; the tour uses the first.
+          data-tour="log-section-header"
         >
           <span id={labelId}>{sectionLabel(section)}</span>
           <span className={css.count}>

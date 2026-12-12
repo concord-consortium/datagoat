@@ -49,6 +49,8 @@ vi.mock("../../onboarding/CoachMarkContext", async () => {
       firstVisit: false,
       register: () => {},
       unregister: () => {},
+      isTourOpen: false,
+      startTour: () => false,
       activateFromLogo: () => {},
       close: () => {},
       logoButtonRef: { current: null },

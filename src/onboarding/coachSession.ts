@@ -97,3 +97,41 @@ export function clearClosed(uid: string, cardKey: string): void {
   if (!closed.includes(cardKey)) return;
   write(closedKey(uid), JSON.stringify(closed.filter((k) => k !== cardKey)));
 }
+
+// Paused guided tours. When the athlete closes a tour partway through, the
+// step they were on is saved here, so the logo can pick the tour up again.
+// The step is saved by its data-tour target id, not its position: which
+// steps are on screen can change before the tour resumes.
+const pausedKey = (uid: string) => `datagoat:coach:${uid}:pausedTours`;
+
+function readPaused(uid: string): Record<string, string> {
+  const raw = read(pausedKey(uid));
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const result: Record<string, string> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (typeof value === "string") result[key] = value;
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+// The saved step's target id for this card's tour, or null.
+export function getPausedTour(uid: string, cardKey: string): string | null {
+  return readPaused(uid)[cardKey] ?? null;
+}
+
+export function markTourPaused(uid: string, cardKey: string, stepId: string): void {
+  write(pausedKey(uid), JSON.stringify({ ...readPaused(uid), [cardKey]: stepId }));
+}
+
+export function clearPausedTour(uid: string, cardKey: string): void {
+  const paused = readPaused(uid);
+  if (!(cardKey in paused)) return;
+  delete paused[cardKey];
+  write(pausedKey(uid), JSON.stringify(paused));
+}

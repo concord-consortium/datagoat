@@ -247,9 +247,28 @@ describe("CoachMarkProvider", () => {
     });
 
     it("opens a show-once card on its own in React's development double mount", async () => {
+      onceScreen = "metricInfo";
       render(<StrictMode>{tree()}</StrictMode>);
       await go("to once a");
-      expect(screen.queryByRole("region", { name: "About This Metric" })).not.toBeNull();
+      expect(
+        screen.queryByRole("region", { name: SCREEN_TEXT.metricInfo.heading }),
+      ).not.toBeNull();
+    });
+
+    it("records a show-once card as closed when it opens after the first-visit answer arrives", async () => {
+      // Only the local copy so far, so the answer waits for the server.
+      ctx.loadState = { status: "missing", fromCache: true };
+      const { rerender } = render(tree());
+      await go("to once a");
+      const infoCard = () =>
+        screen.queryByRole("region", { name: SCREEN_TEXT.metricInfo.heading });
+      expect(infoCard()).toBeNull();
+      ctx.loadState = { status: "missing" };
+      rerender(tree());
+      expect(infoCard()).not.toBeNull();
+      await go("to dashboard");
+      await go("to once b");
+      expect(infoCard()).toBeNull();
     });
 
     it("reopens a card on a first visit after it was closed and then reopened", async () => {

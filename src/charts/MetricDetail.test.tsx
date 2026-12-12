@@ -521,6 +521,10 @@ describe("MetricDetail coach card", () => {
       expect(card()).not.toBeNull();
       await userEvent.click(screen.getByRole("link", { name: "next metric" }));
       expect(card()).toBeNull();
+      // The new card registered, so the logo is still a button.
+      expect(
+        screen.getByRole("button", { name: "Tips for this screen" }).getAttribute("aria-expanded"),
+      ).toBe("false");
     } finally {
       sessionStorage.clear();
     }

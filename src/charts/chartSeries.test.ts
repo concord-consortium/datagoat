@@ -4,6 +4,7 @@ import {
   buildAlignedSeries,
   computeAverage,
   buildPeriodSeries,
+  periodWindowValues,
   computeTrend,
   describeHeroGoal,
   goalAttainment,
@@ -300,6 +301,14 @@ describe("buildPeriodSeries", () => {
     const out = buildPeriodSeries(periodArgs([perf("2026-11-18", 4.9), perf("2026-11-19", 4.8)], "weekly"));
     expect(out[5]).toEqual({ date: "2026-11-18", value: 4.9 });
     expect(out[6]).toEqual({ date: "2026-11-25", value: 4.8 });
+  });
+
+  it("periodWindowValues: every logged value inside the 7 weekly periods", () => {
+    const out = periodWindowValues(
+      periodArgs([perf("2026-11-23", 5.1), perf("2026-11-24", 5.0), perf("2026-10-07", 9.9)], "weekly"),
+    );
+    // 2026-10-07 is before the oldest period starts (after 2026-10-07).
+    expect(out.map((d) => d.value).sort()).toEqual([5, 5.1]);
   });
 
   it("monthly: 7 month-long periods ending today", () => {

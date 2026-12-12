@@ -348,6 +348,20 @@ export function buildPeriodSeries(
   });
 }
 
+// The values logged inside the quick-view window (the last 7 periods), one
+// per entry, for counts that the per-period averages would distort. Daily
+// metrics keep their aligned series, blank days included.
+export function periodWindowValues(args: PeriodSeriesArgs): Array<{ value: number | null }> {
+  const { period } = args;
+  if (period === "daily") return buildAlignedSeries({ ...args, rangeDays: QUICK_VIEW_SLOTS });
+  const today = todayMidnight();
+  const end = toISO(periodEnd(period, today, 0));
+  const after = toISO(periodEnd(period, today, QUICK_VIEW_SLOTS));
+  return [...metricValuesByDate(args)]
+    .filter(([d]) => d > after && d <= end)
+    .map(([, value]) => ({ value }));
+}
+
 // Compute the average over a date-aligned series. Default behavior:
 // filter nulls and average over the days that have data. When
 // `nullsCountAsZero` is true, nulls are treated as 0 and the divisor

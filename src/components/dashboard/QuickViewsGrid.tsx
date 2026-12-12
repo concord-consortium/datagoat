@@ -8,6 +8,7 @@ import {
   formatMetricValue,
   goalAttainment,
   lookupGoalLine,
+  periodWindowValues,
   type BuildSeriesArgs,
 } from "../../charts/chartSeries";
 import { getMetricChartConfig } from "../../charts/metricChartConfig";
@@ -25,6 +26,8 @@ export interface QuickViewItem {
   Icon?: MetricDefinition["Icon"];
   period: SchedulePeriod;
   series: Array<{ date: string; value: number | null }>;
+  // Each value logged in the same window, for the donut's goal count.
+  loggedValues: Array<{ value: number | null }>;
   goalRaw?: number;
 }
 
@@ -54,13 +57,16 @@ export function buildQuickViewItems(
 ): QuickViewItem[] {
   return metrics.map((m) => {
     const period = m.schedule?.period ?? "irregular";
-    const real = buildPeriodSeries({ ...entries, type: m.type, metricId: m.id, period });
+    const args = { ...entries, type: m.type, metricId: m.id, period };
+    const real = buildPeriodSeries(args);
+    const series = demoMode ? demoSeries(m.id, real) : real;
     return {
       id: m.id,
       name: m.name,
       Icon: m.builtInDef?.Icon,
       period,
-      series: demoMode ? demoSeries(m.id, real) : real,
+      series,
+      loggedValues: demoMode ? series : periodWindowValues(args),
       goalRaw: lookupGoalLine(m.id, profileKey),
     };
   });
@@ -77,7 +83,7 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
   const hasData = item.series.some((d) => d.value !== null);
   const average = hasData ? computeAverage(item.series, { nullsCountAsZero: config.nullsCountAsZero }) : undefined;
   const isDonut = config.chartType === "donut";
-  const attainment = isDonut ? goalAttainment(item.series, item.goalRaw, config) : undefined;
+  const attainment = isDonut ? goalAttainment(item.loggedValues, item.goalRaw, config) : undefined;
   const percent = attainment?.status === "ok" ? attainment.percent : undefined;
   const value = isDonut
     ? percent === undefined ? "—" : `${percent}%`

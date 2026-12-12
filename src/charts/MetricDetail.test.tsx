@@ -6,7 +6,7 @@
 // snapshot resolves. Both paths were added in commits 65028ce and
 // f6600b8 and aren't covered by the in-place chart-engine tests.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, type RenderOptions } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
@@ -133,6 +133,7 @@ vi.mock("../data/metricGoals", async () => {
 });
 
 import { MetricDetail } from "./MetricDetail";
+import { setMetricOverrides } from "./metricChartConfig";
 import { OpenCoachCards } from "../test/coachCards";
 import { CoachMarkProvider } from "../onboarding/CoachMarkContext";
 import { buildCodapWrappedUrl } from "../codap/codapUrl";
@@ -250,6 +251,8 @@ describe("MetricDetail — custom-metric handling", () => {
 });
 
 describe("MetricDetail - schedule display", () => {
+  afterEach(() => setMetricOverrides({}));
+
   beforeEach(() => {
     metricOverridesMock.getOverride.mockReturnValue(undefined);
   });
@@ -265,6 +268,14 @@ describe("MetricDetail - schedule display", () => {
     renderAt("/health/c_s", "health");
     expect(screen.getByText("Schedule")).toBeInTheDocument();
     expect(screen.getByText("2× Weekly")).toBeInTheDocument();
+  });
+
+  it("draws and describes the donut when the metric's type is donut", () => {
+    setMetricOverrides({ leanMass: { chartType: "donut" } });
+    renderAt("/health/leanMass", "health");
+    const desc = document.querySelector("svg desc")!.textContent!;
+    expect(desc).toMatch(/No entries\.|achieved \d+% of days this period\./);
+    expect(document.querySelector('circle[class*="donutTrack"]')).toBeTruthy();
   });
 
   it("omits the redundant Schedule line for a built-in already described by When Collected", () => {

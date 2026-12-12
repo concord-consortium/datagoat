@@ -1,0 +1,21 @@
+.toggle {
+  flex: 0 0 auto;
+  border-radius: 10px;
+}
+
+/* Two selectors' worth, to beat the time picker's pill-end radii. */
+.toggle .btn {
+  border-radius: 7px;
+}
+
+.btn {
+  flex: 0 0 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon {
+  width: 26px;
+  height: 26px;
+}

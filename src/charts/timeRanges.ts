@@ -19,16 +19,15 @@ export const TIME_RANGE_DAYS = {
 export type TimeRangeKey = keyof typeof TIME_RANGE_DAYS;
 
 // The main chart's range for a metric of this cadence: wide enough to show
-// its points, applied whenever the metric is shown.
+// its points, applied whenever the metric is shown. The picker tops out
+// at 3mo, so slower cadences all land there.
 export function rangeForPeriod(period: SchedulePeriod): TimeRangeKey {
   switch (period) {
     case "weekly":
-      return "3mo";
     case "monthly":
-      return "6mo";
     case "yearly":
     case "irregular":
-      return "1y";
+      return "3mo";
     case "daily":
       return "7d";
   }

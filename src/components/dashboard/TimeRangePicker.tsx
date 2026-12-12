@@ -3,7 +3,7 @@ import common from "../common.module.css";
 import css from "./TimeRangePicker.module.css";
 import type { TimeRangeKey } from "../../charts/timeRanges";
 
-const RANGES: TimeRangeKey[] = ["7d", "2w", "30d", "3mo", "6mo", "1y"];
+const RANGES: TimeRangeKey[] = ["7d", "2w", "30d", "3mo"];
 
 // Self-describing names for screen readers. Visible buttons keep the
 // short pill label ("7d") for space; a visually-hidden expansion is
@@ -18,7 +18,7 @@ const RANGE_LABELS: Record<TimeRangeKey, string> = {
   "1y": "Last year",
 };
 
-// Heading-style label (e.g. "Last 7 days", "Last year") used by MetricDetail's
+// Heading-style label (e.g. "Last 7 days", "Last 3 months") used by MetricDetail's
 // chart-date strip and shared by the SR description phrase below.
 export function rangeLabel(range: TimeRangeKey): string {
   switch (range) {

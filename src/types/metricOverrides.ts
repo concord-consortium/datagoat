@@ -11,6 +11,7 @@
 // metric goals/axes, but the override shape (partial goal + axis
 // fields) is generic and could later apply to custom metrics too.
 // Avoid `builtin` in identifiers to keep that door open.
+import type { ChartKind } from "../charts/metricChartConfig";
 import type { MetricSchedule } from "./metricSchedule";
 
 export interface MetricOverride {
@@ -22,6 +23,7 @@ export interface MetricOverride {
   yBottomRaw?: number;
   heroName?: string;
   heroGoalRaw?: number;
+  chartType?: ChartKind;
   // Per-user override of the metric's schedule (built-in default or
   // custom-def value). Absent => fall back to the metric's own schedule.
   schedule?: MetricSchedule;

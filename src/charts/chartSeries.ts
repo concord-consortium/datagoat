@@ -11,6 +11,7 @@ import {
   getMetricChartConfig,
   getMetricOverride,
   heroGoalOf,
+  meetsGoal,
   type MetricChartConfig,
 } from "./metricChartConfig";
 
@@ -62,12 +63,57 @@ export function lookupGoalLine(
 //   formatMetricValue("protein", 1.42)         → "1.4 g/kg"
 //   formatMetricValue("hydration", 3)          → "3"
 export function formatMetricValue(metricId: string, raw: number): string {
-  const config = getMetricChartConfig(metricId);
+  return formatConfigValue(getMetricChartConfig(metricId), raw);
+}
+
+type FormatConfig = Pick<MetricChartConfig, "formatValue" | "unit" | "timeLayout" | "avgDecimals">;
+
+// Same rules as formatMetricValue, for a config that isn't registered under
+// a metric id (the edit sheets' preview).
+export function formatConfigValue(config: FormatConfig, raw: number): string {
   if (config.timeLayout) return config.formatValue(raw); // no pre-round, no unit suffix
-  const decimals = config.avgDecimals ?? 1;
-  const rounded = Number(raw.toFixed(decimals));
+  const rounded = Number(raw.toFixed(config.avgDecimals ?? 1));
   const formatted = config.formatValue(rounded);
   return config.unit ? `${formatted} ${config.unit}` : formatted;
+}
+
+export type GoalAttainment =
+  | { status: "noGoal" }
+  | { status: "noEntries"; goalRaw: number }
+  | { status: "ok"; goalRaw: number; met: number; total: number; percent: number };
+
+// Share of logged entries that meet the goal. Days with no entry are left
+// out, except for metrics that already count a blank day as 0.
+export function goalAttainment(
+  data: Array<{ value: number | null }>,
+  goalRaw: number | undefined,
+  config: Pick<MetricChartConfig, "lowerIsBetter" | "nullsCountAsZero" | "isYesNo">,
+): GoalAttainment {
+  const goal = goalRaw ?? (config.isYesNo ? 1 : undefined);
+  if (goal === undefined) return { status: "noGoal" };
+  const values = data
+    .map((d) => d.value ?? (config.nullsCountAsZero ? 0 : null))
+    .filter((v): v is number => v !== null);
+  if (values.length === 0) return { status: "noEntries", goalRaw: goal };
+  const met = values.filter((v) => meetsGoal(v, goal, config)).length;
+  return {
+    status: "ok",
+    goalRaw: goal,
+    met,
+    total: values.length,
+    percent: Math.round((met / values.length) * 100),
+  };
+}
+
+export function describeGoalAttainment(
+  config: FormatConfig & Parameters<typeof goalAttainment>[2],
+  data: Array<{ value: number | null }>,
+  goalRaw: number | undefined,
+): string {
+  const a = goalAttainment(data, goalRaw, config);
+  if (a.status === "noGoal") return "No goal set.";
+  if (a.status === "noEntries") return "No entries.";
+  return `Goal of ${formatConfigValue(config, a.goalRaw)} achieved ${a.percent}% of days this period.`;
 }
 
 export function describeHeroGoal(metricId: string): string | null {
@@ -300,6 +346,20 @@ export function buildPeriodSeries(
     const values = dates.filter((d) => d > after && d <= end).map((d) => valueByDate.get(d)!);
     return { date: end, value: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null };
   });
+}
+
+// The values logged inside the quick-view window (the last 7 periods), one
+// per entry, for counts that the per-period averages would distort. Daily
+// metrics keep their aligned series, blank days included.
+export function periodWindowValues(args: PeriodSeriesArgs): Array<{ value: number | null }> {
+  const { period } = args;
+  if (period === "daily") return buildAlignedSeries({ ...args, rangeDays: QUICK_VIEW_SLOTS });
+  const today = todayMidnight();
+  const end = toISO(periodEnd(period, today, 0));
+  const after = toISO(periodEnd(period, today, QUICK_VIEW_SLOTS));
+  return [...metricValuesByDate(args)]
+    .filter(([d]) => d > after && d <= end)
+    .map(([, value]) => ({ value }));
 }
 
 // Compute the average over a date-aligned series. Default behavior:

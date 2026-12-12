@@ -1,4 +1,4 @@
-import type { MetricChartConfig } from "./metricChartConfig";
+import { meetsGoal, type MetricChartConfig } from "./metricChartConfig";
 import type { ChartGeom } from "./chartGeom";
 import css from "./MetricBarChart.module.css";
 
@@ -28,10 +28,7 @@ export function Bars({ data, goalRaw, config, yScale, geom }: BarsProps) {
   const cellW = N > 0 ? geom.plotWidth / N : 0;
   const barW = cellW * BAR_WIDTH_RATIO;
 
-  const meetsGoal = (v: number): boolean => {
-    if (goalRaw === undefined) return true;
-    return config.lowerIsBetter ? v <= goalRaw : v >= goalRaw;
-  };
+  const met = (v: number): boolean => goalRaw === undefined || meetsGoal(v, goalRaw, config);
 
   return (
     <g aria-hidden="true">
@@ -47,7 +44,7 @@ export function Bars({ data, goalRaw, config, yScale, geom }: BarsProps) {
           Math.min(yScale(d.value), geom.plotBottom),
         );
         const h = Math.max(2, geom.plotBottom - yTop);
-        const className = meetsGoal(d.value)
+        const className = met(d.value)
           ? css.barAtOrAboveGoal
           : css.barBelowGoal;
         // Round to the metric's display decimals before formatting so

@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import clsx from "clsx";
 import { MetricChart } from "../../charts/MetricChart";
-import { computeAverage } from "../../charts/chartSeries";
+import { computeAverage, describeGoalAttainment } from "../../charts/chartSeries";
 import {
   heroGoalOf,
   isOnAxis,
@@ -71,17 +71,22 @@ export function MetricChartPreview({
     average === undefined || config.timeLayout
       ? average
       : Number(average.toFixed(config.avgDecimals ?? 1));
-  const parts = [
-    goal !== undefined
-      ? `goal ${withUnit(goal)}${goalOutside ? " (outside the y-axis, not shown)" : ""}`
-      : null,
-    hero ? `hero goal ${hero.name} ${withUnit(hero.valueRaw)}` : null,
-    shownAverage !== undefined ? `average ${withUnit(shownAverage)}` : null,
-    `y-axis from ${fmt(shownConfig.yBottomRaw)} to ${fmt(shownConfig.yTopRaw)}`,
-  ].filter((part) => part !== null);
-  const summary = parts.join(", ");
-  const description =
-    `Sample data. ${summary[0].toUpperCase()}${summary.slice(1)}.`;
+  const isDonut = config.chartType === "donut";
+  let description: string;
+  if (isDonut) {
+    description = `Sample data. ${describeGoalAttainment(config, series, goal)}`;
+  } else {
+    const parts = [
+      goal !== undefined
+        ? `goal ${withUnit(goal)}${goalOutside ? " (outside the y-axis, not shown)" : ""}`
+        : null,
+      hero ? `hero goal ${hero.name} ${withUnit(hero.valueRaw)}` : null,
+      shownAverage !== undefined ? `average ${withUnit(shownAverage)}` : null,
+      `y-axis from ${fmt(shownConfig.yBottomRaw)} to ${fmt(shownConfig.yTopRaw)}`,
+    ].filter((part) => part !== null);
+    const summary = parts.join(", ");
+    description = `Sample data. ${summary[0].toUpperCase()}${summary.slice(1)}.`;
+  }
 
   return (
     <section className={css.preview} aria-labelledby={labelId}>
@@ -111,7 +116,7 @@ export function MetricChartPreview({
               between {goalRange?.min} and {goalRange?.max}.
             </p>
           </If>
-          <If condition={goalOutside && !goalOutsideRange}>
+          <If condition={goalOutside && !goalOutsideRange && !isDonut}>
             <p className={css.note}>
               Your goal ({goal !== undefined ? withUnit(goal) : ""}) is outside
               the y-axis range, so it won't show on the chart. Widen the y-axis

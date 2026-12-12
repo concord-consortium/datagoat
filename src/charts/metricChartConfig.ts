@@ -14,9 +14,34 @@ import { useSyncExternalStore } from "react";
 import { randomFloat, randomInt } from "./randomValues";
 import { formatDecimalToTime, resolveTimeLayout, type TimeLayout } from "../utils/timeValue";
 import type { CustomMetricDef, CustomMetricLevel } from "../types/customMetrics";
+import { isYesNoLevels } from "../metrics/yesNo";
+
+// The graph types a user can pick for a metric.
+export type ChartKind = "bar" | "donut";
+
+export const CHART_KIND_LABEL: Record<ChartKind, string> = {
+  bar: "Daily values",
+  donut: "Average Goal Achievement",
+};
+
+export function parseChartKind(raw: unknown): ChartKind | undefined {
+  return raw === "bar" || raw === "donut" ? raw : undefined;
+}
+
+export function chartKindOf(config: Pick<MetricChartConfig, "chartType">): ChartKind {
+  return config.chartType === "donut" ? "donut" : "bar";
+}
+
+export function meetsGoal(
+  value: number,
+  goalRaw: number,
+  config: Pick<MetricChartConfig, "lowerIsBetter">,
+): boolean {
+  return config.lowerIsBetter ? value <= goalRaw : value >= goalRaw;
+}
 
 export interface MetricChartConfig {
-  chartType: "bar" | "line";
+  chartType: "bar" | "line" | "donut";
   yTopRaw: number;
   yBottomRaw: number;
   // When true, the "top of plot" corresponds to yTopRaw being numerically
@@ -30,6 +55,8 @@ export interface MetricChartConfig {
   // charted 4..15 with the goal line sitting low), so the two are
   // separate flags rather than one overloaded one.
   lowerIsBetter?: boolean;
+  // A Y/N metric has no stored goal; the donut counts Yes (1) as meeting it.
+  isYesNo?: boolean;
   // Static goal value in raw units. Profile-keyed metrics omit this and
   // resolve via PROFILE_CHART_GOALS instead.
   goalRaw?: number;
@@ -74,15 +101,12 @@ export interface MetricChartConfig {
   random: (rng: () => number) => number;
 }
 
-// Partial chart-config override for a built-in metric. Only the three
+// Partial chart-config override for a built-in metric. Only the
 // user-editable fields; everything else (formatValue, inverted,
 // random, unit, ...) is inherited from the metric's base config.
 export type MetricOverrideFields = Partial<
-  Pick<
-    MetricChartConfig,
-    "goalRaw" | "yTopRaw" | "yBottomRaw" | "heroName" | "heroGoalRaw"
-  >
->;
+  Pick<MetricChartConfig, "goalRaw" | "yTopRaw" | "yBottomRaw" | "heroName" | "heroGoalRaw">
+> & { chartType?: ChartKind };
 
 const fmtRaw = (v: number) => `${v}`;
 const fmtPct = (v: number) => `${v}%`;
@@ -227,6 +251,7 @@ function competitionConfig(
 // shows the overall percentage.
 const WINNING_PERCENTAGE: MetricChartConfig = {
   chartType: "bar",
+  isYesNo: true,
   yTopRaw: 1,
   yBottomRaw: 0,
   formatValue: (v) => (v === 1 ? "W" : v === 0 ? "L" : `${v}`),
@@ -513,11 +538,15 @@ export function customDefToChartConfig(
   // their decimals ("0.7", "0.583" → "0.6").
   const formatNumber = (v: number): string =>
     String(Number(v.toFixed(decimals)));
+  const isYesNo = isYesNoLevels(def.levels);
   return {
-    chartType: "bar",
+    chartType: def.chartType ?? "bar",
+    isYesNo: isYesNo || undefined,
     yTopRaw,
     yBottomRaw,
-    goalRaw,
+    // Y/N has no goal field. A metric switched to Y/N can still carry its
+    // old goal (updates keep omitted fields), and it must not count.
+    goalRaw: isYesNo ? undefined : goalRaw,
     heroName: isNumeric ? def.heroName : undefined,
     heroGoalRaw,
     formatValue: timeLayout

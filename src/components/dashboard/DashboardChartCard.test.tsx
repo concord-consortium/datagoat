@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render as rtlRender, within } from "@testing-library/react";
+import { act, render as rtlRender, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
@@ -29,6 +29,8 @@ const ctx = vi.hoisted(() => ({
     } as UserProfile,
   } as ProfileLoadState,
   updateProfile: vi.fn(() => Promise.resolve()),
+  saveOverride: vi.fn(() => Promise.resolve()),
+  updateMetric: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock("../../contexts/UserContext", () => ({
@@ -38,12 +40,20 @@ vi.mock("../../contexts/UserContext", () => ({
   }),
 }));
 
+vi.mock("../../contexts/MetricOverridesContext", () => ({
+  useMetricOverrides: () => ({ saveOverride: ctx.saveOverride }),
+}));
+vi.mock("../../contexts/CustomMetricsContext", () => ({
+  useCustomMetrics: () => ({ updateMetric: ctx.updateMetric }),
+}));
+
 import { HEALTH_METRICS } from "../../metrics/healthMetrics";
 import { PERFORMANCE_METRICS } from "../../metrics/performanceMetrics";
 import { COMPETITION_METRICS } from "../../metrics/competitionMetrics";
 import { ADDABLE_COMPETITION, ADDABLE_HEALTH, ADDABLE_PERFORMANCE } from "../../metrics/addableMetrics";
 import { sectionFor } from "../../metrics/logSections";
 import { resolveSchedule } from "../../types/metricSchedule";
+import type { CustomMetricDef } from "../../types/customMetrics";
 import type { MetricType, TrackedMetric } from "../logs/useTrackedMetrics";
 
 const DEFS = {
@@ -78,7 +88,7 @@ function setProfile(partial: Partial<UserProfile>) {
 import { useState, type ComponentProps, type ReactElement } from "react";
 import CustomMetricIcon from "@/icons/custom-metric.svg?react";
 import { DashboardChartCard } from "./DashboardChartCard";
-import { setMetricOverrides } from "../../charts/metricChartConfig";
+import { customDefToChartConfig, setCustomChartConfigs, setMetricOverrides } from "../../charts/metricChartConfig";
 
 // Stands in for the dashboard, which owns the selection. Fallback for an
 // untracked or saved id is the dashboard's job and is tested there.
@@ -359,7 +369,7 @@ describe("DashboardChartCard - metric pick and range", () => {
         competitionEntries={[]}
       />,
     );
-    expect(getActiveRange(container)).toBe("6mo");
+    expect(getActiveRange(container)).toBe("3mo");
   });
 
   it("saves only the metric when the dropdown changes", async () => {
@@ -426,7 +436,7 @@ describe("DashboardChartCard - metric pick and range", () => {
       />,
     );
     await user.selectOptions(getSelect(container), "leanMass");
-    expect(getActiveRange(container)).toBe("6mo");
+    expect(getActiveRange(container)).toBe("3mo");
     await user.selectOptions(getSelect(container), "hydration");
     expect(getActiveRange(container)).toBe("7d");
   });
@@ -486,5 +496,74 @@ describe("DashboardChartCard - metric pick and range", () => {
     );
     await user.selectOptions(getSelect(container), "sleepTime");
     expect(onSelect).toHaveBeenCalledWith("sleepTime");
+  });
+});
+
+describe("graph type", () => {
+  afterEach(() => {
+    setMetricOverrides({});
+    setCustomChartConfigs({});
+  });
+
+  it("draws a donut when the metric's type is donut", () => {
+    setMetricOverrides({ leanMass: { chartType: "donut" } });
+    const { container } = render(
+      <Card tracked={trackedOf("health", ["leanMass"])} healthEntries={[]} performanceEntries={[]} competitionEntries={[]} />,
+    );
+    expect(container.querySelector('circle[class*="donutTrack"]')).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Average Goal Achievement" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("saves a built-in's pick, clearing it when it matches the default", async () => {
+    render(<Card tracked={trackedOf("health", ["leanMass"])} healthEntries={[]} performanceEntries={[]} competitionEntries={[]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Average Goal Achievement" }));
+    expect(ctx.saveOverride).toHaveBeenLastCalledWith("leanMass", { chartType: "donut" });
+    // The mocked save does not reach the overlay, so apply it as the provider would.
+    act(() => setMetricOverrides({ leanMass: { chartType: "donut" } }));
+    await userEvent.click(screen.getByRole("button", { name: "Daily values" }));
+    expect(ctx.saveOverride).toHaveBeenLastCalledWith("leanMass", { chartType: null });
+  });
+
+  it("describes the donut to screen readers", () => {
+    setMetricOverrides({ leanMass: { chartType: "donut" } });
+    const { container } = render(
+      <Card tracked={trackedOf("health", ["leanMass"])} healthEntries={[]} performanceEntries={[]} competitionEntries={[]} />,
+    );
+    expect(container.querySelector("desc")!.textContent).toMatch(/No entries\.|achieved \d+% of days this period\./);
+  });
+
+  it("does not save when the pressed type is picked again", async () => {
+    ctx.saveOverride.mockClear();
+    render(<Card tracked={trackedOf("health", ["leanMass"])} healthEntries={[]} performanceEntries={[]} competitionEntries={[]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Daily values" }));
+    expect(ctx.saveOverride).not.toHaveBeenCalled();
+  });
+
+  it("saves a custom metric's pick through updateMetric", async () => {
+    ctx.saveOverride.mockClear();
+    ctx.updateMetric.mockClear();
+    const customDef: CustomMetricDef = {
+      id: "c_w",
+      ownerId: "u1",
+      name: "Stretch Time",
+      metricType: "health",
+      primitive: "numeric",
+      unit: "min",
+      goalRaw: 10,
+      yTopRaw: 20,
+      yBottomRaw: 0,
+      inputType: "numeric",
+      referenceUrl: "",
+      createdAt: 0,
+      updatedAt: 0,
+    };
+    setCustomChartConfigs({ c_w: customDefToChartConfig(customDef) });
+    const tracked: TrackedMetric[] = [
+      { id: "c_w", name: "Stretch Time", type: "health", section: "daily", customDef } as TrackedMetric,
+    ];
+    render(<Card tracked={tracked} healthEntries={[]} performanceEntries={[]} competitionEntries={[]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Average Goal Achievement" }));
+    expect(ctx.updateMetric).toHaveBeenLastCalledWith("c_w", { chartType: "donut" });
+    expect(ctx.saveOverride).not.toHaveBeenCalled();
   });
 });

@@ -1,8 +1,9 @@
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChartDataTable } from "./ChartDataTable";
+import { GoalDonut } from "./GoalDonut";
 import { MetricBarChart } from "./MetricBarChart";
-import type { MetricChartConfig } from "./metricChartConfig";
+import { getMetricChartConfig, type MetricChartConfig } from "./metricChartConfig";
 import type { TimeRangeKey } from "./timeRanges";
 import { If } from "../components/common/If";
 import css from "./MetricChart.module.css";
@@ -11,7 +12,7 @@ import css from "./MetricChart.module.css";
 // caller (DashboardChartCard / MetricDetail) to include the goal + average
 // context so SR users get a complete experience.
 export interface MetricChartProps {
-  type: "line" | "bar";
+  type: "line" | "bar" | "donut";
   metricId: string;
   data: Array<{ date: string; value: number | null }>;
   goalLine?: number;
@@ -91,6 +92,14 @@ export function MetricChart({
             Loading chart data...
           </text>
         </g>
+      ) : type === "donut" ? (
+        <GoalDonut
+          data={data}
+          goalRaw={goalLine}
+          config={config ?? getMetricChartConfig(metricId)}
+          width={width}
+          height={height}
+        />
       ) : type === "bar" ? (
         <MetricBarChart
           metricId={metricId}

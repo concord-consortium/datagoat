@@ -78,3 +78,32 @@
   fill: var(--hero-goal);
   font-size: 11px;
 }
+
+.donutTrack {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.donutMet {
+  fill: none;
+  stroke: var(--above-goal);
+}
+
+/* The donut's label box takes the bar chart's green, not the goal yellow. */
+.donutLabel .goalBadgeRect {
+  stroke: var(--above-goal);
+}
+
+.donutLabel .goalBadgeText {
+  fill: var(--above-goal);
+}
+
+.donutValue {
+  fill: var(--text);
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 800;
+}
+

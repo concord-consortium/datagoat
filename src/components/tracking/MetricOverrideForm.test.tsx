@@ -88,6 +88,7 @@ const OVERRIDE_FORM_ORDER: FormOrder = [
   ["Recommended goal", () => screen.getByText(/^Recommended goal:/)],
   ["Y-axis top", () => screen.getByLabelText(/^Y-axis top/)],
   ["Y-axis bottom", () => screen.getByLabelText(/^Y-axis bottom/)],
+  ["Graph", () => screen.getByRole("group", { name: "Graph" })],
 ];
 
 // A time field's boxes, found by the field label that names their group.
@@ -771,5 +772,45 @@ describe("MetricOverrideForm coach card", () => {
     renderForm(leanMass, [], { wrapper: OpenCoachCards });
     const card = screen.getByRole("region", { name: "Make It Yours" });
     expect(card.closest("form")).toBeNull();
+  });
+});
+
+describe("MetricOverrideForm graph type", () => {
+  beforeEach(() => navigateSpy.mockClear());
+
+  it("preselects the metric's current type and previews the donut", () => {
+    renderForm(leanMass);
+    expect(screen.getByRole("radio", { name: "Daily values" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "Average Goal Achievement" }));
+    expect(preview().querySelector('circle[class*="donutTrack"]')).toBeTruthy();
+  });
+
+  it("saves donut", async () => {
+    mockedSetDoc.mockClear();
+    renderForm(leanMass);
+    fireEvent.click(screen.getByRole("radio", { name: "Average Goal Achievement" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(navigateSpy).toHaveBeenCalled());
+    expect(mockedSetDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ chartType: "donut" }),
+      expect.anything(),
+    );
+  });
+
+  it("clears a stored donut when Daily values is saved", async () => {
+    mockedSetDoc.mockClear();
+    renderForm(leanMass, [
+      { id: "leanMass", ownerId: "u1", metricId: "leanMass", goalRaw: 70, chartType: "donut", createdAt: 1, updatedAt: 1 },
+    ]);
+    expect(screen.getByRole("radio", { name: "Average Goal Achievement" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "Daily values" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(navigateSpy).toHaveBeenCalled());
+    expect(mockedSetDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ chartType: { __delete: true } }),
+      expect.anything(),
+    );
   });
 });

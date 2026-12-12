@@ -41,7 +41,9 @@ import {
   type MetricSchedule,
 } from "../types/metricSchedule";
 import {
+  parseChartKind,
   setMetricOverrides,
+  type ChartKind,
   type MetricOverrideFields,
 } from "../charts/metricChartConfig";
 
@@ -61,6 +63,7 @@ export type MetricOverridePatch = {
   // Same set / null = clear / omit = untouched convention as the axis.
   heroName?: string | null;
   heroGoalRaw?: number | null;
+  chartType?: ChartKind | null;
   // MetricSchedule: set the override. null: clear it (revert to the
   // metric's own schedule, via Firestore deleteField). undefined / omitted:
   // leave the stored field untouched.
@@ -133,6 +136,7 @@ export function fromDoc(
         ? data.heroName
         : undefined,
     heroGoalRaw: finiteOrUndefined(data.heroGoalRaw),
+    chartType: parseChartKind(data.chartType),
     schedule: parseStoredSchedule(data.schedule),
     createdAt: tsToMillis(data.createdAt),
     updatedAt: tsToMillis(data.updatedAt),
@@ -152,6 +156,7 @@ function buildOverlay(
     if (o.yBottomRaw !== undefined) fields.yBottomRaw = o.yBottomRaw;
     if (o.heroName !== undefined) fields.heroName = o.heroName;
     if (o.heroGoalRaw !== undefined) fields.heroGoalRaw = o.heroGoalRaw;
+    if (o.chartType !== undefined) fields.chartType = o.chartType;
     if (Object.keys(fields).length > 0) overlay[o.metricId] = fields;
   }
   return overlay;
@@ -255,6 +260,11 @@ export function MetricOverridesProvider({
         payload.heroGoalRaw = deleteField();
       } else if (Number.isFinite(patch.heroGoalRaw)) {
         payload.heroGoalRaw = patch.heroGoalRaw;
+      }
+      if (patch.chartType === null) {
+        payload.chartType = deleteField();
+      } else if (patch.chartType !== undefined) {
+        payload.chartType = patch.chartType;
       }
       // schedule: object => set; null => clear (deleteField); undefined => skip.
       if (patch.schedule === null) {

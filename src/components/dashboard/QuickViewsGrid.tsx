@@ -1,11 +1,14 @@
 import { Link } from "react-router-dom";
 import CustomMetricIcon from "@/icons/custom-metric.svg?react";
+import { MiniDonut } from "../../charts/GoalDonut";
 import { MetricSparkline } from "../../charts/MetricSparkline";
 import {
   buildPeriodSeries,
   computeAverage,
   formatMetricValue,
+  goalAttainment,
   lookupGoalLine,
+  periodWindowValues,
   type BuildSeriesArgs,
 } from "../../charts/chartSeries";
 import { getMetricChartConfig } from "../../charts/metricChartConfig";
@@ -23,6 +26,8 @@ export interface QuickViewItem {
   Icon?: MetricDefinition["Icon"];
   period: SchedulePeriod;
   series: Array<{ date: string; value: number | null }>;
+  // Each value logged in the same window, for the donut's goal count.
+  loggedValues: Array<{ value: number | null }>;
   goalRaw?: number;
 }
 
@@ -52,13 +57,16 @@ export function buildQuickViewItems(
 ): QuickViewItem[] {
   return metrics.map((m) => {
     const period = m.schedule?.period ?? "irregular";
-    const real = buildPeriodSeries({ ...entries, type: m.type, metricId: m.id, period });
+    const args = { ...entries, type: m.type, metricId: m.id, period };
+    const real = buildPeriodSeries(args);
+    const series = demoMode ? demoSeries(m.id, real) : real;
     return {
       id: m.id,
       name: m.name,
       Icon: m.builtInDef?.Icon,
       period,
-      series: demoMode ? demoSeries(m.id, real) : real,
+      series,
+      loggedValues: demoMode ? series : periodWindowValues(args),
       goalRaw: lookupGoalLine(m.id, profileKey),
     };
   });
@@ -74,14 +82,22 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
   const config = getMetricChartConfig(item.id);
   const hasData = item.series.some((d) => d.value !== null);
   const average = hasData ? computeAverage(item.series, { nullsCountAsZero: config.nullsCountAsZero }) : undefined;
-  const value = average === undefined ? "—" : formatMetricValue(item.id, average);
+  const isDonut = config.chartType === "donut";
+  const attainment = isDonut ? goalAttainment(item.loggedValues, item.goalRaw, config) : undefined;
+  const percent = attainment?.status === "ok" ? attainment.percent : undefined;
+  const value = isDonut
+    ? percent === undefined ? "—" : `${percent}%`
+    : average === undefined ? "—" : formatMetricValue(item.id, average);
   const trend = describeTrend(item.series, config, SPAN_PHRASE[item.period]);
+  const summary = isDonut
+    ? `${item.name}: ${percent === undefined ? "" : `goal met on ${percent}% of days, `}${trend.summary}`
+    : `${item.name}: ${average === undefined ? "" : `average ${value}, `}${trend.summary}`;
   const Icon = item.Icon ?? CustomMetricIcon;
 
   return (
     <Link to={`/log?metric=${encodeURIComponent(item.id)}`} className={css.qvCard}>
       <span className={common.visuallyHidden}>
-        {`${item.name}: ${average === undefined ? "" : `average ${value}, `}${trend.summary}`}
+        {summary}
       </span>
       <span className={common.visuallyHidden}>, log data</span>
       <span className={css.qvTop} aria-hidden="true">
@@ -90,10 +106,19 @@ function QuickViewCard({ item }: { item: QuickViewItem }) {
         </span>
         <span className={css.qvName}>{item.name}</span>
       </span>
-      <span className={css.qvVal} aria-hidden="true">{value}</span>
-      <span className={css.qvSparkWrap}>
-        <MetricSparkline metricId={item.id} data={item.series} goalRaw={item.goalRaw} width={150} height={30} stretch />
-      </span>
+      {isDonut ? (
+        <span className={css.qvDonutRow}>
+          <span className={css.qvVal} aria-hidden="true">{value}</span>
+          <MiniDonut percent={percent ?? 0} className={css.qvRing} />
+        </span>
+      ) : (
+        <>
+          <span className={css.qvVal} aria-hidden="true">{value}</span>
+          <span className={css.qvSparkWrap}>
+            <MetricSparkline metricId={item.id} data={item.series} goalRaw={item.goalRaw} width={150} height={30} stretch />
+          </span>
+        </>
+      )}
       <span className={css.qvFoot} aria-hidden="true">
         <span className={css.qvCad}>{SCALE_LABEL[item.period]}</span>
         <TrendPill trend={trend} />

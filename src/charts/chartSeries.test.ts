@@ -4,8 +4,12 @@ import {
   buildAlignedSeries,
   computeAverage,
   buildPeriodSeries,
+  periodWindowValues,
   computeTrend,
   describeHeroGoal,
+  goalAttainment,
+  describeGoalAttainment,
+  formatConfigValue,
 } from "./chartSeries";
 import { setMetricOverrides } from "./metricChartConfig";
 import { emptyHealthEntry, type HealthEntry, type PerformanceEntry } from "../types/data";
@@ -299,6 +303,14 @@ describe("buildPeriodSeries", () => {
     expect(out[6]).toEqual({ date: "2026-11-25", value: 4.8 });
   });
 
+  it("periodWindowValues: every logged value inside the 7 weekly periods", () => {
+    const out = periodWindowValues(
+      periodArgs([perf("2026-11-23", 5.1), perf("2026-11-24", 5.0), perf("2026-10-07", 9.9)], "weekly"),
+    );
+    // 2026-10-07 is before the oldest period starts (after 2026-10-07).
+    expect(out.map((d) => d.value).sort()).toEqual([5, 5.1]);
+  });
+
   it("monthly: 7 month-long periods ending today", () => {
     const out = buildPeriodSeries(periodArgs([perf("2026-06-15", 5.5), perf("2026-11-02", 5.2)], "monthly"));
     expect(out.map((d) => d.date)).toEqual([
@@ -407,5 +419,46 @@ describe("describeHeroGoal", () => {
   it("returns null without a hero", () => {
     setMetricOverrides({});
     expect(describeHeroGoal("leanMass")).toBeNull();
+  });
+});
+
+const day = (value: number | null, i: number) => ({ date: `2026-01-0${i + 1}`, value });
+const days = (...v: Array<number | null>) => v.map(day);
+
+describe("goalAttainment", () => {
+  it("counts logged days only and rounds to a whole percent", () => {
+    expect(goalAttainment(days(5, 6, null, 2, 7, null), 5, {})).toEqual({
+      status: "ok", goalRaw: 5, met: 3, total: 4, percent: 75,
+    });
+  });
+  it("respects lower-is-better", () => {
+    expect(goalAttainment(days(4.3, 4.6, 4.5), 4.5, { lowerIsBetter: true })).toMatchObject({ met: 2, total: 3, percent: 67 });
+  });
+  it("counts a blank day as 0 when the metric does", () => {
+    expect(goalAttainment(days(100, null), 80, { nullsCountAsZero: true })).toMatchObject({ met: 1, total: 2, percent: 50 });
+  });
+  it("takes Yes as the goal for a Y/N metric with none stored", () => {
+    expect(goalAttainment(days(1, 0, 1, 1), undefined, { isYesNo: true })).toMatchObject({ goalRaw: 1, percent: 75 });
+  });
+  it("reports no goal and no entries", () => {
+    expect(goalAttainment(days(5), undefined, {})).toEqual({ status: "noGoal" });
+    expect(goalAttainment(days(null, null), 5, {})).toEqual({ status: "noEntries", goalRaw: 5 });
+  });
+});
+
+describe("describeGoalAttainment", () => {
+  const config = { formatValue: (v: number) => `${v}`, unit: "kg", avgDecimals: 1 };
+  it("states the goal and the percentage", () => {
+    expect(describeGoalAttainment(config, days(70, 60), 65)).toBe("Goal of 65 kg achieved 50% of days this period.");
+  });
+  it("states the empty cases", () => {
+    expect(describeGoalAttainment(config, days(70), undefined)).toBe("No goal set.");
+    expect(describeGoalAttainment(config, days(null), 65)).toBe("No entries.");
+  });
+});
+
+describe("formatConfigValue", () => {
+  it("rounds, formats and appends the unit", () => {
+    expect(formatConfigValue({ formatValue: (v) => `${v}`, unit: "kg", avgDecimals: 1 }, 65.04)).toBe("65 kg");
   });
 });

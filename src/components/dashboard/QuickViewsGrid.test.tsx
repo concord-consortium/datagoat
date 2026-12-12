@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect } from "vitest";
 import { render as rtlRender, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -9,6 +9,7 @@ import { DEFAULT_PROFILE_KEY } from "../../data/profileVariants";
 import { resolveSchedule } from "../../types/metricSchedule";
 import { sectionFor } from "../../metrics/logSections";
 import type { TrackedMetric } from "../logs/useTrackedMetrics";
+import { setMetricOverrides } from "../../charts/metricChartConfig";
 import { generateDemoSeries } from "../../charts/useChartSeries";
 import type { SchedulePeriod } from "../../types/metricSchedule";
 
@@ -17,15 +18,14 @@ const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 const series = (...vals: Array<number | null>) => vals.map((value, i) => ({ date: `2026-01-${String(i + 1).padStart(2, "0")}`, value }));
 
-const item = (patch: Partial<QuickViewItem> = {}): QuickViewItem => ({
-  id: "sleepEfficiency",
-  name: "Sleep Efficiency",
-  period: "daily",
-  series: series(80, 82, 81, 85, 88, 90, 91),
-  ...patch,
-});
+const item = (patch: Partial<QuickViewItem> = {}): QuickViewItem => {
+  const s = patch.series ?? series(80, 82, 81, 85, 88, 90, 91);
+  return { id: "sleepEfficiency", name: "Sleep Efficiency", period: "daily", series: s, loggedValues: s, ...patch };
+};
 
 describe("QuickViewsGrid", () => {
+  afterEach(() => setMetricOverrides({}));
+
   it("renders one card per item with name, average, and trend", () => {
     render(<QuickViewsGrid items={[item()]} />);
     expect(screen.getByText("Sleep Efficiency")).toBeTruthy();
@@ -53,6 +53,28 @@ describe("QuickViewsGrid", () => {
     expect(screen.getByText("80%")).toBeTruthy();
     expect(screen.getByText("No trend")).toBeTruthy();
     expect(screen.getByText("Sleep Efficiency: average 80%, no trend")).toBeTruthy();
+  });
+
+  it("shows the goal-met percentage and a small donut for a donut metric", () => {
+    setMetricOverrides({ sleepEfficiency: { chartType: "donut" } });
+    const { container } = render(
+      <QuickViewsGrid items={[item({ series: series(80, 90, 70, null), goalRaw: 80 })]} />,
+    );
+    expect(screen.getByText("67%")).toBeInTheDocument();
+    expect(container.querySelector('circle[class*="donutMet"]')).toBeTruthy();
+    expect(container.querySelector('rect[class*="barAtOrAboveGoal"]')).toBeNull();
+    expect(screen.getByText(/goal met on 67% of days/)).toBeInTheDocument();
+  });
+
+  it("counts each logged value, not the period averages, for a donut metric", () => {
+    setMetricOverrides({ sleepEfficiency: { chartType: "donut" } });
+    // One weekly period averaging 80 from a 70 and a 90: one of two entries met.
+    render(
+      <QuickViewsGrid
+        items={[item({ period: "weekly", series: series(80), loggedValues: [{ value: 70 }, { value: 90 }], goalRaw: 85 })]}
+      />,
+    );
+    expect(screen.getByText("50%")).toBeInTheDocument();
   });
 
   it("gives each card a visually-hidden summary", () => {

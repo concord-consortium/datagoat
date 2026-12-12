@@ -227,6 +227,11 @@ describe("CustomMetricsContext.fromDoc", () => {
     expect(bad.heroName).toBeUndefined();
     expect(bad.heroGoalRaw).toBeUndefined();
   });
+  it("reads a stored chart type and drops an unknown one", () => {
+    const base = { name: "X", primitive: "numeric", inputType: "numeric" };
+    expect(fromDoc("c_1", { ...base, chartType: "donut" }).chartType).toBe("donut");
+    expect(fromDoc("c_1", { ...base, chartType: 7 }).chartType).toBeUndefined();
+  });
 });
 
 describe("CustomMetricsContext (Firestore-backed)", () => {
@@ -279,6 +284,25 @@ describe("CustomMetricsContext (Firestore-backed)", () => {
       expect(result.current.metrics).toHaveLength(1);
       expect(result.current.metrics[0].schedule).toEqual({ period: "monthly" });
     });
+  });
+
+  it("addMetric persists a chart type when supplied", async () => {
+    const { result } = renderHook(() => useCustomMetrics(), { wrapper });
+    await act(async () => {
+      await result.current.addMetric({
+        name: "Body Fat %",
+        metricType: "health",
+        primitive: "numeric",
+        inputType: "numeric",
+        unit: "%",
+        referenceUrl: "",
+        chartType: "donut",
+      });
+    });
+    expect(firestoreState.setDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ chartType: "donut" }),
+    );
   });
 
   it("updateMetric patches the doc and reflects via subscription", async () => {

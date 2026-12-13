@@ -6,6 +6,7 @@ import type {
 import { daysAgoFromISO, isoAtDaysAgo, toISO, todayMidnight } from "../utils/dates";
 import { TIME_RANGE_DAYS } from "./timeRanges";
 import type { SchedulePeriod } from "../types/metricSchedule";
+import { getCompTermPlural } from "../data/competitionTerms";
 import { PROFILE_CHART_GOALS } from "../data/profileVariants";
 import {
   getMetricChartConfig,
@@ -100,11 +101,36 @@ export function goalAttainment(
   return { status: "ok", goalRaw: goal, met, total, percent };
 }
 
+// The donut's label box. A pair gets a line per side in place of the
+// single percentage line.
+export function goalAttainmentLines(
+  config: FormatConfig & Parameters<typeof goalAttainment>[2],
+  data: SeriesPoint[],
+  goalRaw: number | undefined,
+  gameLabel: string,
+): string[] {
+  const practice = goalAttainment(data, goalRaw, config);
+  if (practice.status === "noGoal") return ["No goal set"];
+  const goal = `Goal of ${formatConfigValue(config, practice.goalRaw)} achieved`;
+  if (!isPaired(data)) {
+    return [goal, practice.status === "ok" ? `${practice.percent}% of days this period` : "No entries"];
+  }
+  const side = (name: string, plural: string, a: GoalAttainment) =>
+    `${name}: ${a.status === "ok" ? `${a.percent}% of ${plural}` : "No entries"}`;
+  return [
+    goal,
+    side("Practice", "practices", practice),
+    side(gameLabel, getCompTermPlural(gameLabel), goalAttainment(gameSeries(data), goalRaw, config)),
+  ];
+}
+
 export function describeGoalAttainment(
   config: FormatConfig & Parameters<typeof goalAttainment>[2],
-  data: Array<{ value: number | null }>,
+  data: SeriesPoint[],
   goalRaw: number | undefined,
+  gameLabel = "Game",
 ): string {
+  if (isPaired(data)) return `${goalAttainmentLines(config, data, goalRaw, gameLabel).join(". ")}.`;
   const a = goalAttainment(data, goalRaw, config);
   if (a.status === "noGoal") return "No goal set.";
   if (a.status === "noEntries") return "No entries.";
@@ -271,6 +297,32 @@ function metricValuesByDate({
   return valueByDate;
 }
 
+// One slot of a chart series. A related metric's series also carries the
+// game reading, and `value` is then the practice reading.
+export interface SeriesPoint {
+  date: string;
+  value: number | null;
+  gameValue?: number | null;
+}
+
+// Each slot of the practice series with the game series' reading for the
+// same date. Both come from the same builder, so they share dates.
+export function withGameValues(
+  practice: Array<{ date: string; value: number | null }>,
+  game: Array<{ date: string; value: number | null }>,
+): SeriesPoint[] {
+  const gameByDate = new Map(game.map((d) => [d.date, d.value]));
+  return practice.map((d) => ({ ...d, gameValue: gameByDate.get(d.date) ?? null }));
+}
+
+export function gameSeries(series: SeriesPoint[]): Array<{ date: string; value: number | null }> {
+  return series.map((d) => ({ date: d.date, value: d.gameValue ?? null }));
+}
+
+export function isPaired(series: ReadonlyArray<SeriesPoint>): boolean {
+  return series.some((d) => d.gameValue !== undefined);
+}
+
 // Same args as buildSeries, but emits one entry per day in the range
 // (oldest first, today last) with null for days with no entry. The
 // bar chart consumes this so it can render today-ghost when today is
@@ -365,6 +417,19 @@ export function computeAverage(series: Array<{ value: number | null }>): number 
     .filter((v): v is number => v !== null);
   if (filled.length === 0) return undefined;
   return filled.reduce((s, v) => s + v, 0) / filled.length;
+}
+
+// What a pair's bars and average badges show, for the chart description.
+export function describePairedAverages(metricId: string, series: SeriesPoint[], gameLabel: string): string {
+  const practice = computeAverage(series);
+  const game = computeAverage(gameSeries(series));
+  return [
+    `Practice and ${gameLabel} bars side by side.`,
+    practice !== undefined ? `Practice average: ${formatMetricValue(metricId, practice)}.` : null,
+    game !== undefined ? `${gameLabel} average: ${formatMetricValue(metricId, game)}.` : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export type Trend =

@@ -11,6 +11,11 @@ import {
   describeGoalAttainment,
   formatConfigValue,
   readHealthMetric,
+  withGameValues,
+  gameSeries,
+  isPaired,
+  describePairedAverages,
+  goalAttainmentLines,
 } from "./chartSeries";
 import { setMetricOverrides } from "./metricChartConfig";
 import { emptyHealthEntry, type HealthEntry, type PerformanceEntry } from "../types/data";
@@ -470,5 +475,87 @@ describe("readHealthMetric for availability", () => {
     expect(readHealthMetric(e, "availability")).toBeUndefined();
     expect(readHealthMetric(e, "availabilityGame")).toBeUndefined();
     expect(readHealthMetric(entry({}), "availability")).toBeUndefined();
+  });
+});
+
+const slots = (...v: Array<number | null>) =>
+  v.map((value, i) => ({ date: `2026-02-0${i + 1}`, value }));
+
+describe("paired practice and game series", () => {
+  const practice = slots(7, null, 0);
+  const game = slots(6, 8, null);
+
+  it("adds each day's game reading beside the practice one, one-sided days included", () => {
+    expect(withGameValues(practice, game)).toEqual([
+      { date: "2026-02-01", value: 7, gameValue: 6 },
+      { date: "2026-02-02", value: null, gameValue: 8 },
+      { date: "2026-02-03", value: 0, gameValue: null },
+    ]);
+  });
+  it("reads a day missing from the game series as not logged", () => {
+    expect(withGameValues(practice, game.slice(0, 1))[1].gameValue).toBeNull();
+  });
+  it("takes the game side out as its own series", () => {
+    expect(gameSeries(withGameValues(practice, game))).toEqual(game);
+  });
+  it("tells a paired series from a plain one", () => {
+    expect(isPaired(withGameValues(practice, game))).toBe(true);
+    expect(isPaired(practice)).toBe(false);
+    expect(isPaired([])).toBe(false);
+  });
+});
+
+describe("describePairedAverages", () => {
+  it("names both series and both averages", () => {
+    expect(describePairedAverages("peakVelocity", withGameValues(slots(7, 8), slots(6, null)), "Game")).toBe(
+      "Practice and Game bars side by side. Practice average: 7.5 m/s. Game average: 6 m/s.",
+    );
+  });
+  it("leaves out the average of a side with no readings", () => {
+    expect(describePairedAverages("peakVelocity", withGameValues(slots(7, 8), slots(null, null)), "Match")).toBe(
+      "Practice and Match bars side by side. Practice average: 7.5 m/s.",
+    );
+  });
+});
+
+describe("goalAttainmentLines", () => {
+  const pct = { formatValue: (v: number) => `${v}%`, avgDecimals: 0 };
+  it("keeps the two-line label for a plain series", () => {
+    expect(goalAttainmentLines(pct, slots(100, 0), 80, "Game")).toEqual([
+      "Goal of 80% achieved",
+      "50% of days this period",
+    ]);
+  });
+  it("words each side of a pair", () => {
+    const s = withGameValues(slots(100, 100, 0, 100), slots(0, 100, null, null));
+    expect(goalAttainmentLines(pct, s, 80, "Match")).toEqual([
+      "Goal of 80% achieved",
+      "Practice: 75% of practices",
+      "Match: 50% of matches",
+    ]);
+  });
+  it("says No entries for a side with no readings", () => {
+    const s = withGameValues(slots(null, null), slots(100, null));
+    expect(goalAttainmentLines(pct, s, 80, "Game")).toEqual([
+      "Goal of 80% achieved",
+      "Practice: No entries",
+      "Game: 100% of games",
+    ]);
+  });
+  it("keeps No goal set", () => {
+    expect(goalAttainmentLines(pct, withGameValues(slots(1), slots(1)), undefined, "Game")).toEqual(["No goal set"]);
+  });
+});
+
+describe("describeGoalAttainment for a pair", () => {
+  const pct = { formatValue: (v: number) => `${v}%`, avgDecimals: 0 };
+  it("reads the label lines as sentences", () => {
+    const s = withGameValues(slots(100, 100, 0, 100), slots(0, 100, null, null));
+    expect(describeGoalAttainment(pct, s, 80, "Match")).toBe(
+      "Goal of 80% achieved. Practice: 75% of practices. Match: 50% of matches.",
+    );
+  });
+  it("keeps No goal set.", () => {
+    expect(describeGoalAttainment(pct, withGameValues(slots(1), slots(1)), undefined, "Game")).toBe("No goal set.");
   });
 });

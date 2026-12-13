@@ -82,18 +82,15 @@ export type GoalAttainment =
   | { status: "noEntries"; goalRaw: number }
   | { status: "ok"; goalRaw: number; met: number; total: number; percent: number };
 
-// Share of logged entries that meet the goal. Days with no entry are left
-// out, except for metrics that already count a blank day as 0.
+// Share of logged entries that meet the goal; days with no entry are left out.
 export function goalAttainment(
   data: Array<{ value: number | null }>,
   goalRaw: number | undefined,
-  config: Pick<MetricChartConfig, "lowerIsBetter" | "nullsCountAsZero" | "isYesNo">,
+  config: Pick<MetricChartConfig, "lowerIsBetter" | "isYesNo">,
 ): GoalAttainment {
   const goal = goalRaw ?? (config.isYesNo ? 1 : undefined);
   if (goal === undefined) return { status: "noGoal" };
-  const values = data
-    .map((d) => d.value ?? (config.nullsCountAsZero ? 0 : null))
-    .filter((v): v is number => v !== null);
+  const values = data.map((d) => d.value).filter((v): v is number => v !== null);
   if (values.length === 0) return { status: "noEntries", goalRaw: goal };
   const met = values.filter((v) => meetsGoal(v, goal, config)).length;
   const total = values.length;
@@ -361,20 +358,8 @@ export function periodWindowValues(args: PeriodSeriesArgs): Array<{ value: numbe
     .map(([, value]) => ({ value }));
 }
 
-// Compute the average over a date-aligned series. Default behavior:
-// filter nulls and average over the days that have data. When
-// `nullsCountAsZero` is true, nulls are treated as 0 and the divisor
-// is the full series length — useful for availability-style metrics
-// where a missing entry semantically means "not available."
-export function computeAverage(
-  series: Array<{ value: number | null }>,
-  options: { nullsCountAsZero?: boolean } = {},
-): number | undefined {
-  if (options.nullsCountAsZero) {
-    if (series.length === 0) return undefined;
-    const sum = series.reduce((s, d) => s + (d.value ?? 0), 0);
-    return sum / series.length;
-  }
+// Average over the days that have data.
+export function computeAverage(series: Array<{ value: number | null }>): number | undefined {
   const filled = series
     .map((d) => d.value)
     .filter((v): v is number => v !== null);

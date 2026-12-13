@@ -5,7 +5,7 @@ import {
   formatMetricValue,
   lookupGoalLine,
 } from "../../charts/chartSeries";
-import { getMetricChartConfig, useChartConfigSync } from "../../charts/metricChartConfig";
+import { useChartConfigSync } from "../../charts/metricChartConfig";
 import type { HealthEntry } from "../../types/data";
 
 export interface HealthSummary {
@@ -37,8 +37,7 @@ export function useHealthSummaries(
         competitionEntries: [],
         rangeDays: 7,
       });
-      const config = getMetricChartConfig(mid);
-      const avg = computeAverage(data, { nullsCountAsZero: config.nullsCountAsZero });
+      const avg = computeAverage(data);
       map.set(mid, {
         sparklineData: data,
         sparklineGoal: lookupGoalLine(mid, profileKey),

@@ -110,9 +110,7 @@ export function DashboardChartCard({
   }
 
   const config = getMetricChartConfig(metric.id);
-  const average = computeAverage(series, {
-    nullsCountAsZero: config.nullsCountAsZero,
-  });
+  const average = computeAverage(series);
   const goalLine = lookupGoalLine(metric.id, profileKey);
   const trend = describeTrend(series, config, rangeDescriptionPhrase(range));
 

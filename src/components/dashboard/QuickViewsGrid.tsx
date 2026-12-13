@@ -82,7 +82,7 @@ function demoSeries(metricId: string, real: QuickViewItem["series"]): QuickViewI
 function QuickViewCard({ item, tourTarget }: { item: QuickViewItem; tourTarget?: string }) {
   const config = getMetricChartConfig(item.id);
   const hasData = item.series.some((d) => d.value !== null);
-  const average = hasData ? computeAverage(item.series, { nullsCountAsZero: config.nullsCountAsZero }) : undefined;
+  const average = hasData ? computeAverage(item.series) : undefined;
   const isDonut = config.chartType === "donut";
   const attainment = isDonut ? goalAttainment(item.loggedValues, item.goalRaw, config) : undefined;
   const percent = attainment?.status === "ok" ? attainment.percent : undefined;

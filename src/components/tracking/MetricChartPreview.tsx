@@ -45,9 +45,7 @@ export function MetricChartPreview({
   const [range, setRange] = useState<TimeRangeKey>("7d");
 
   const series = generatePreviewSeries(random, TIME_RANGE_DAYS[range], metricId);
-  const average = computeAverage(series, {
-    nullsCountAsZero: config.nullsCountAsZero,
-  });
+  const average = computeAverage(series);
 
   const hero = heroGoalOf(config);
   // What MetricBarChart will actually draw, so the description matches.

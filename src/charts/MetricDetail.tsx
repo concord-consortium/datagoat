@@ -158,9 +158,7 @@ export function MetricDetail({ type }: MetricDetailProps) {
     (effectiveSchedule.period !== "irregular" && !metric.whenCollected);
 
   const config = getMetricChartConfig(metric.id);
-  const average = computeAverage(series, {
-    nullsCountAsZero: config.nullsCountAsZero,
-  });
+  const average = computeAverage(series);
 
   const description = dataLoading
     ? `${metric.name} chart is loading.`

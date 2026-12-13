@@ -91,10 +91,6 @@ export interface MetricChartConfig {
   // Set to 0 for metrics whose averages should read as integers (e.g.
   // sleepEfficiency: "Avg: 82%").
   avgDecimals?: number;
-  // When true, nulls (missing days) count as 0 in the average — useful
-  // for availability-style metrics where "no entry" semantically means
-  // "not available." Default: nulls are filtered out of the average.
-  nullsCountAsZero?: boolean;
   // Demo-mode random generator (consumed only when the user opens the
   // app with `?demo`). Receives a seeded RNG returning 0..1 floats and
   // returns a typical raw value. Real data flows through Firestore.
@@ -173,11 +169,7 @@ const LEAN_MASS: MetricChartConfig = {
   random: (rng) => randomInt(rng, 30, 80),
 };
 
-// Availability is currently a tree (practice + game yes/no) reduced to a
-// single 0/1 sentinel by readHealthMetric, so a 0..100% axis with a goal
-// line at 80 is aspirational — the bar will appear as a 1-unit sliver
-// against this scale. Content-team work to define a real availability
-// percentage (e.g., participation rate over a week) is a follow-up.
+// Each side's daily reading is participation: 100 or 0.
 const AVAILABILITY: MetricChartConfig = {
   chartType: "bar",
   yTopRaw: 100,
@@ -185,8 +177,7 @@ const AVAILABILITY: MetricChartConfig = {
   goalRaw: 80,
   formatValue: fmtPct,
   avgDecimals: 0,
-  nullsCountAsZero: true,
-  random: () => 100,
+  random: (rng) => (rng() < 0.85 ? 100 : 0),
 };
 
 const MOOD: MetricChartConfig = {

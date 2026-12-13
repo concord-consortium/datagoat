@@ -218,25 +218,6 @@ describe("computeAverage", () => {
     expect(computeAverage([{ value: null }, { value: null }])).toBeUndefined();
     expect(computeAverage([])).toBeUndefined();
   });
-
-  it("treats nulls as 0 when nullsCountAsZero is true", () => {
-    // (1 + 0 + 3 + 5) / 4 = 2.25
-    expect(
-      computeAverage(sample, { nullsCountAsZero: true }),
-    ).toBe((1 + 0 + 3 + 5) / 4);
-  });
-
-  it("returns undefined for an empty series even with nullsCountAsZero", () => {
-    expect(computeAverage([], { nullsCountAsZero: true })).toBeUndefined();
-  });
-
-  it("returns 0 when every value is null and nullsCountAsZero is true", () => {
-    expect(
-      computeAverage([{ value: null }, { value: null }], {
-        nullsCountAsZero: true,
-      }),
-    ).toBe(0);
-  });
 });
 
 describe("lookupGoalLine with metric overrides", () => {
@@ -435,8 +416,8 @@ describe("goalAttainment", () => {
   it("respects lower-is-better", () => {
     expect(goalAttainment(days(4.3, 4.6, 4.5), 4.5, { lowerIsBetter: true })).toMatchObject({ met: 2, total: 3, percent: 67 });
   });
-  it("counts a blank day as 0 when the metric does", () => {
-    expect(goalAttainment(days(100, null), 80, { nullsCountAsZero: true })).toMatchObject({ met: 1, total: 2, percent: 50 });
+  it("leaves blank days out", () => {
+    expect(goalAttainment(days(100, null, 0), 80, {})).toMatchObject({ met: 1, total: 2, percent: 50 });
   });
   it("takes Yes as the goal for a Y/N metric with none stored", () => {
     expect(goalAttainment(days(1, 0, 1, 1), undefined, { isYesNo: true })).toMatchObject({ goalRaw: 1, percent: 75 });

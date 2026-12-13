@@ -71,3 +71,21 @@
     transition: none;
   }
 }
+
+.pairedInputs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pairedSide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pairedLabel {
+  min-width: 68px;
+  font-size: 16px;
+  color: var(--subtext);
+}

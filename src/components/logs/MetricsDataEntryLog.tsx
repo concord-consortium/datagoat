@@ -24,6 +24,7 @@ import {
 import { HISTORY, dateAtOffset, historyOffsetFromISO, toISO } from "../../utils/dates";
 import { buildWasLogged, dayChipState, type ChipState } from "../../utils/healthCompleteness";
 import { CoachCard } from "../../onboarding/CoachCard";
+import { gameMetricId } from "../../metrics/metricAccessor";
 import css from "./MetricsDataEntryLog.module.css";
 
 // Unified data-entry log. Renders every tracked metric, from all three
@@ -182,6 +183,7 @@ export function MetricsDataEntryLog() {
                   summaryCell={summaryCellFor(m)}
                   competitionTerm={competitionTerm}
                   setValue={(value) => setMetricValue(m, dateIso, value)}
+                  setGameValue={(value) => setMetricValue({ ...m, id: gameMetricId(m.id) }, dateIso, value)}
                   setAvailability={(next) => setHealthEntry(dateIso, { availability: next })}
                 />
               ))}

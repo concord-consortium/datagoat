@@ -24,11 +24,13 @@ type Overrides = Partial<
 > & {
   setValue?: LogMetricRowProps["setValue"];
   setAvailability?: LogMetricRowProps["setAvailability"];
+  setGameValue?: LogMetricRowProps["setGameValue"];
 };
 
 function renderRow(tracked: TrackedMetric, o: Overrides = {}) {
   const setValue = o.setValue ?? vi.fn();
   const setAvailability = o.setAvailability ?? vi.fn();
+  const setGameValue = o.setGameValue ?? vi.fn();
   const { container } = render(
     <MemoryRouter>
       <table>
@@ -43,12 +45,13 @@ function renderRow(tracked: TrackedMetric, o: Overrides = {}) {
             competitionTerm="game"
             setValue={setValue}
             setAvailability={setAvailability}
+            setGameValue={setGameValue}
           />
         </tbody>
       </table>
     </MemoryRouter>,
   );
-  return { setValue, setAvailability, container };
+  return { setValue, setAvailability, setGameValue, container };
 }
 
 function recordInput(metricId: string): HTMLInputElement {
@@ -246,5 +249,25 @@ describe("LogMetricRow", () => {
   it("shows the competition summaryCell in the first column", () => {
     renderRow(competitionTracked("scores"), { summaryCell: "42" });
     expect(screen.getByText("42")).toBeTruthy();
+  });
+});
+
+describe("related performance metrics", () => {
+  const peak = ADDABLE_PERFORMANCE.find((m) => m.id === "peakVelocity")!;
+  const tracked: TrackedMetric = { id: peak.id, name: peak.name, type: "performance", section: "daily", builtInDef: peak };
+
+  it("show a Practice and a Game input, with an existing value as practice", () => {
+    const performanceEntry = { ...emptyPerformanceEntry(DATE), metrics: { peakVelocity: 7, peakVelocityGame: 8 } };
+    renderRow(tracked, { performanceEntry });
+    expect(screen.getByRole("textbox", { name: /Practice/ })).toHaveValue("7");
+    expect(screen.getByRole("textbox", { name: /Game/ })).toHaveValue("8");
+  });
+
+  it("save each input to its own side", () => {
+    const { setValue, setGameValue } = renderRow(tracked);
+    fireEvent.change(recordInput("peakVelocity"), { target: { value: "6" } });
+    fireEvent.change(recordInput("peakVelocityGame"), { target: { value: "9" } });
+    expect(setValue).toHaveBeenCalledWith(6);
+    expect(setGameValue).toHaveBeenCalledWith(9);
   });
 });

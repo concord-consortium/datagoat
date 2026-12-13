@@ -15,6 +15,7 @@ import { resolveScaleColors } from "../../data/scaleColors";
 import { MoodFace } from "../../icons/MoodFace";
 import { If } from "../common/If";
 import { MetricSparkline } from "../../charts/MetricSparkline";
+import { gameMetricId } from "../../metrics/metricAccessor";
 import css from "./MetricInputRow.module.css";
 
 interface BaseProps {
@@ -37,6 +38,15 @@ export interface NumericMetricInputRowProps extends BaseProps {
   // Forwarded to NumericInput. Set when the metric's y-axis range
   // goes below 0 (custom metrics with `yBottomRaw < 0`).
   allowNegative?: boolean;
+}
+
+export interface PairedNumericMetricInputRowProps extends BaseProps {
+  inputType: "pairedNumeric";
+  gameLabel: string;
+  value: string;
+  gameValue: string;
+  onChange: (next: string) => void;
+  onGameChange: (next: string) => void;
 }
 
 export interface ColorScaleMetricInputRowProps extends BaseProps {
@@ -69,6 +79,7 @@ export interface RadioMetricInputRowProps extends BaseProps {
 
 export type MetricInputRowProps =
   | NumericMetricInputRowProps
+  | PairedNumericMetricInputRowProps
   | ColorScaleMetricInputRowProps
   | TreeMetricInputRowProps
   | OrdinalMetricInputRowProps
@@ -136,6 +147,26 @@ export function MetricInputRow(props: MetricInputRowProps) {
               allowNegative={props.allowNegative}
             />
           ))}
+        {props.inputType === "pairedNumeric" && (
+          <div className={css.pairedInputs}>
+            {[
+              { key: "practice", label: "Practice", id: metric.id, value: props.value, onChange: props.onChange },
+              { key: "game", label: props.gameLabel, id: gameMetricId(metric.id), value: props.gameValue, onChange: props.onGameChange },
+            ].map((side) => (
+              <div key={side.key} className={css.pairedSide}>
+                <span id={`${nameId}-${side.key}`} className={css.pairedLabel}>
+                  {side.label}
+                </span>
+                <NumericInput
+                  metric={{ ...metric, id: side.id, hint: undefined }}
+                  value={side.value}
+                  onChange={side.onChange}
+                  labelledBy={`${nameId} ${nameId}-${side.key}`}
+                />
+              </div>
+            ))}
+          </div>
+        )}
         {props.inputType === "colorScale" && (
           <ScaleCards
             levels={hydrationLevels}

@@ -106,6 +106,10 @@ export function isMetricFilled(tracked: MetricRef, entry: MetricEntry): boolean 
   if (tracked.type === "health" && tracked.id === "availability") {
     return availabilityFilled(entry as HealthEntry);
   }
+  if (isRelatedMetric(tracked.id)) {
+    const game = getMetricValue({ ...tracked, id: gameMetricId(tracked.id) }, entry);
+    if (scalarFilled(game)) return true;
+  }
   return scalarFilled(getMetricValue(tracked, entry));
 }
 

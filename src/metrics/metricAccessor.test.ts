@@ -86,6 +86,11 @@ describe("scalarFilled", () => {
 });
 
 describe("isMetricFilled", () => {
+  it("counts a related metric as filled when either side is", () => {
+    expect(isMetricFilled(tracked("peakVelocity", "performance"), perf({ peakVelocityGame: 8 }))).toBe(true);
+    expect(isMetricFilled(tracked("peakVelocity", "performance"), perf({}))).toBe(false);
+  });
+
   it("delegates health availability to the tree check", () => {
     const t = tracked("availability", "health");
     expect(isMetricFilled(t, health({ availability: {} }))).toBe(false);

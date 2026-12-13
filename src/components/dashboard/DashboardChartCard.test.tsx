@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 
 import type { ProfileLoadState, UserProfile } from "../../types/profile";
 import { isoAtDaysAgo } from "../../utils/dates";
-import { emptyPerformanceEntry, type PerformanceEntry } from "../../types/data";
+import { emptyCompetitionEntry, emptyPerformanceEntry, type PerformanceEntry } from "../../types/data";
 
 const ctx = vi.hoisted(() => ({
   loadState: {
@@ -619,5 +619,28 @@ describe("related practice and game metric", () => {
     expect(getSvgDesc(container)).toContain(
       "Goal of 6.5 m/s achieved. Practice: 100% of practices. Game: 0% of games.",
     );
+  });
+});
+
+describe("DashboardChartCard, Yes/No", () => {
+  it("draws one bar per answer by date and describes the counts, not a goal or average", () => {
+    const answer = (daysAgo: number, win: number) => ({
+      ...emptyCompetitionEntry(isoAtDaysAgo(daysAgo)),
+      metrics: { winningPercentage: win },
+    });
+    // Winning Percentage is as-needed, so the card opens at 3 months.
+    const { container } = render(
+      <Card
+        tracked={trackedOf("competition", ["winningPercentage"])}
+        healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[answer(40, 1), answer(10, 0), answer(3, 1)]}
+      />,
+    );
+    expect(container.querySelectorAll('rect[class*="barAtOrAboveGoal"]')).toHaveLength(2);
+    expect(container.querySelectorAll('rect[class*="barBelowGoal"]')).toHaveLength(1);
+    const desc = getSvgDesc(container);
+    expect(desc).toContain("Win 2, Loss 1.");
+    expect(desc).not.toMatch(/Goal|average/);
   });
 });

@@ -4,6 +4,7 @@ import { MetricChart } from "../../charts/MetricChart";
 import {
   computeAverage,
   describeGoalAttainment,
+  describeYesNo,
   gameSeries,
   isPaired,
   withGameValues,
@@ -94,6 +95,8 @@ export function MetricChartPreview({
   let description: string;
   if (isDonut) {
     description = `Sample data. ${describeGoalAttainment(config, series, goal, gameLabel)}`;
+  } else if (config.isYesNo) {
+    description = `Sample data. ${describeYesNo(config, series, gameLabel)}`;
   } else {
     const parts = [
       goal !== undefined
@@ -139,7 +142,7 @@ export function MetricChartPreview({
               between {goalRange?.min} and {goalRange?.max}.
             </p>
           </If>
-          <If condition={goalOutside && !goalOutsideRange && !isDonut}>
+          <If condition={goalOutside && !goalOutsideRange && !isDonut && !config.isYesNo}>
             <p className={css.note}>
               Your goal ({goal !== undefined ? withUnit(goal) : ""}) is outside
               the y-axis range, so it won't show on the chart. Widen the y-axis

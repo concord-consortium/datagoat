@@ -59,7 +59,9 @@ export function MetricBarChart({
 }: MetricBarChartProps) {
   useChartConfigSync();
   const baseConfig = configProp ?? getMetricChartConfig(metricId);
-  const hero = heroGoalOf(baseConfig);
+  // A Yes/No chart shows each answer, with nothing to read it against.
+  const yesNo = !!baseConfig.isYesNo;
+  const hero = yesNo ? undefined : heroGoalOf(baseConfig);
   // The axis grows to include an off-axis hero; a goal stays clipped to
   // the axis instead (see the goal line below).
   const config = hero ? stretchToInclude(baseConfig, hero.valueRaw) : baseConfig;
@@ -95,13 +97,13 @@ export function MetricBarChart({
   const avgDecimals = config.avgDecimals ?? 1;
   const roundAverage = (raw: number) =>
     config.timeLayout ? raw : Number(raw.toFixed(avgDecimals));
-  const roundedAverage = averageRaw === undefined ? undefined : roundAverage(averageRaw);
+  const roundedAverage = averageRaw === undefined || yesNo ? undefined : roundAverage(averageRaw);
 
   // A pair's averages stack at the right, game over practice, as one block
   // centred between the two values. A side with no readings has no badge.
   const paired = isPaired(data);
   const stack: Array<{ label: string; game: boolean; averageRaw: number }> = [];
-  if (paired) {
+  if (paired && !yesNo) {
     const gameAverage = computeAverage(gameSeries(data));
     if (gameAverage !== undefined) stack.push({ label: gameLabel, game: true, averageRaw: roundAverage(gameAverage) });
     if (roundedAverage !== undefined) stack.push({ label: "Practice", game: false, averageRaw: roundedAverage });
@@ -116,7 +118,7 @@ export function MetricBarChart({
       : undefined;
 
   const goalY =
-    goalRaw !== undefined && isOnAxis(goalRaw, config)
+    !yesNo && goalRaw !== undefined && isOnAxis(goalRaw, config)
       ? yScale(goalRaw)
       : undefined;
   const avoid: Band[] = [];
@@ -145,6 +147,7 @@ export function MetricBarChart({
         goalRaw={goalRaw}
         yScale={yScale}
         geom={geom}
+        yesNo={yesNo}
       />
       <Axes config={config} geom={geom} data={data} rangeKey={rangeKey} />
       {/* Draw the goal line and badge only when the goal is on the y-axis.

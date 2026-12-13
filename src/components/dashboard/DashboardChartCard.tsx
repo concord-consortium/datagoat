@@ -21,6 +21,7 @@ import {
   describeGoalAttainment,
   describeHeroGoal,
   describePairedAverages,
+  describeYesNo,
   formatMetricValue,
   isPaired,
   lookupGoalLine,
@@ -142,6 +143,12 @@ export function DashboardChartCard({
     ? [
         `${metric.name} ${rangeDescriptionPhrase(range)}.`,
         describeGoalAttainment(config, series, goalLine, gameLabel),
+        `Trend: ${trend.summary}.`,
+      ].join(" ")
+    : config.isYesNo
+    ? [
+        `${metric.name} ${rangeDescriptionPhrase(range)}.`,
+        describeYesNo(config, series, gameLabel),
         `Trend: ${trend.summary}.`,
       ].join(" ")
     : [

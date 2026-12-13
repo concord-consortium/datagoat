@@ -233,20 +233,20 @@ describe("MetricChartPreview", () => {
   });
 
   it("draws a related metric's sample data as a practice and game pair", () => {
-    const availability = getBaseMetricChartConfig("availability");
+    const peakVelocity = getBaseMetricChartConfig("peakVelocity");
     render(
       <MetricChartPreview
-        metricId="availability"
-        name="Availability"
-        config={availability}
-        random={(rng) => (rng() < 0.75 ? 100 : 0)}
-        goal={80}
+        metricId="peakVelocity"
+        name="Peak Velocity"
+        config={peakVelocity}
+        random={peakVelocity.random}
+        goal={8}
         gameLabel="Match"
       />,
     );
     expect(document.querySelectorAll('rect[class*="barGame"]')).toHaveLength(7);
     expect(document.querySelector("svg desc")!.textContent).toMatch(
-      /^Sample data\. Goal 80%, practice average \d+%, Match average \d+%, y-axis from 0% to 100%\.$/,
+      /^Sample data\. Goal 8 m\/s, practice average [\d.]+ m\/s, Match average [\d.]+ m\/s, y-axis from 0 to 15\.$/,
     );
   });
 
@@ -265,5 +265,43 @@ describe("MetricChartPreview", () => {
     expect(document.querySelector("svg desc")!.textContent).toMatch(
       /^Sample data\. Goal of 80% achieved\. Practice: \d+% of practices\. Match: \d+% of matches\.$/,
     );
+  });
+
+  it("counts each side's sample Yes and No, with no goal or average", () => {
+    const availability = getBaseMetricChartConfig("availability");
+    render(
+      <MetricChartPreview
+        metricId="availability"
+        name="Availability"
+        config={availability}
+        random={(rng) => (rng() < 0.75 ? 100 : 0)}
+        goal={80}
+        gameLabel="Match"
+      />,
+    );
+    expect(document.querySelectorAll('rect[class*="barGame"]')).toHaveLength(7);
+    expect(document.querySelector("svg desc")!.textContent).toMatch(
+      /^Sample data\. Practice: Yes \d, No \d\. Match: Yes \d, No \d\.$/,
+    );
+  });
+
+  it("words Winning Percentage's sample answers as wins and losses", () => {
+    const winning = getBaseMetricChartConfig("winningPercentage");
+    render(<MetricChartPreview metricId="winningPercentage" name="Winning Percentage" config={winning} random={winning.random} />);
+    expect(document.querySelector("svg desc")!.textContent).toMatch(/^Sample data\. Win \d, Loss \d\.$/);
+  });
+
+  it("gives no y-axis note for a Yes/No metric, which draws no goal line", () => {
+    const availability = getBaseMetricChartConfig("availability");
+    render(
+      <MetricChartPreview
+        metricId="availability"
+        name="Availability"
+        config={{ ...availability, yTopRaw: 50 }}
+        random={availability.random}
+        goal={80}
+      />,
+    );
+    expect(screen.queryByText(/outside the y-axis range/)).toBeNull();
   });
 });

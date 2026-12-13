@@ -38,6 +38,7 @@ import {
   describeGoalAttainment,
   describeHeroGoal,
   describePairedAverages,
+  describeYesNo,
   formatMetricValue,
   isPaired,
   lookupGoalLine,
@@ -168,6 +169,8 @@ export function MetricDetail({ type }: MetricDetailProps) {
     ? `${metric.name} chart is loading.`
     : config.chartType === "donut"
     ? `${metric.name} ${rangeDescriptionPhrase(range)}. ${describeGoalAttainment(config, series, goalLine, gameLabel)}`
+    : config.isYesNo
+    ? `${metric.name} ${rangeDescriptionPhrase(range)}. ${describeYesNo(config, series, gameLabel)}`
     : composeDescription(metric, range, goalLine, average, series, gameLabel);
 
   // Goal-line text under Estimated Range. Prototype renders only when

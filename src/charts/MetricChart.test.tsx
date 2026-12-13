@@ -125,18 +125,18 @@ describe("MetricChart", () => {
     render(
       <MetricChart
         type="bar"
-        metricId="availability"
-        data={[{ date: "2026-05-06", value: 100, gameValue: 0 }]}
-        goalLine={80}
-        averageLine={100}
-        title="Availability"
+        metricId="peakVelocity"
+        data={[{ date: "2026-05-06", value: 10, gameValue: 0 }]}
+        goalLine={8}
+        averageLine={10}
+        title="Peak Velocity"
         description="d"
         gameLabel="Meet"
       />,
     );
     expect(screen.getByRole("columnheader", { name: "Meet" })).toBeInTheDocument();
-    expect(screen.getByText("Meet Avg. 0%")).toBeInTheDocument();
-    expect(screen.getByText("Practice Avg. 100%")).toBeInTheDocument();
+    expect(screen.getByText("Meet Avg. 0 m/s")).toBeInTheDocument();
+    expect(screen.getByText("Practice Avg. 10 m/s")).toBeInTheDocument();
   });
 });
 

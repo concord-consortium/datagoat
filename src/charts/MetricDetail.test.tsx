@@ -21,6 +21,7 @@ import type { CustomMetricDef } from "../types/customMetrics";
 import type { MetricType } from "../metrics/types";
 import type { ProfileLoadState, UserProfile } from "../types/profile";
 import {
+  emptyHealthEntry,
   emptyPerformanceEntry,
   type DataLoadState,
   type CompetitionEntry,
@@ -628,5 +629,25 @@ describe("MetricDetail - practice and game", () => {
     expect(document.querySelector("svg desc")!.textContent).toContain(
       "Practice: 100% of practices. Game: 0% of games.",
     );
+  });
+});
+
+describe("MetricDetail - Yes/No", () => {
+  const healthData = dataMock.health as { status: string; entries: HealthEntry[] };
+  afterEach(() => {
+    healthData.entries = [];
+  });
+
+  it("counts each side's Yes and No instead of a goal and averages", () => {
+    healthData.entries = [
+      {
+        ...emptyHealthEntry(isoAtDaysAgo(0)),
+        availability: { practiceHeld: true, practiceParticipation: true, gameHeld: true, gameParticipation: false },
+      },
+    ];
+    renderAt("/health/availability", "health");
+    const desc = document.querySelector("svg desc")!.textContent!;
+    expect(desc).toContain("Practice: Yes 1, No 0. Game: Yes 0, No 1.");
+    expect(desc).not.toMatch(/Goal|average/);
   });
 });

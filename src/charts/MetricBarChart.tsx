@@ -13,13 +13,14 @@ import { Axes } from "./Axes";
 import { Bars } from "./Bars";
 import { TodayGhost } from "./TodayGhost";
 import { GoalLineAndBadge } from "./GoalLineAndBadge";
-import { AverageBadge, averageBadgeBand } from "./AverageBadge";
+import { AverageBadge, AVERAGE_BADGE_STEP, averageBadgeBand } from "./AverageBadge";
+import { computeAverage, gameSeries, isPaired, type SeriesPoint } from "./chartSeries";
 import { HeroGoalLine, type Band } from "./HeroGoalLine";
 import { If } from "../components/common/If";
 
 export interface MetricBarChartProps {
   metricId: string;
-  data: Array<{ date: string; value: number | null }>;
+  data: SeriesPoint[];
   goalRaw?: number;
   averageRaw?: number;
   rangeKey: TimeRangeKey;
@@ -29,6 +30,9 @@ export interface MetricBarChartProps {
   // Lets a chart show settings that aren't saved yet (the edit forms'
   // preview).
   config?: MetricChartConfig;
+  // The profile's game term, for a related metric's game average badge
+  // and bar tooltips.
+  gameLabel?: string;
 }
 
 // Plot region margins inside the outer SVG viewBox. Tight on every
@@ -51,6 +55,7 @@ export function MetricBarChart({
   width,
   height,
   config: configProp,
+  gameLabel = "Game",
 }: MetricBarChartProps) {
   useChartConfigSync();
   const baseConfig = configProp ?? getMetricChartConfig(metricId);
@@ -88,12 +93,27 @@ export function MetricBarChart({
   // decimal) can corrupt sub-minute/second precision, so pass the raw
   // value straight through and let formatValue do its own rounding.
   const avgDecimals = config.avgDecimals ?? 1;
-  const roundedAverage =
-    averageRaw === undefined
-      ? undefined
-      : config.timeLayout
-        ? averageRaw
-        : Number(averageRaw.toFixed(avgDecimals));
+  const roundAverage = (raw: number) =>
+    config.timeLayout ? raw : Number(raw.toFixed(avgDecimals));
+  const roundedAverage = averageRaw === undefined ? undefined : roundAverage(averageRaw);
+
+  // A pair's averages stack at the right, game over practice, as one block
+  // centred between the two values. A side with no readings has no badge.
+  const paired = isPaired(data);
+  const stack: Array<{ label: string; game: boolean; averageRaw: number }> = [];
+  if (paired) {
+    const gameAverage = computeAverage(gameSeries(data));
+    if (gameAverage !== undefined) stack.push({ label: gameLabel, game: true, averageRaw: roundAverage(gameAverage) });
+    if (roundedAverage !== undefined) stack.push({ label: "Practice", game: false, averageRaw: roundedAverage });
+  }
+  const stackBand =
+    stack.length > 0
+      ? averageBadgeBand(
+          stack.reduce((sum, b) => sum + yScale(b.averageRaw), 0) / stack.length,
+          geom,
+          stack.length,
+        )
+      : undefined;
 
   const goalY =
     goalRaw !== undefined && isOnAxis(goalRaw, config)
@@ -101,7 +121,9 @@ export function MetricBarChart({
       : undefined;
   const avoid: Band[] = [];
   if (goalY !== undefined) avoid.push({ top: goalY, bottom: goalY });
-  if (roundedAverage !== undefined) {
+  if (stackBand) {
+    avoid.push(stackBand);
+  } else if (!paired && roundedAverage !== undefined) {
     avoid.push(averageBadgeBand(yScale(roundedAverage), geom));
   }
 
@@ -116,6 +138,7 @@ export function MetricBarChart({
         config={config}
         yScale={yScale}
         geom={geom}
+        gameLabel={gameLabel}
       />
       <TodayGhost
         data={data}
@@ -146,7 +169,7 @@ export function MetricBarChart({
           avoid={avoid}
         />
       )}
-      <If condition={roundedAverage !== undefined}>
+      <If condition={roundedAverage !== undefined && !paired}>
         <AverageBadge
           averageRaw={roundedAverage!}
           formatValue={config.formatValue}
@@ -155,6 +178,20 @@ export function MetricBarChart({
           geom={geom}
         />
       </If>
+      {stackBand &&
+        stack.map((b, i) => (
+          <AverageBadge
+            key={b.game ? "game" : "practice"}
+            averageRaw={b.averageRaw}
+            formatValue={config.formatValue}
+            yScale={yScale}
+            unit={config.unit}
+            geom={geom}
+            label={b.label}
+            game={b.game}
+            top={stackBand.top + i * AVERAGE_BADGE_STEP}
+          />
+        ))}
     </g>
   );
 }

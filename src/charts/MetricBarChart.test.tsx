@@ -270,3 +270,42 @@ describe("MetricBarChart hero goal", () => {
     expect(txts).toContain("100%");
   });
 });
+
+describe("MetricBarChart, practice and game pair", () => {
+  const paired = [
+    { date: "2026-05-04", value: 100, gameValue: 0 },
+    { date: "2026-05-05", value: 100, gameValue: 100 },
+    { date: "2026-05-06", value: 50, gameValue: null },
+  ];
+  const draw = (props: Partial<React.ComponentProps<typeof MetricBarChart>> = {}) =>
+    renderInSvg(
+      <MetricBarChart
+        metricId="availability"
+        data={paired}
+        goalRaw={80}
+        averageRaw={250 / 3}
+        rangeKey="7d"
+        width={320}
+        height={180}
+        {...props}
+      />,
+    );
+  const badgeTexts = (c: HTMLElement) =>
+    [...c.querySelectorAll('g[class*="avgBadge"] text')].map((t) => t.textContent);
+
+  it("stacks the game average over the practice average", () => {
+    const { container } = draw({ gameLabel: "Match" });
+    expect(badgeTexts(container)).toEqual(["Match Avg. 50%", "Practice Avg. 83%"]);
+    const [game, practice] = [...container.querySelectorAll('g[class*="avgBadge"] rect')];
+    expect(Number(practice.getAttribute("y"))).toBeGreaterThan(Number(game.getAttribute("y")));
+  });
+
+  it("leaves out the badge of a side with no readings", () => {
+    const { container } = draw({ data: paired.map((d) => ({ ...d, gameValue: null })) });
+    expect(badgeTexts(container)).toEqual(["Practice Avg. 83%"]);
+  });
+
+  it("draws one goal line for both sides", () => {
+    expect(draw().container.querySelectorAll('line[class*="goalLine"]')).toHaveLength(1);
+  });
+});

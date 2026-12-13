@@ -67,6 +67,10 @@
   stroke: var(--subtext);
 }
 
+.avgBadgeRectGame {
+  stroke: var(--accent);
+}
+
 .badgeText {
   fill: var(--subtext);
 }

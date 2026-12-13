@@ -1,6 +1,6 @@
-import { meetsGoal, type MetricChartConfig } from "./metricChartConfig";
+import { isYesAnswer, meetsGoal, type MetricChartConfig } from "./metricChartConfig";
 import { isPaired, type SeriesPoint } from "./chartSeries";
-import type { ChartGeom } from "./chartGeom";
+import { yesNoBaseline, type ChartGeom } from "./chartGeom";
 import css from "./MetricBarChart.module.css";
 
 export interface BarsProps {
@@ -34,7 +34,23 @@ export function Bars({ data, goalRaw, config, yScale, geom, gameLabel = "Game" }
   const paired = isPaired(data);
   const halfW = (barW - PAIR_GAP) / 2;
 
-  const met = (v: number): boolean => goalRaw === undefined || meetsGoal(v, goalRaw, config);
+  const met = (v: number): boolean =>
+    config.isYesNo ? isYesAnswer(v) : goalRaw === undefined || meetsGoal(v, goalRaw, config);
+
+  const span = (value: number): { y: number; h: number } => {
+    if (config.isYesNo) {
+      const baseline = yesNoBaseline(geom);
+      return isYesAnswer(value)
+        ? { y: geom.plotTop, h: baseline - geom.plotTop }
+        : { y: baseline, h: geom.plotBottom - baseline };
+    }
+    // Clamp yTop into the plot vertical range so values outside the
+    // configured y-axis domain (e.g., a Lean Mass entry of 130 kg
+    // when the chart tops out at 100) cap at the top/bottom edge
+    // instead of overflowing into the y-axis label area.
+    const yTop = Math.max(geom.plotTop, Math.min(yScale(value), geom.plotBottom));
+    return { y: Math.min(yTop, geom.plotBottom - 2), h: Math.max(2, geom.plotBottom - yTop) };
+  };
 
   const bar = (
     key: string,
@@ -45,12 +61,7 @@ export function Bars({ data, goalRaw, config, yScale, geom, gameLabel = "Game" }
     className: string,
     side?: string,
   ) => {
-    // Clamp yTop into the plot vertical range so values outside the
-    // configured y-axis domain (e.g., a Lean Mass entry of 130 kg
-    // when the chart tops out at 100) cap at the top/bottom edge
-    // instead of overflowing into the y-axis label area.
-    const yTop = Math.max(geom.plotTop, Math.min(yScale(value), geom.plotBottom));
-    const h = Math.max(2, geom.plotBottom - yTop);
+    const { y, h } = span(value);
     // Round to the metric's display decimals before formatting so
     // the tooltip never leaks an unrounded float (e.g. 8.283333…).
     const decimals = config.avgDecimals ?? 1;
@@ -64,7 +75,7 @@ export function Bars({ data, goalRaw, config, yScale, geom, gameLabel = "Game" }
         key={key}
         className={className}
         x={x}
-        y={Math.min(yTop, geom.plotBottom - 2)}
+        y={y}
         width={Math.max(width, 0.5)}
         height={h}
       >

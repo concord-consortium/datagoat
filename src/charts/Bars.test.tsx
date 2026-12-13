@@ -150,17 +150,18 @@ describe("Bars", () => {
 });
 
 describe("Bars, practice and game pair", () => {
-  const availability = getMetricChartConfig("availability");
+  const peakVelocity = getMetricChartConfig("peakVelocity");
+  const yScaleVelocity = linearScale([0, 15], [geom.plotBottom, geom.plotTop]);
   // Four slots: both sides; game only; practice 0 only; neither.
   const paired = [
-    { date: "2026-05-01", value: 100, gameValue: 0 },
-    { date: "2026-05-02", value: null, gameValue: 100 },
+    { date: "2026-05-01", value: 10, gameValue: 0 },
+    { date: "2026-05-02", value: null, gameValue: 10 },
     { date: "2026-05-03", value: 0, gameValue: null },
     { date: "2026-05-04", value: null, gameValue: null },
   ];
   const drawn = (gameLabel?: string) => {
     const { container } = renderInSvg(
-      <Bars data={paired} goalRaw={80} config={availability} yScale={yScalePct} geom={geom} gameLabel={gameLabel} />,
+      <Bars data={paired} goalRaw={8} config={peakVelocity} yScale={yScaleVelocity} geom={geom} gameLabel={gameLabel} />,
     );
     return [...container.querySelectorAll("rect")].map((r) => ({
       x: Number(r.getAttribute("x")),
@@ -201,7 +202,76 @@ describe("Bars, practice and game pair", () => {
 
   it("names the side in each tooltip, using the game term", () => {
     const bars = drawn("Match");
-    expect(bars[0].tip).toMatch(/^Practice: 100% on /);
-    expect(bars[1].tip).toMatch(/^Match: 0% on /);
+    expect(bars[0].tip).toMatch(/^Practice: 10 m\/s on /);
+    expect(bars[1].tip).toMatch(/^Match: 0 m\/s on /);
+  });
+});
+
+describe("Bars, Yes/No", () => {
+  const rects = (ui: React.ReactElement) =>
+    [...renderInSvg(ui).container.querySelectorAll("rect")].map((r) => ({
+      x: Number(r.getAttribute("x")),
+      y: Number(r.getAttribute("y")),
+      h: Number(r.getAttribute("height")),
+      cls: r.getAttribute("class") ?? "",
+    }));
+  const winning = getMetricChartConfig("winningPercentage");
+  const yScaleWin = linearScale([0, 1], [geom.plotBottom, geom.plotTop]);
+
+  // Plot 16..152, so the baseline is 84.
+  it("draws a Yes from the baseline to the top, a No from the baseline to the bottom, and a gap for no answer", () => {
+    const bars = rects(
+      <Bars
+        data={[
+          { date: "2026-05-01", value: 1 },
+          { date: "2026-05-02", value: null },
+          { date: "2026-05-03", value: 0 },
+        ]}
+        config={winning}
+        yScale={yScaleWin}
+        geom={geom}
+      />,
+    );
+    expect(bars).toHaveLength(2);
+    expect(bars[0]).toMatchObject({ y: 16, h: 68 });
+    expect(bars[0].cls).toMatch(/barAtOrAboveGoal/);
+    expect(bars[1]).toMatchObject({ y: 84, h: 68 });
+    expect(bars[1].cls).toMatch(/barBelowGoal/);
+  });
+
+  it("colors by the answer, not the goal", () => {
+    const [win] = rects(
+      <Bars data={[{ date: "2026-05-01", value: 1 }]} goalRaw={2} config={winning} yScale={yScaleWin} geom={geom} />,
+    );
+    expect(win.cls).toMatch(/barAtOrAboveGoal/);
+  });
+
+  it("keeps a pair's halves, with the game side in the game colors", () => {
+    const bars = rects(
+      <Bars
+        data={[
+          { date: "2026-05-01", value: 100, gameValue: 0 },
+          { date: "2026-05-02", value: null, gameValue: 100 },
+          { date: "2026-05-03", value: 0, gameValue: null },
+          { date: "2026-05-04", value: null, gameValue: null },
+        ]}
+        goalRaw={80}
+        config={getMetricChartConfig("availability")}
+        yScale={yScalePct}
+        geom={geom}
+      />,
+    );
+    expect(bars.map((b) => [Math.round(b.x * 10) / 10, b.y])).toEqual([
+      [42.8, 16],
+      [70.5, 84],
+      [138.5, 16],
+      [178.8, 84],
+    ]);
+    expect(bars.map((b) => b.cls.match(/bar[A-Za-z]+/)![0])).toEqual([
+      "barAtOrAboveGoal",
+      "barGameBelowGoal",
+      "barGameMet",
+      "barBelowGoal",
+    ]);
   });
 });

@@ -49,4 +49,13 @@ describe("MetricSparkline", () => {
     expect(container.querySelectorAll('rect[class*="barGame"]')).toHaveLength(2);
     expect(container.querySelectorAll('rect[class*="barAtOrAboveGoal"]')).toHaveLength(1);
   });
+
+  it("draws Yes/No answers up and down from a middle baseline", () => {
+    const { container } = render(<MetricSparkline metricId="winningPercentage" data={series([1, 0])} />);
+    // 16px tall: plot 1..14, baseline 7.5.
+    expect(container.querySelector("line")!.getAttribute("y1")).toBe("7.5");
+    const [win, loss] = [...container.querySelectorAll("rect")];
+    expect([win.getAttribute("y"), win.getAttribute("height")]).toEqual(["1", "6.5"]);
+    expect([loss.getAttribute("y"), loss.getAttribute("height")]).toEqual(["7.5", "6.5"]);
+  });
 });

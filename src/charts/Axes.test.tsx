@@ -134,3 +134,27 @@ describe("Axes — x-axis labels", () => {
     expect(ls[ls.length - 1]).toBe("4/30");
   });
 });
+
+describe("Axes, Yes/No", () => {
+  const draw = (config: React.ComponentProps<typeof Axes>["config"]) =>
+    renderInSvg(<Axes config={config} geom={geom} data={[]} rangeKey="7d" />).container;
+
+  it("labels the top Y and the bottom N in place of numbers", () => {
+    expect(texts(draw(getMetricChartConfig("availability")))).toEqual(["Y", "N"]);
+  });
+
+  it("reads W and L for Winning Percentage", () => {
+    expect(texts(draw(getMetricChartConfig("winningPercentage")))).toEqual(["W", "L"]);
+  });
+
+  it("leaves out a unit", () => {
+    const config = { ...getMetricChartConfig("availability"), unit: "g/kg", isLongUnit: true };
+    expect(texts(draw(config))).toEqual(["Y", "N"]);
+  });
+
+  it("draws the x-axis line at the middle baseline", () => {
+    const xAxis = draw(getMetricChartConfig("availability")).querySelector('line[class*="xAxisLine"]')!;
+    expect(Number(xAxis.getAttribute("y1"))).toBe(84);
+    expect(Number(xAxis.getAttribute("y2"))).toBe(84);
+  });
+});

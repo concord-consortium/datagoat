@@ -95,4 +95,12 @@ describe("TodayGhost", () => {
     );
     expect(container.querySelector("polyline")).toBeTruthy();
   });
+
+  it("ghosts a Yes/No today from the baseline to the top, ignoring the goal", () => {
+    const { container } = renderInSvg(
+      <TodayGhost data={[{ date: "2026-05-06", value: null }]} goalRaw={75} yScale={yScalePct} geom={geom} yesNo />,
+    );
+    const points = container.querySelector("polyline")!.getAttribute("points")!.trim().split(/\s+/);
+    expect(points.map((p) => Number(p.split(",")[1]))).toEqual([84, 16, 16, 84]);
+  });
 });

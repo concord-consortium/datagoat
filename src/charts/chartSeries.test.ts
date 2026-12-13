@@ -16,6 +16,7 @@ import {
   isPaired,
   describePairedAverages,
   goalAttainmentLines,
+  describeYesNo,
 } from "./chartSeries";
 import { setMetricOverrides } from "./metricChartConfig";
 import { emptyHealthEntry, type HealthEntry, type PerformanceEntry } from "../types/data";
@@ -557,5 +558,19 @@ describe("describeGoalAttainment for a pair", () => {
   });
   it("keeps No goal set.", () => {
     expect(describeGoalAttainment(pct, withGameValues(slots(1), slots(1)), undefined, "Game")).toBe("No goal set.");
+  });
+});
+
+describe("describeYesNo", () => {
+  it("counts the Yes and No answers, leaving blank days out", () => {
+    expect(describeYesNo({}, slots(1, null, 0, 1))).toBe("Yes 2, No 1.");
+  });
+  it("uses the metric's own words", () => {
+    expect(describeYesNo({ answerWords: ["Win", "Loss"] }, slots(1, 0, 0))).toBe("Win 1, Loss 2.");
+  });
+  it("counts each side of a pair", () => {
+    expect(describeYesNo({}, withGameValues(slots(100, 0, 100), slots(0, null, null)), "Match")).toBe(
+      "Practice: Yes 2, No 1. Match: Yes 0, No 1.",
+    );
   });
 });

@@ -12,7 +12,9 @@ import {
   getMetricChartConfig,
   getMetricOverride,
   heroGoalOf,
+  isYesAnswer,
   meetsGoal,
+  yesNoWords,
   type MetricChartConfig,
 } from "./metricChartConfig";
 
@@ -430,6 +432,22 @@ export function describePairedAverages(metricId: string, series: SeriesPoint[], 
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+// What a Yes/No bar chart shows, for its description.
+export function describeYesNo(
+  config: Pick<MetricChartConfig, "answerWords">,
+  series: SeriesPoint[],
+  gameLabel = "Game",
+): string {
+  const [yes, no] = yesNoWords(config);
+  const counts = (points: Array<{ value: number | null }>) => {
+    const answers = points.map((d) => d.value).filter((v): v is number => v !== null);
+    const yesCount = answers.filter((v) => isYesAnswer(v)).length;
+    return `${yes} ${yesCount}, ${no} ${answers.length - yesCount}`;
+  };
+  if (!isPaired(series)) return `${counts(series)}.`;
+  return `Practice: ${counts(series)}. ${gameLabel}: ${counts(gameSeries(series))}.`;
 }
 
 export type Trend =

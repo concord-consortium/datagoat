@@ -40,6 +40,16 @@ export function meetsGoal(
   return config.lowerIsBetter ? value <= goalRaw : value >= goalRaw;
 }
 
+// Every No is stored as 0 (a loss, a missed session, the Y/N preset's No).
+// The y-axis can't decide it: a user can override a built-in's axis.
+export function isYesAnswer(value: number): boolean {
+  return value > 0;
+}
+
+export function yesNoWords(config: Pick<MetricChartConfig, "answerWords">): [string, string] {
+  return config.answerWords ?? ["Yes", "No"];
+}
+
 export interface MetricChartConfig {
   chartType: "bar" | "line" | "donut";
   yTopRaw: number;
@@ -55,8 +65,11 @@ export interface MetricChartConfig {
   // charted 4..15 with the goal line sitting low), so the two are
   // separate flags rather than one overloaded one.
   lowerIsBetter?: boolean;
-  // A Y/N metric has no stored goal; the donut counts Yes (1) as meeting it.
+  // A Yes/No metric: bars go up for Yes and down for No, with no goal line
+  // or average. With no stored goal, the donut counts Yes (1) as meeting it.
   isYesNo?: boolean;
+  // A Yes/No metric's words for its answers, when not "Yes" and "No".
+  answerWords?: [yes: string, no: string];
   // Static goal value in raw units. Profile-keyed metrics omit this and
   // resolve via PROFILE_CHART_GOALS instead.
   goalRaw?: number;
@@ -172,6 +185,7 @@ const LEAN_MASS: MetricChartConfig = {
 // Each side's daily reading is participation: 100 or 0.
 const AVAILABILITY: MetricChartConfig = {
   chartType: "bar",
+  isYesNo: true,
   yTopRaw: 100,
   yBottomRaw: 0,
   goalRaw: 80,
@@ -243,6 +257,7 @@ function competitionConfig(
 const WINNING_PERCENTAGE: MetricChartConfig = {
   chartType: "bar",
   isYesNo: true,
+  answerWords: ["Win", "Loss"],
   yTopRaw: 1,
   yBottomRaw: 0,
   formatValue: (v) => (v === 1 ? "W" : v === 0 ? "L" : `${v}`),

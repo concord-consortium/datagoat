@@ -105,7 +105,9 @@ describe("GoalDonut, practice and game pair", () => {
   });
 
   it("keeps No goal set", () => {
-    expect(boxLines(draw({ goalRaw: undefined }).container)).toEqual(["No goal set"]);
+    // A Yes/No metric with no goal counts Yes as the goal, so use a numeric one.
+    const peakVelocity = getMetricChartConfig("peakVelocity");
+    expect(boxLines(draw({ goalRaw: undefined, config: peakVelocity }).container)).toEqual(["No goal set"]);
   });
 
   it("clears the label box above the outer ring", () => {

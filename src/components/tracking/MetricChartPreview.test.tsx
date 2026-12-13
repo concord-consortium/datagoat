@@ -231,4 +231,39 @@ describe("MetricChartPreview", () => {
     const desc = document.querySelector("svg desc")!.textContent!;
     expect(desc).toMatch(/^Sample data\. Goal of 65 kg achieved \d+% of days this period\.$/);
   });
+
+  it("draws a related metric's sample data as a practice and game pair", () => {
+    const availability = getBaseMetricChartConfig("availability");
+    render(
+      <MetricChartPreview
+        metricId="availability"
+        name="Availability"
+        config={availability}
+        random={(rng) => (rng() < 0.75 ? 100 : 0)}
+        goal={80}
+        gameLabel="Match"
+      />,
+    );
+    expect(document.querySelectorAll('rect[class*="barGame"]')).toHaveLength(7);
+    expect(document.querySelector("svg desc")!.textContent).toMatch(
+      /^Sample data\. Goal 80%, practice average \d+%, Match average \d+%, y-axis from 0% to 100%\.$/,
+    );
+  });
+
+  it("describes a related metric's donut in the label's words", () => {
+    const availability = getBaseMetricChartConfig("availability");
+    render(
+      <MetricChartPreview
+        metricId="availability"
+        name="Availability"
+        config={{ ...availability, chartType: "donut" }}
+        random={(rng) => (rng() < 0.75 ? 100 : 0)}
+        goal={80}
+        gameLabel="Match"
+      />,
+    );
+    expect(document.querySelector("svg desc")!.textContent).toMatch(
+      /^Sample data\. Goal of 80% achieved\. Practice: \d+% of practices\. Match: \d+% of matches\.$/,
+    );
+  });
 });

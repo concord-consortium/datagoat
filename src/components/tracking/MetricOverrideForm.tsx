@@ -21,7 +21,7 @@ import {
   parseHeroGoal,
   parseOptionalNumber,
 } from "../../charts/previewSeries";
-import { getCompTermPlural } from "../../data/competitionTerms";
+import { getCompTermLabel, getCompTermPlural } from "../../data/competitionTerms";
 import { goalDeterminationText, resolveGoalText } from "../../data/metricGoals";
 import { If } from "../common/If";
 import { TextField } from "../form/TextField";
@@ -464,6 +464,7 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
           config={previewConfig}
           random={base.random}
           goal={previewGoal}
+          gameLabel={getCompTermLabel(profile?.competitionTerm ?? "")}
           goalRange={
             metric.min !== undefined && metric.max !== undefined
               ? { min: metric.min, max: metric.max }

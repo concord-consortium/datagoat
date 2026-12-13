@@ -1,7 +1,15 @@
 import { useId, useState } from "react";
 import clsx from "clsx";
 import { MetricChart } from "../../charts/MetricChart";
-import { computeAverage, describeGoalAttainment } from "../../charts/chartSeries";
+import {
+  computeAverage,
+  describeGoalAttainment,
+  gameSeries,
+  isPaired,
+  withGameValues,
+  type SeriesPoint,
+} from "../../charts/chartSeries";
+import { gameMetricId, isRelatedMetric } from "../../metrics/metricAccessor";
 import {
   heroGoalOf,
   isOnAxis,
@@ -28,6 +36,8 @@ interface MetricChartPreviewProps {
   // The goal values Save accepts, when the metric limits them. A goal
   // outside this range gets the range in the note instead of y-axis advice.
   goalRange?: { min: number; max: number };
+  // The profile's game term, for a related metric's game side.
+  gameLabel?: string;
 }
 
 // The chart as it will look with the goal and y-axis on the form, drawn
@@ -40,12 +50,19 @@ export function MetricChartPreview({
   random,
   goal,
   goalRange,
+  gameLabel = "Game",
 }: MetricChartPreviewProps) {
   const labelId = useId();
   const [range, setRange] = useState<TimeRangeKey>("7d");
 
-  const series = generatePreviewSeries(random, TIME_RANGE_DAYS[range], metricId);
+  const days = TIME_RANGE_DAYS[range];
+  const practice = generatePreviewSeries(random, days, metricId);
+  const series: SeriesPoint[] = isRelatedMetric(metricId)
+    ? withGameValues(practice, generatePreviewSeries(random, days, gameMetricId(metricId)))
+    : practice;
+  const paired = isPaired(series);
   const average = computeAverage(series);
+  const gameAverage = paired ? computeAverage(gameSeries(series)) : undefined;
 
   const hero = heroGoalOf(config);
   // What MetricBarChart will actually draw, so the description matches.
@@ -69,17 +86,24 @@ export function MetricChartPreview({
     average === undefined || config.timeLayout
       ? average
       : Number(average.toFixed(config.avgDecimals ?? 1));
+  const shownGameAverage =
+    gameAverage === undefined || config.timeLayout
+      ? gameAverage
+      : Number(gameAverage.toFixed(config.avgDecimals ?? 1));
   const isDonut = config.chartType === "donut";
   let description: string;
   if (isDonut) {
-    description = `Sample data. ${describeGoalAttainment(config, series, goal)}`;
+    description = `Sample data. ${describeGoalAttainment(config, series, goal, gameLabel)}`;
   } else {
     const parts = [
       goal !== undefined
         ? `goal ${withUnit(goal)}${goalOutside ? " (outside the y-axis, not shown)" : ""}`
         : null,
       hero ? `hero goal ${hero.name} ${withUnit(hero.valueRaw)}` : null,
-      shownAverage !== undefined ? `average ${withUnit(shownAverage)}` : null,
+      shownAverage !== undefined
+        ? `${paired ? "practice average" : "average"} ${withUnit(shownAverage)}`
+        : null,
+      shownGameAverage !== undefined ? `${gameLabel} average ${withUnit(shownGameAverage)}` : null,
       `y-axis from ${fmt(shownConfig.yBottomRaw)} to ${fmt(shownConfig.yTopRaw)}`,
     ].filter((part) => part !== null);
     const summary = parts.join(", ");
@@ -103,6 +127,7 @@ export function MetricChartPreview({
           description={description}
           rangeKey={range}
           config={config}
+          gameLabel={gameLabel}
           hideDataTable
         />
         {/* Always in the DOM, so a screen reader announces the note when

@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
+  gameMetricId,
   getMetricValue,
   isMetricFilled,
+  isRelatedMetric,
   resolveStorage,
   resolveWrite,
   scalarFilled,
@@ -142,5 +144,20 @@ describe("resolveWrite", () => {
       slice: "health",
       partial: { hydration: undefined },
     });
+  });
+});
+
+describe("related metrics", () => {
+  it("are the built-ins logged separately for practice and game", () => {
+    for (const id of ["availability", "peakVelocity", "averageVelocity", "distance"]) {
+      expect(isRelatedMetric(id)).toBe(true);
+    }
+    expect(isRelatedMetric("hydration")).toBe(false);
+    expect(isRelatedMetric("forwardAcceleration")).toBe(false);
+    expect(isRelatedMetric("some-custom-id")).toBe(false);
+  });
+
+  it("store the game reading under a sibling id", () => {
+    expect(gameMetricId("peakVelocity")).toBe("peakVelocityGame");
   });
 });

@@ -1,5 +1,7 @@
 import type { CompetitionEntry, HealthEntry, PerformanceEntry } from "../types/data";
 import type { MetricType } from "./types";
+import { ADDABLE_PERFORMANCE } from "./addableMetrics";
+import { HEALTH_METRICS } from "./healthMetrics";
 
 // The accessor only needs a metric's id and type. Taking this minimal shape
 // (rather than the UI-layer TrackedMetric) keeps this domain module free of a
@@ -8,6 +10,19 @@ import type { MetricType } from "./types";
 export interface MetricRef {
   id: string;
   type: MetricType;
+}
+
+const RELATED_IDS = new Set(
+  [...HEALTH_METRICS, ...ADDABLE_PERFORMANCE].filter((m) => m.related).map((m) => m.id),
+);
+
+export function isRelatedMetric(id: string): boolean {
+  return RELATED_IDS.has(id);
+}
+
+// The id a related metric's game reading is stored and read under.
+export function gameMetricId(id: string): string {
+  return `${id}Game`;
 }
 
 // The five health built-ins stored as named fields on HealthEntry. Every

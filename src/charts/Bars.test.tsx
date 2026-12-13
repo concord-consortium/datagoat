@@ -148,3 +148,60 @@ describe("Bars", () => {
     ).toBe(0);
   });
 });
+
+describe("Bars, practice and game pair", () => {
+  const availability = getMetricChartConfig("availability");
+  // Four slots: both sides; game only; practice 0 only; neither.
+  const paired = [
+    { date: "2026-05-01", value: 100, gameValue: 0 },
+    { date: "2026-05-02", value: null, gameValue: 100 },
+    { date: "2026-05-03", value: 0, gameValue: null },
+    { date: "2026-05-04", value: null, gameValue: null },
+  ];
+  const drawn = (gameLabel?: string) => {
+    const { container } = renderInSvg(
+      <Bars data={paired} goalRaw={80} config={availability} yScale={yScalePct} geom={geom} gameLabel={gameLabel} />,
+    );
+    return [...container.querySelectorAll("rect")].map((r) => ({
+      x: Number(r.getAttribute("x")),
+      y: Number(r.getAttribute("y")),
+      w: Number(r.getAttribute("width")),
+      h: Number(r.getAttribute("height")),
+      cls: r.getAttribute("class") ?? "",
+      tip: r.querySelector("title")?.textContent ?? "",
+    }));
+  };
+
+  // cell 68, bar 54.4, each half (54.4 - 1) / 2 = 26.7, slot inset 6.8.
+  it("draws practice on the left half and game on the right half, leaving a not-logged side empty", () => {
+    const bars = drawn();
+    expect(bars).toHaveLength(4);
+    expect(bars[0].x).toBeCloseTo(42.8);
+    expect(bars[0].w).toBeCloseTo(26.7);
+    expect(bars[1].x).toBeCloseTo(70.5);
+    expect(bars[1].w).toBeCloseTo(26.7);
+    // Slot 2 has only its game half; slot 3 only its practice half; slot 4 nothing.
+    expect(bars[2].x).toBeCloseTo(138.5);
+    expect(bars[3].x).toBeCloseTo(178.8);
+  });
+
+  it("draws a 0 on either side as the 2px stub", () => {
+    const bars = drawn();
+    expect(bars[1]).toMatchObject({ h: 2, y: geom.plotBottom - 2 });
+    expect(bars[3]).toMatchObject({ h: 2, y: geom.plotBottom - 2 });
+  });
+
+  it("colors practice green and game accent, met or not", () => {
+    const [practiceMet, gameMissed, gameMet, practiceMissed] = drawn().map((b) => b.cls);
+    expect(practiceMet).toMatch(/barAtOrAboveGoal/);
+    expect(gameMissed).toMatch(/barGameBelowGoal/);
+    expect(gameMet).toMatch(/barGameMet/);
+    expect(practiceMissed).toMatch(/barBelowGoal/);
+  });
+
+  it("names the side in each tooltip, using the game term", () => {
+    const bars = drawn("Match");
+    expect(bars[0].tip).toMatch(/^Practice: 100% on /);
+    expect(bars[1].tip).toMatch(/^Match: 0% on /);
+  });
+});

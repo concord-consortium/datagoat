@@ -1,16 +1,20 @@
 import { meetsGoal, type MetricChartConfig } from "./metricChartConfig";
+import { isPaired, type SeriesPoint } from "./chartSeries";
 import type { ChartGeom } from "./chartGeom";
 import css from "./MetricBarChart.module.css";
 
 export interface BarsProps {
-  data: Array<{ date: string; value: number | null }>;
+  data: SeriesPoint[];
   goalRaw?: number;
   config: MetricChartConfig;
   yScale: (value: number) => number;
   geom: ChartGeom;
+  // Names the game half of a paired slot in its tooltip.
+  gameLabel?: string;
 }
 
 const BAR_WIDTH_RATIO = 0.8;
+const PAIR_GAP = 1;
 
 const TOOLTIP_DATE_FMT = new Intl.DateTimeFormat(undefined, {
   month: "short",
@@ -23,52 +27,69 @@ function formatTooltipDate(iso: string): string {
   return TOOLTIP_DATE_FMT.format(new Date(`${iso}T00:00:00`));
 }
 
-export function Bars({ data, goalRaw, config, yScale, geom }: BarsProps) {
+export function Bars({ data, goalRaw, config, yScale, geom, gameLabel = "Game" }: BarsProps) {
   const N = data.length;
   const cellW = N > 0 ? geom.plotWidth / N : 0;
   const barW = cellW * BAR_WIDTH_RATIO;
+  const paired = isPaired(data);
+  const halfW = (barW - PAIR_GAP) / 2;
 
-  const barMeetsGoal = (v: number): boolean => goalRaw === undefined || meetsGoal(v, goalRaw, config);
+  const met = (v: number): boolean => goalRaw === undefined || meetsGoal(v, goalRaw, config);
+
+  const bar = (
+    key: string,
+    value: number,
+    date: string,
+    x: number,
+    width: number,
+    className: string,
+    side?: string,
+  ) => {
+    // Clamp yTop into the plot vertical range so values outside the
+    // configured y-axis domain (e.g., a Lean Mass entry of 130 kg
+    // when the chart tops out at 100) cap at the top/bottom edge
+    // instead of overflowing into the y-axis label area.
+    const yTop = Math.max(geom.plotTop, Math.min(yScale(value), geom.plotBottom));
+    const h = Math.max(2, geom.plotBottom - yTop);
+    // Round to the metric's display decimals before formatting so
+    // the tooltip never leaks an unrounded float (e.g. 8.283333…).
+    const decimals = config.avgDecimals ?? 1;
+    const rounded = config.timeLayout ? value : Number(value.toFixed(decimals));
+    const valueLabel = config.unit
+      ? `${config.formatValue(rounded)} ${config.unit}`
+      : config.formatValue(rounded);
+    const tooltip = `${side ? `${side}: ` : ""}${valueLabel} on ${formatTooltipDate(date)}`;
+    return (
+      <rect
+        key={key}
+        className={className}
+        x={x}
+        y={Math.min(yTop, geom.plotBottom - 2)}
+        width={Math.max(width, 0.5)}
+        height={h}
+      >
+        <title>{tooltip}</title>
+      </rect>
+    );
+  };
 
   return (
     <g aria-hidden="true">
       {data.map((d, i) => {
-        if (d.value === null) return null;
         const x = geom.plotLeft + i * cellW + (cellW - barW) / 2;
-        // Clamp yTop into the plot vertical range so values outside the
-        // configured y-axis domain (e.g., a Lean Mass entry of 130 kg
-        // when the chart tops out at 100) cap at the top/bottom edge
-        // instead of overflowing into the y-axis label area.
-        const yTop = Math.max(
-          geom.plotTop,
-          Math.min(yScale(d.value), geom.plotBottom),
-        );
-        const h = Math.max(2, geom.plotBottom - yTop);
-        const className = barMeetsGoal(d.value)
-          ? css.barAtOrAboveGoal
-          : css.barBelowGoal;
-        // Round to the metric's display decimals before formatting so
-        // the tooltip never leaks an unrounded float (e.g. 8.283333…)
-        // for metrics whose `formatValue` is a passthrough (built-ins
-        // using fmtRaw). Matches what `formatMetricValue` does for
-        // SR descriptions and what AverageBadge does for badges.
-        const decimals = config.avgDecimals ?? 1;
-        const rounded = config.timeLayout ? d.value : Number(d.value.toFixed(decimals));
-        const valueLabel = config.unit
-          ? `${config.formatValue(rounded)} ${config.unit}`
-          : config.formatValue(rounded);
-        const tooltip = `${valueLabel} on ${formatTooltipDate(d.date)}`;
+        if (!paired) {
+          if (d.value === null) return null;
+          return bar(d.date, d.value, d.date, x, barW, met(d.value) ? css.barAtOrAboveGoal : css.barBelowGoal);
+        }
         return (
-          <rect
-            key={d.date}
-            className={className}
-            x={x}
-            y={Math.min(yTop, geom.plotBottom - 2)}
-            width={Math.max(barW, 0.5)}
-            height={h}
-          >
-            <title>{tooltip}</title>
-          </rect>
+          <g key={d.date}>
+            {d.value !== null &&
+              bar("practice", d.value, d.date, x, halfW,
+                met(d.value) ? css.barAtOrAboveGoal : css.barBelowGoal, "Practice")}
+            {typeof d.gameValue === "number" &&
+              bar("game", d.gameValue, d.date, x + halfW + PAIR_GAP, halfW,
+                met(d.gameValue) ? css.barGameMet : css.barGameBelowGoal, gameLabel)}
+          </g>
         );
       })}
     </g>

@@ -1,5 +1,6 @@
 import { getMetricChartConfig, useChartConfigSync } from "./metricChartConfig";
 import { linearScale } from "./linearScale";
+import type { SeriesPoint } from "./chartSeries";
 import type { ChartGeom } from "./chartGeom";
 import { Bars } from "./Bars";
 import css from "./MetricSparkline.module.css";
@@ -7,7 +8,8 @@ import css from "./MetricSparkline.module.css";
 export interface MetricSparklineProps {
   metricId: string;
   // Aligned per-day series (nulls for missing days), typically the last 7 days.
-  data: Array<{ date: string; value: number | null }>;
+  // A related metric's series carries game values and draws as pairs.
+  data: SeriesPoint[];
   // Goal in raw units (profile-keyed) so the reused Bars renderer colors bars
   // meets-vs-below exactly like the dashboard/detail charts.
   goalRaw?: number;

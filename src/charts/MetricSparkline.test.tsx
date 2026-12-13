@@ -34,4 +34,19 @@ describe("MetricSparkline", () => {
     expect(container.querySelector("svg")).toBeTruthy();
     expect(container.querySelectorAll("rect")).toHaveLength(7);
   });
+
+  it("draws a paired series as practice and game halves", () => {
+    const { container } = render(
+      <MetricSparkline
+        metricId="availability"
+        goalRaw={80}
+        data={[
+          { date: "2026-07-01", value: 100, gameValue: 0 },
+          { date: "2026-07-02", value: null, gameValue: 100 },
+        ]}
+      />,
+    );
+    expect(container.querySelectorAll('rect[class*="barGame"]')).toHaveLength(2);
+    expect(container.querySelectorAll('rect[class*="barAtOrAboveGoal"]')).toHaveLength(1);
+  });
 });

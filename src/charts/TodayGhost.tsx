@@ -1,8 +1,9 @@
+import type { SeriesPoint } from "./chartSeries";
 import type { ChartGeom } from "./chartGeom";
 import css from "./MetricBarChart.module.css";
 
 export interface TodayGhostProps {
-  data: Array<{ date: string; value: number | null }>;
+  data: SeriesPoint[];
   goalRaw?: number;
   yScale: (value: number) => number;
   geom: ChartGeom;
@@ -14,7 +15,8 @@ export function TodayGhost({ data, goalRaw, yScale, geom }: TodayGhostProps) {
   const N = data.length;
   if (N === 0) return null;
   const today = data[N - 1];
-  if (today.value !== null) return null;
+  // A paired slot is a miss only when neither side is logged.
+  if (today.value !== null || typeof today.gameValue === "number") return null;
 
   const cellW = geom.plotWidth / N;
   const barW = cellW * BAR_WIDTH_RATIO;

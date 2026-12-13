@@ -103,6 +103,10 @@
   stroke: var(--above-goal);
 }
 
+.donutMetGame {
+  stroke: var(--accent);
+}
+
 /* The donut's label box takes the bar chart's green, not the goal yellow. */
 .donutLabel .goalBadgeRect {
   stroke: var(--above-goal);
@@ -110,6 +114,10 @@
 
 .donutLabel .goalBadgeText {
   fill: var(--above-goal);
+}
+
+.donutLabel .donutLabelGame {
+  fill: var(--accent);
 }
 
 .donutValue {

@@ -1,11 +1,11 @@
 import common from "../components/common.module.css";
-import { formatMetricValue } from "./chartSeries";
+import { formatMetricValue, isPaired, type SeriesPoint } from "./chartSeries";
 import css from "./ChartDataTable.module.css";
 
 export interface ChartDataTableProps {
   id?: string;
   title: string;
-  data: Array<{ date: string; value: number | null }>;
+  data: SeriesPoint[];
   // Metric id used to format each value cell with the same per-metric
   // unit and decimal rules as the chart badges/axes — so SR users
   // hear "75%" / "65 kg" / "1.4 g/kg" rather than the raw number.
@@ -19,6 +19,8 @@ export interface ChartDataTableProps {
   // When true and data is empty, the empty-state message reflects that
   // the chart is still loading rather than claiming there is no data.
   loading?: boolean;
+  // Heads the game column of a related metric's table.
+  gameLabel?: string;
 }
 
 // Visually-hidden adjacent <table> of date/value pairs. The table is the
@@ -36,9 +38,13 @@ export function ChartDataTable({
   metricId,
   visuallyHidden = true,
   loading = false,
+  gameLabel = "Game",
 }: ChartDataTableProps) {
   const formatCell = (v: number) =>
     metricId ? formatMetricValue(metricId, v) : `${v}`;
+  const paired = isPaired(data);
+  const cell = (v: number | null | undefined) =>
+    v === null || v === undefined ? "—" : formatCell(v);
   if (data.length === 0) {
     return (
       <div
@@ -64,14 +70,28 @@ export function ChartDataTable({
         <thead>
           <tr>
             <th scope="col">Date</th>
-            <th scope="col">Value</th>
+            {paired ? (
+              <>
+                <th scope="col">Practice</th>
+                <th scope="col">{gameLabel}</th>
+              </>
+            ) : (
+              <th scope="col">Value</th>
+            )}
           </tr>
         </thead>
         <tbody>
           {data.map((row) => (
             <tr key={row.date}>
               <td>{row.date}</td>
-              <td>{row.value === null ? "—" : formatCell(row.value)}</td>
+              {paired ? (
+                <>
+                  <td>{cell(row.value)}</td>
+                  <td>{cell(row.gameValue)}</td>
+                </>
+              ) : (
+                <td>{row.value === null ? "—" : formatCell(row.value)}</td>
+              )}
             </tr>
           ))}
         </tbody>

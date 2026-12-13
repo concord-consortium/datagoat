@@ -120,6 +120,24 @@ describe("MetricChart", () => {
     );
     expect(container.textContent).toContain("Line chart not yet implemented");
   });
+
+  it("passes the game term to a pair's average badge and table", () => {
+    render(
+      <MetricChart
+        type="bar"
+        metricId="availability"
+        data={[{ date: "2026-05-06", value: 100, gameValue: 0 }]}
+        goalLine={80}
+        averageLine={100}
+        title="Availability"
+        description="d"
+        gameLabel="Meet"
+      />,
+    );
+    expect(screen.getByRole("columnheader", { name: "Meet" })).toBeInTheDocument();
+    expect(screen.getByText("Meet Avg. 0%")).toBeInTheDocument();
+    expect(screen.getByText("Practice Avg. 100%")).toBeInTheDocument();
+  });
 });
 
 describe("MetricChart — hideDataTable", () => {

@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 
 import type { ProfileLoadState, UserProfile } from "../../types/profile";
 import { isoAtDaysAgo } from "../../utils/dates";
+import { emptyPerformanceEntry, type PerformanceEntry } from "../../types/data";
 
 const ctx = vi.hoisted(() => ({
   loadState: {
@@ -580,5 +581,43 @@ describe("graph type", () => {
     await userEvent.click(screen.getByRole("button", { name: "Average Goal Achievement" }));
     expect(ctx.updateMetric).toHaveBeenLastCalledWith("c_w", { chartType: "donut" });
     expect(ctx.saveOverride).not.toHaveBeenCalled();
+  });
+});
+
+describe("related practice and game metric", () => {
+  afterEach(() => setMetricOverrides({}));
+
+  const todayWith = (metrics: PerformanceEntry["metrics"]): PerformanceEntry[] => [
+    { ...emptyPerformanceEntry(isoAtDaysAgo(0)), metrics },
+  ];
+  const draw = (metrics: PerformanceEntry["metrics"]) =>
+    render(
+      <Card
+        tracked={trackedOf("performance", ["peakVelocity"])}
+        healthEntries={[]}
+        performanceEntries={todayWith(metrics)}
+        competitionEntries={[]}
+      />,
+    );
+
+  it("names both series and averages with the profile's game term, and heads the table with it", () => {
+    const reset = setProfile({ competitionTerm: "match" });
+    try {
+      const { container } = draw({ peakVelocity: 7, peakVelocityGame: 6 });
+      expect(getSvgDesc(container)).toContain(
+        "Practice and Match bars side by side. Practice average: 7 m/s. Match average: 6 m/s.",
+      );
+      expect(screen.getByRole("columnheader", { name: "Match" })).toBeInTheDocument();
+    } finally {
+      reset();
+    }
+  });
+
+  it("describes both donut percentages in the label's words", () => {
+    setMetricOverrides({ peakVelocity: { chartType: "donut", goalRaw: 6.5 } });
+    const { container } = draw({ peakVelocity: 7, peakVelocityGame: 6 });
+    expect(getSvgDesc(container)).toContain(
+      "Goal of 6.5 m/s achieved. Practice: 100% of practices. Game: 0% of games.",
+    );
   });
 });

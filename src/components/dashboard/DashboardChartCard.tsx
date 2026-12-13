@@ -13,13 +13,16 @@ import type {
 } from "../../types/data";
 import { useUser } from "../../contexts/UserContext";
 import { DEFAULT_PROFILE_KEY } from "../../data/profileVariants";
+import { getCompTermLabel } from "../../data/competitionTerms";
 import {
   capitalizeAthleteType,
   capitalizeGender,
   computeAverage,
   describeGoalAttainment,
   describeHeroGoal,
+  describePairedAverages,
   formatMetricValue,
+  isPaired,
   lookupGoalLine,
 } from "../../charts/chartSeries";
 import {
@@ -72,6 +75,7 @@ export function DashboardChartCard({
   const profileKey = profile
     ? `${capitalizeGender(profile.gender)}/${capitalizeAthleteType(profile.athleteType)}`
     : DEFAULT_PROFILE_KEY;
+  const gameLabel = getCompTermLabel(profile?.competitionTerm ?? "");
 
   const demoMode = useDemoMode();
   const { saveOverride } = useMetricOverrides();
@@ -137,7 +141,7 @@ export function DashboardChartCard({
     : chartKind === "donut"
     ? [
         `${metric.name} ${rangeDescriptionPhrase(range)}.`,
-        describeGoalAttainment(config, series, goalLine),
+        describeGoalAttainment(config, series, goalLine, gameLabel),
         `Trend: ${trend.summary}.`,
       ].join(" ")
     : [
@@ -146,9 +150,11 @@ export function DashboardChartCard({
           ? `Goal: ${formatMetricValue(metric.id, goalLine)}.`
           : null,
         describeHeroGoal(metric.id),
-        average !== undefined
-          ? `Recent average: ${formatMetricValue(metric.id, average)}.`
-          : null,
+        isPaired(series)
+          ? describePairedAverages(metric.id, series, gameLabel)
+          : average !== undefined
+            ? `Recent average: ${formatMetricValue(metric.id, average)}.`
+            : null,
         `Trend: ${trend.summary}.`,
       ]
         .filter(Boolean)
@@ -197,6 +203,7 @@ export function DashboardChartCard({
         averageLine={average}
         title={metric.name}
         description={description}
+        gameLabel={gameLabel}
         rangeKey={range}
         loading={loading}
         href={`/log?metric=${encodeURIComponent(metric.id)}`}

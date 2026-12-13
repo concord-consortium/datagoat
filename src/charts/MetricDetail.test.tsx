@@ -20,11 +20,14 @@ import {
 import type { CustomMetricDef } from "../types/customMetrics";
 import type { MetricType } from "../metrics/types";
 import type { ProfileLoadState, UserProfile } from "../types/profile";
-import type {
-  DataLoadState,
-  CompetitionEntry,
-  HealthEntry,
+import {
+  emptyPerformanceEntry,
+  type DataLoadState,
+  type CompetitionEntry,
+  type HealthEntry,
+  type PerformanceEntry,
 } from "../types/data";
+import { isoAtDaysAgo } from "../utils/dates";
 
 const customMetricsMock = vi.hoisted(() => ({
   metrics: [] as CustomMetricDef[],
@@ -597,5 +600,33 @@ describe("MetricDetail guided-tour hooks", () => {
     customMetricsMock.loading = false;
     renderAt("/health/c_w", "health");
     expect(tourTargetIds()).not.toContain("info-questions");
+  });
+});
+
+describe("MetricDetail - practice and game", () => {
+  const perfData = dataMock.performance as { status: string; entries: PerformanceEntry[] };
+  afterEach(() => {
+    perfData.entries = [];
+    setMetricOverrides({});
+  });
+  beforeEach(() => {
+    perfData.entries = [
+      { ...emptyPerformanceEntry(isoAtDaysAgo(0)), metrics: { peakVelocity: 7, peakVelocityGame: 6 } },
+    ];
+  });
+
+  it("names both series and averages", () => {
+    renderAt("/performance/peakVelocity", "performance");
+    expect(document.querySelector("svg desc")!.textContent).toContain(
+      "Practice and Game bars side by side. Practice average: 7 m/s. Game average: 6 m/s.",
+    );
+  });
+
+  it("describes both donut percentages", () => {
+    setMetricOverrides({ peakVelocity: { chartType: "donut", goalRaw: 6.5 } });
+    renderAt("/performance/peakVelocity", "performance");
+    expect(document.querySelector("svg desc")!.textContent).toContain(
+      "Practice: 100% of practices. Game: 0% of games.",
+    );
   });
 });

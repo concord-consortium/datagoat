@@ -132,6 +132,12 @@
   justify-items: start;
 }
 
+/* A pair's value text is longer, so it takes the width it needs. */
+.qvDonutRowPaired {
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+}
+
 .qvRing {
   display: block;
   width: 62px;

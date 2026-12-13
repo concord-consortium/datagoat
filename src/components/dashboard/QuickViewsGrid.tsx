@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import clsx from "clsx";
 import CustomMetricIcon from "@/icons/custom-metric.svg?react";
 import { MiniDonut } from "../../charts/GoalDonut";
 import { MetricSparkline } from "../../charts/MetricSparkline";
@@ -6,13 +7,19 @@ import {
   buildPeriodSeries,
   computeAverage,
   formatMetricValue,
+  gameSeries,
   goalAttainment,
+  isPaired,
   lookupGoalLine,
   periodWindowValues,
+  withGameValues,
   type BuildSeriesArgs,
+  type SeriesPoint,
 } from "../../charts/chartSeries";
 import { getMetricChartConfig } from "../../charts/metricChartConfig";
 import { generateDemoSeries } from "../../charts/useChartSeries";
+import { getCompTermPlural } from "../../data/competitionTerms";
+import { gameMetricId, isRelatedMetric } from "../../metrics/metricAccessor";
 import type { MetricDefinition } from "../../metrics/types";
 import type { SchedulePeriod } from "../../types/metricSchedule";
 import type { TrackedMetric } from "../logs/useTrackedMetrics";
@@ -25,9 +32,11 @@ export interface QuickViewItem {
   name: string;
   Icon?: MetricDefinition["Icon"];
   period: SchedulePeriod;
-  series: Array<{ date: string; value: number | null }>;
+  series: SeriesPoint[];
   // Each value logged in the same window, for the donut's goal count.
   loggedValues: Array<{ value: number | null }>;
+  // A related metric's game values in the same window; absent otherwise.
+  gameLoggedValues?: Array<{ value: number | null }>;
   goalRaw?: number;
 }
 
@@ -58,7 +67,10 @@ export function buildQuickViewItems(
   return metrics.map((m) => {
     const period = m.schedule?.period ?? "irregular";
     const args = { ...entries, type: m.type, metricId: m.id, period };
-    const real = buildPeriodSeries(args);
+    const related = isRelatedMetric(m.id);
+    const gameArgs = { ...args, metricId: gameMetricId(m.id) };
+    const practice = buildPeriodSeries(args);
+    const real = related ? withGameValues(practice, buildPeriodSeries(gameArgs)) : practice;
     const series = demoMode ? demoSeries(m.id, real) : real;
     return {
       id: m.id,
@@ -67,32 +79,64 @@ export function buildQuickViewItems(
       period,
       series,
       loggedValues: demoMode ? series : periodWindowValues(args),
+      gameLoggedValues: related ? (demoMode ? gameSeries(series) : periodWindowValues(gameArgs)) : undefined,
       goalRaw: lookupGoalLine(m.id, profileKey),
     };
   });
 }
 
 // Demo values in the real series' period slots.
-function demoSeries(metricId: string, real: QuickViewItem["series"]): QuickViewItem["series"] {
-  const demo = generateDemoSeries(metricId, real.length);
-  return real.map((slot, i) => ({ date: slot.date, value: demo[i].value }));
+function demoSeries(metricId: string, real: SeriesPoint[]): SeriesPoint[] {
+  const inSlots = (demo: SeriesPoint[]) => real.map((slot, i) => ({ date: slot.date, value: demo[i].value }));
+  const practice = inSlots(generateDemoSeries(metricId, real.length));
+  if (!isPaired(real)) return practice;
+  return withGameValues(practice, inSlots(generateDemoSeries(metricId, real.length, gameMetricId(metricId))));
 }
 
 // `tourTarget` marks the first card for the Dashboard's guided tour.
-function QuickViewCard({ item, tourTarget }: { item: QuickViewItem; tourTarget?: string }) {
+function QuickViewCard({
+  item,
+  gameLabel,
+  tourTarget,
+}: {
+  item: QuickViewItem;
+  gameLabel: string;
+  tourTarget?: string;
+}) {
   const config = getMetricChartConfig(item.id);
+  const paired = item.gameLoggedValues !== undefined;
   const hasData = item.series.some((d) => d.value !== null);
   const average = hasData ? computeAverage(item.series) : undefined;
+  const gameAverage = paired ? computeAverage(gameSeries(item.series)) : undefined;
   const isDonut = config.chartType === "donut";
-  const attainment = isDonut ? goalAttainment(item.loggedValues, item.goalRaw, config) : undefined;
-  const percent = attainment?.status === "ok" ? attainment.percent : undefined;
-  const value = isDonut
-    ? percent === undefined ? "—" : `${percent}%`
-    : average === undefined ? "—" : formatMetricValue(item.id, average);
+  const percentOf = (values: Array<{ value: number | null }>) => {
+    const a = goalAttainment(values, item.goalRaw, config);
+    return a.status === "ok" ? a.percent : undefined;
+  };
+  const percent = isDonut ? percentOf(item.loggedValues) : undefined;
+  const gamePercent = isDonut && item.gameLoggedValues ? percentOf(item.gameLoggedValues) : undefined;
+  const show = (v: number | undefined) =>
+    v === undefined ? "—" : isDonut ? `${v}%` : formatMetricValue(item.id, v);
+  const practiceText = show(isDonut ? percent : average);
+  // Practice first; the game side is marked by the game term's initial.
+  const value = paired
+    ? `${practiceText} · ${gameLabel.charAt(0)} ${show(isDonut ? gamePercent : gameAverage)}`
+    : practiceText;
   const trend = describeTrend(item.series, config, SPAN_PHRASE[item.period]);
-  const summary = isDonut
-    ? `${item.name}: ${percent === undefined ? "" : `goal met on ${percent}% of days, `}${trend.summary}`
-    : `${item.name}: ${average === undefined ? "" : `average ${value}, `}${trend.summary}`;
+  const pairedParts = isDonut
+    ? [
+        percent !== undefined && `goal met on ${percent}% of practices`,
+        gamePercent !== undefined && `${gamePercent}% of ${getCompTermPlural(gameLabel)}`,
+      ]
+    : [
+        average !== undefined && `practice average ${practiceText}`,
+        gameAverage !== undefined && `${gameLabel} average ${show(gameAverage)}`,
+      ];
+  const summary = paired
+    ? `${item.name}: ${[...pairedParts.filter(Boolean), trend.summary].join(", ")}`
+    : isDonut
+      ? `${item.name}: ${percent === undefined ? "" : `goal met on ${percent}% of days, `}${trend.summary}`
+      : `${item.name}: ${average === undefined ? "" : `average ${value}, `}${trend.summary}`;
   const Icon = item.Icon ?? CustomMetricIcon;
 
   return (
@@ -112,9 +156,13 @@ function QuickViewCard({ item, tourTarget }: { item: QuickViewItem; tourTarget?:
         <span className={css.qvName}>{item.name}</span>
       </span>
       {isDonut ? (
-        <span className={css.qvDonutRow}>
+        <span className={clsx(css.qvDonutRow, paired && css.qvDonutRowPaired)}>
           <span className={css.qvVal} aria-hidden="true">{value}</span>
-          <MiniDonut percent={percent ?? 0} className={css.qvRing} />
+          <MiniDonut
+            percent={percent ?? 0}
+            gamePercent={paired ? (gamePercent ?? 0) : undefined}
+            className={css.qvRing}
+          />
         </span>
       ) : (
         <>
@@ -133,8 +181,8 @@ function QuickViewCard({ item, tourTarget }: { item: QuickViewItem; tourTarget?:
 }
 
 // One card per tracked metric (prototype "Quick Views"), each linking to its
-// field on the log page.
-export function QuickViewsGrid({ items }: { items: QuickViewItem[] }) {
+// field on the log page. `gameLabel` is the profile's game term.
+export function QuickViewsGrid({ items, gameLabel = "Game" }: { items: QuickViewItem[]; gameLabel?: string }) {
   return (
     <div className={css.qvGrid}>
       {items.length === 0 ? (
@@ -144,6 +192,7 @@ export function QuickViewsGrid({ items }: { items: QuickViewItem[] }) {
           <QuickViewCard
             key={item.id}
             item={item}
+            gameLabel={gameLabel}
             tourTarget={i === 0 ? "dash-quick-view" : undefined}
           />
         ))

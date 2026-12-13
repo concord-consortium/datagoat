@@ -12,6 +12,9 @@ import type { TrackedMetric } from "../logs/useTrackedMetrics";
 import { setMetricOverrides } from "../../charts/metricChartConfig";
 import { generateDemoSeries } from "../../charts/useChartSeries";
 import type { SchedulePeriod } from "../../types/metricSchedule";
+import { withGameValues } from "../../charts/chartSeries";
+import { emptyPerformanceEntry } from "../../types/data";
+import { isoAtDaysAgo } from "../../utils/dates";
 
 // Cards are links, so they need a router.
 const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
@@ -151,5 +154,99 @@ describe("QuickViewsGrid", () => {
     render(<QuickViewsGrid items={[item({ series: series(null, null, null, null, null, null, 80) })]} />);
     const link = screen.getByRole("link", { name: "Sleep Efficiency: average 80%, no trend, log data" });
     expect(link.getAttribute("href")).toBe("/log?metric=sleepEfficiency");
+  });
+});
+
+describe("QuickViewsGrid, practice and game", () => {
+  afterEach(() => setMetricOverrides({}));
+
+  // Practice averages 80 over five days; game averages 50 over two.
+  const paired = (patch: Partial<QuickViewItem> = {}) =>
+    item({
+      id: "availability",
+      name: "Availability",
+      series: withGameValues(
+        series(100, 100, 0, 100, null, null, 100),
+        series(0, 100, null, null, null, null, null),
+      ),
+      loggedValues: [],
+      gameLoggedValues: [],
+      goalRaw: 80,
+      ...patch,
+    });
+
+  it("shows practice then game values and draws paired bars", () => {
+    const { container } = render(<QuickViewsGrid items={[paired()]} />);
+    expect(screen.getByText("80% · G 50%")).toBeInTheDocument();
+    expect(container.querySelectorAll('rect[class*="barGame"]')).toHaveLength(2);
+  });
+
+  it("marks the game value with the game term's initial", () => {
+    render(<QuickViewsGrid items={[paired()]} gameLabel="Match" />);
+    expect(screen.getByText("80% · M 50%")).toBeInTheDocument();
+  });
+
+  it("shows a dash for a side with no readings", () => {
+    render(<QuickViewsGrid items={[paired({ series: withGameValues(series(100, 100, 0, 100, null, null, 100), series(null)) })]} />);
+    expect(screen.getByText("80% · G —")).toBeInTheDocument();
+  });
+
+  it("follows practice for the trend and summarises both sides", () => {
+    render(<QuickViewsGrid items={[paired()]} gameLabel="Match" />);
+    expect(screen.getByText(/▲ \d+%/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Availability: practice average 80%, Match average 50%, up \d+% over the last 7 days, improving$/),
+    ).toBeInTheDocument();
+  });
+
+  it("shows both goal percentages and nested rings for a donut metric", () => {
+    setMetricOverrides({ availability: { chartType: "donut" } });
+    const { container } = render(
+      <QuickViewsGrid
+        items={[
+          paired({
+            loggedValues: [{ value: 100 }, { value: 0 }, { value: 100 }, { value: 100 }],
+            gameLoggedValues: [{ value: 100 }, { value: 0 }],
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getByText("75% · G 50%")).toBeInTheDocument();
+    expect(container.querySelectorAll('circle[class*="donutMetGame"]')).toHaveLength(1);
+    expect(screen.getByText(/^Availability: goal met on 75% of practices, 50% of games, /)).toBeInTheDocument();
+  });
+
+  it("builds a related metric's item with both sides and leaves others alone", () => {
+    const daily = resolveSchedule({ period: "daily" });
+    const tracked = (id: string): TrackedMetric => ({
+      id, name: id, type: "performance", section: sectionFor(daily), schedule: daily,
+    });
+    const items = buildQuickViewItems(
+      [tracked("peakVelocity"), tracked("verticalJump")],
+      {
+        healthEntries: [],
+        competitionEntries: [],
+        performanceEntries: [
+          { ...emptyPerformanceEntry(isoAtDaysAgo(0)), metrics: { peakVelocity: 7, peakVelocityGame: 6, verticalJump: 20 } },
+        ],
+      },
+      DEFAULT_PROFILE_KEY,
+    );
+    expect(items[0].series[6]).toEqual({ date: isoAtDaysAgo(0), value: 7, gameValue: 6 });
+    expect(items[0].gameLoggedValues?.[6].value).toBe(6);
+    expect(items[1].series[6]).toEqual({ date: isoAtDaysAgo(0), value: 20 });
+    expect(items[1].gameLoggedValues).toBeUndefined();
+  });
+
+  it("gives a related metric a game series in demo mode", () => {
+    const daily = resolveSchedule({ period: "daily" });
+    const [peak] = buildQuickViewItems(
+      [{ id: "peakVelocity", name: "Peak", type: "performance", section: sectionFor(daily), schedule: daily }],
+      { healthEntries: [], competitionEntries: [], performanceEntries: [] },
+      DEFAULT_PROFILE_KEY,
+      { demoMode: true },
+    );
+    expect(peak.series.every((d) => d.gameValue !== undefined)).toBe(true);
+    expect(peak.gameLoggedValues).toHaveLength(7);
   });
 });

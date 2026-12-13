@@ -13,6 +13,7 @@ import { buildWasLogged } from "../../utils/healthCompleteness";
 import { capitalizeAthleteType, capitalizeGender } from "../../charts/chartSeries";
 import { useChartConfigSync } from "../../charts/metricChartConfig";
 import { DEFAULT_PROFILE_KEY } from "../../data/profileVariants";
+import { getCompTermLabel } from "../../data/competitionTerms";
 import { todayMidnight } from "../../utils/dates";
 import { CoachCard } from "../../onboarding/CoachCard";
 import css from "./Dashboard.module.css";
@@ -147,7 +148,10 @@ export function Dashboard() {
         <hr className={css.sectionRule} aria-hidden="true" />
 
         <div className={css.dashLogSection}>
-          <QuickViewsGrid items={quickViewItems} />
+          <QuickViewsGrid
+            items={quickViewItems}
+            gameLabel={getCompTermLabel(profile?.competitionTerm ?? "")}
+          />
         </div>
 
         <hr className={css.sectionRule} aria-hidden="true" />

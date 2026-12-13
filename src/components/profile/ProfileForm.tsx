@@ -270,7 +270,9 @@ export function ProfileForm() {
           placeholder="Your name"
           value={watched.fullName ?? ""}
           error={errors.fullName?.message}
-          tourTarget="profile-fullname"
+          // Onboarding only, as the Set Up step below: after onboarding the
+          // card says "Welcome Back!" and has no tour.
+          tourTarget={mode === "onboarding" ? "profile-fullname" : undefined}
           {...register("fullName")}
         />
 

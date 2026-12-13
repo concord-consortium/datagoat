@@ -130,7 +130,7 @@ describe("CoachCard", () => {
         </main>,
       );
     }
-    const more = () => screen.queryByRole("button", { name: "More" });
+    const more = () => screen.queryByRole("button", { name: /^More/ });
     const section = () => screen.getByRole("region", { name: "Your Dashboard" });
     function setReducedMotion(reduce: boolean) {
       vi.spyOn(window, "matchMedia").mockImplementation(
@@ -146,6 +146,12 @@ describe("CoachCard", () => {
     it("shows when a tour step is on screen, and is a plain button", () => {
       renderInMain("dash-calendar");
       expect(more()?.getAttribute("type")).toBe("button");
+    });
+
+    it("tells screen readers that it starts a guided tour", () => {
+      renderInMain("dash-calendar");
+      expect(more()).toHaveAccessibleName("More: take a guided tour of this screen");
+      expect(more()).toHaveTextContent(/^More/);
     });
 
     it("shows once a target appears after the card opened", async () => {

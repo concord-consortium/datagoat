@@ -7,6 +7,7 @@ import { coachCardText, type CoachScreen } from "./coachCardContent";
 import { coachCardKey } from "./coachSession";
 import { useCoachMark } from "./CoachMarkContext";
 import { resolveTourSteps } from "./resolveTourSteps";
+import common from "../components/common.module.css";
 import css from "./CoachCard.module.css";
 
 interface CoachCardProps {
@@ -111,6 +112,9 @@ export function CoachCard({ screen, tightBottom, onboarding }: CoachCardProps) {
             data-coach-more
           >
             More
+            {/* Screen readers hear what "More" does. The visible word comes
+                first, so the name still starts with it. */}
+            <span className={common.visuallyHidden}>: take a guided tour of this screen</span>
             <ChevronRightIcon aria-hidden="true" />
           </button>
         </div>

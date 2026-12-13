@@ -567,9 +567,10 @@ describe("ProfileForm guided-tour hooks", () => {
     );
   });
 
-  it("has no Set Up hook after onboarding, when the button is gone", () => {
+  it("has no tour hooks after onboarding, so the card shows no More", () => {
     ctx.loadState = { status: "loaded", profile: makeProfile() };
     renderForm();
     expect(tourTargetIds()).not.toContain("profile-setup-tracking");
+    expect(tourTargetIds()).not.toContain("profile-fullname");
   });
 });

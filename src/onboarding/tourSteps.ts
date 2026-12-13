@@ -356,7 +356,7 @@ export const TOUR_STEPS: Record<CoachScreen, TourStep[]> = {
     {
       target: "dash-quick-view",
       title: "Quick View",
-      body: "Every metric you track gets a mini card like this - showing its latest value and a sparkline.",
+      body: "Every metric you track gets a mini card like this - showing its average and a sparkline.",
     },
     {
       target: "dash-codap",

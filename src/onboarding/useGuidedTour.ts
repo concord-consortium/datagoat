@@ -11,7 +11,7 @@ import "@concord-consortium/coachmarks/styles/datagoat.css";
 import { useOverlayRegister } from "../contexts/OverlayContext";
 import type { ResolvedTourStep } from "./resolveTourSteps";
 import { SPOTLIGHT_PADDING } from "./tourRingRects";
-import { cancelTourScroll, scrollToTourTarget, tourTopPadding } from "./tourScroll";
+import { CARD_GAP, cancelTourScroll, scrollToTourTarget, tourTopPadding } from "./tourScroll";
 
 // Runs one guided tour at a time with the coachmarks engine. CoachMarkContext
 // decides which steps to show and what each ending means for the coach card;
@@ -32,8 +32,9 @@ export function tourEngineOptions(main: HTMLElement | null): EngineOptions {
     closeBtnAriaLabel: "Close tour",
     layout: "full-width",
     boundary: scrollArea,
-    // Keeps the card below sticky chrome (the Log's date navigator).
-    fullWidth: { topPadding: tourTopPadding(main) },
+    // Keeps the card below sticky chrome (the Log's date navigator). The
+    // scroll math uses the same gap.
+    fullWidth: { gap: CARD_GAP, topPadding: tourTopPadding(main) },
     spotlight: { padding: SPOTLIGHT_PADDING, radius: 10 },
     blockPage: true,
     draggable: false,

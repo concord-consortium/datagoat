@@ -87,6 +87,7 @@ import { OverlayProvider, useIsAnyOverlayOpen } from "../contexts/OverlayContext
 import { CoachCard } from "./CoachCard";
 import { CoachMarkProvider } from "./CoachMarkContext";
 import { getPausedTour, isClosed, markTourPaused } from "./coachSession";
+import { CARD_GAP } from "./tourScroll";
 
 function OverlayProbe() {
   return <p data-testid="overlay">{useIsAnyOverlayOpen() ? "open" : "closed"}</p>;
@@ -166,7 +167,7 @@ function tree(start = "/dashboard") {
 
 const logo = () => screen.getByRole("button", { name: "Tips for this screen" });
 const card = () => screen.queryByRole("region", { name: "Your Dashboard" });
-const more = () => screen.getByRole("button", { name: "More" });
+const more = () => screen.getByRole("button", { name: /^More/ });
 const main = () => document.getElementById("main-content")!;
 const engine = () => fake.engines[fake.engines.length - 1];
 const titles = () => engine().steps.map((s) => s.popover?.title);
@@ -221,6 +222,7 @@ describe("guided tours", () => {
       blockPage: true,
       closeBtnAriaLabel: "Close tour",
       prevBtnText: "Back",
+      fullWidth: expect.objectContaining({ gap: CARD_GAP }),
     });
   });
 

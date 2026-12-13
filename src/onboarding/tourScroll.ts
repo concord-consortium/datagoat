@@ -6,9 +6,10 @@ import { SPOTLIGHT_PADDING } from "./tourRingRects";
 // about a third of the way down the visible area, with room for the tour
 // card below it.
 
-// The coachmarks full-width card's spacing (library defaults): its gap to
-// the target, and how close it may come to the scroll area's bottom.
-const CARD_GAP = 14;
+// The coachmarks full-width card's gap to the target (the engine gets the
+// same value), and how close the card may come to the scroll area's bottom
+// (the library's default; it isn't an option).
+export const CARD_GAP = 14;
 const CARD_BOTTOM_PADDING = 12;
 // The closest the card may come to the top of the visible area. The engine
 // gets the same value, plus any sticky chrome (see tourTopPadding).

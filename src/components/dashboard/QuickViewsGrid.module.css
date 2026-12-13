@@ -132,7 +132,22 @@
   justify-items: start;
 }
 
-/* A pair's value text is longer, so it takes the width it needs. */
+.qvPills {
+  display: flex;
+  gap: 6px;
+}
+
+/* Beside the ring the pills stack, so the card keeps its height. */
+.qvDonutRow .qvPills {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.qvValGame {
+  border-color: var(--accent);
+}
+
+/* A pair's pills take the width they need. */
 .qvDonutRowPaired {
   grid-template-columns: auto 1fr;
   column-gap: 8px;

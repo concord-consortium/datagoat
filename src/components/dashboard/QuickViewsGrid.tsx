@@ -118,10 +118,17 @@ function QuickViewCard({
   const show = (v: number | undefined) =>
     v === undefined ? "—" : isDonut ? `${v}%` : formatMetricValue(item.id, v);
   const practiceText = show(isDonut ? percent : average);
-  // Practice first; the game side is marked by the game term's initial.
-  const value = paired
-    ? `${practiceText} · ${gameLabel.charAt(0)} ${show(isDonut ? gamePercent : gameAverage)}`
-    : practiceText;
+  // A pair shows a pill per side; the game pill is marked by the game term's initial.
+  const valuePills = paired ? (
+    <span className={css.qvPills} aria-hidden="true">
+      <span className={css.qvVal}>P {practiceText}</span>
+      <span className={clsx(css.qvVal, css.qvValGame)}>
+        {gameLabel.charAt(0)} {show(isDonut ? gamePercent : gameAverage)}
+      </span>
+    </span>
+  ) : (
+    <span className={css.qvVal} aria-hidden="true">{practiceText}</span>
+  );
   const trend = describeTrend(item.series, config, SPAN_PHRASE[item.period]);
   const pairedParts = isDonut
     ? [
@@ -136,7 +143,7 @@ function QuickViewCard({
     ? `${item.name}: ${[...pairedParts.filter(Boolean), trend.summary].join(", ")}`
     : isDonut
       ? `${item.name}: ${percent === undefined ? "" : `goal met on ${percent}% of days, `}${trend.summary}`
-      : `${item.name}: ${average === undefined ? "" : `average ${value}, `}${trend.summary}`;
+      : `${item.name}: ${average === undefined ? "" : `average ${practiceText}, `}${trend.summary}`;
   const Icon = item.Icon ?? CustomMetricIcon;
 
   return (
@@ -157,7 +164,7 @@ function QuickViewCard({
       </span>
       {isDonut ? (
         <span className={clsx(css.qvDonutRow, paired && css.qvDonutRowPaired)}>
-          <span className={css.qvVal} aria-hidden="true">{value}</span>
+          {valuePills}
           <MiniDonut
             percent={percent ?? 0}
             gamePercent={paired ? (gamePercent ?? 0) : undefined}
@@ -166,7 +173,7 @@ function QuickViewCard({
         </span>
       ) : (
         <>
-          <span className={css.qvVal} aria-hidden="true">{value}</span>
+          {valuePills}
           <span className={css.qvSparkWrap}>
             <MetricSparkline metricId={item.id} data={item.series} goalRaw={item.goalRaw} width={150} height={30} stretch />
           </span>

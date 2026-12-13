@@ -175,20 +175,21 @@ describe("QuickViewsGrid, practice and game", () => {
       ...patch,
     });
 
-  it("shows practice then game values and draws paired bars", () => {
+  it("shows a practice pill and a game pill, and draws paired bars", () => {
     const { container } = render(<QuickViewsGrid items={[paired()]} />);
-    expect(screen.getByText("80% · G 50%")).toBeInTheDocument();
+    expect(screen.getByText("P 80%")).toBeInTheDocument();
+    expect(screen.getByText("G 50%").className).toMatch(/qvValGame/);
     expect(container.querySelectorAll('rect[class*="barGame"]')).toHaveLength(2);
   });
 
   it("marks the game value with the game term's initial", () => {
     render(<QuickViewsGrid items={[paired()]} gameLabel="Match" />);
-    expect(screen.getByText("80% · M 50%")).toBeInTheDocument();
+    expect(screen.getByText("M 50%")).toBeInTheDocument();
   });
 
   it("shows a dash for a side with no readings", () => {
     render(<QuickViewsGrid items={[paired({ series: withGameValues(series(100, 100, 0, 100, null, null, 100), series(null)) })]} />);
-    expect(screen.getByText("80% · G —")).toBeInTheDocument();
+    expect(screen.getByText("G —")).toBeInTheDocument();
   });
 
   it("follows practice for the trend and summarises both sides", () => {
@@ -211,7 +212,8 @@ describe("QuickViewsGrid, practice and game", () => {
         ]}
       />,
     );
-    expect(screen.getByText("75% · G 50%")).toBeInTheDocument();
+    expect(screen.getByText("P 75%")).toBeInTheDocument();
+    expect(screen.getByText("G 50%")).toBeInTheDocument();
     expect(container.querySelectorAll('circle[class*="donutMetGame"]')).toHaveLength(1);
     expect(screen.getByText(/^Availability: goal met on 75% of practices, 50% of games, /)).toBeInTheDocument();
   });

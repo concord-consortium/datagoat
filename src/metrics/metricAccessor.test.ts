@@ -97,6 +97,13 @@ describe("isMetricFilled", () => {
     ).toBe(true);
   });
 
+  it("counts availability as filled once either side has a participation answer", () => {
+    const t = tracked("availability", "health");
+    expect(isMetricFilled(t, health({ availability: { gameHeld: true, gameParticipation: false } }))).toBe(true);
+    expect(isMetricFilled(t, health({ availability: { practiceHeld: true } }))).toBe(false);
+    expect(isMetricFilled(t, health({ availability: { practiceHeld: false } }))).toBe(false);
+  });
+
   it("uses scalarFilled for every other metric", () => {
     expect(isMetricFilled(tracked("hydration", "health"), health({ hydration: 0 }))).toBe(true);
     expect(isMetricFilled(tracked("hydration", "health"), health())).toBe(false);

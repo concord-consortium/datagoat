@@ -88,19 +88,18 @@ export function scalarFilled(value: number | string | undefined): boolean {
   return false;
 }
 
-// Availability counts as filled iff practiceHeld is answered AND (practiceHeld
-// is false OR practiceParticipation is answered) - the tree must be answered to
-// its leaves. Same rule for game. "Answered" means typeof === "boolean".
+// Filled once either side has a participation answer. Older entries could
+// record that neither event was held; those days stay filled.
 export function availabilityFilled(entry: HealthEntry): boolean {
   const a = entry.availability;
   if (!a) return false;
-  const practiceFilled =
-    typeof a.practiceHeld === "boolean" &&
-    (a.practiceHeld === false || typeof a.practiceParticipation === "boolean");
-  const gameFilled =
-    typeof a.gameHeld === "boolean" &&
-    (a.gameHeld === false || typeof a.gameParticipation === "boolean");
-  return practiceFilled && gameFilled;
+  const answered = (held?: boolean, participated?: boolean) =>
+    held === true && typeof participated === "boolean";
+  return (
+    answered(a.practiceHeld, a.practiceParticipation) ||
+    answered(a.gameHeld, a.gameParticipation) ||
+    (a.practiceHeld === false && a.gameHeld === false)
+  );
 }
 
 export function isMetricFilled(tracked: MetricRef, entry: MetricEntry): boolean {

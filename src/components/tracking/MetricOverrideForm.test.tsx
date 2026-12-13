@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, within, type RenderOptions } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { tourTargetIds } from "../../test/tourTargets";
 
 const navigateSpy = vi.fn();
 vi.mock("react-router-dom", async () => {
@@ -771,5 +772,27 @@ describe("MetricOverrideForm coach card", () => {
     renderForm(leanMass, [], { wrapper: OpenCoachCards });
     const card = screen.getByRole("region", { name: "Make It Yours" });
     expect(card.closest("form")).toBeNull();
+  });
+});
+
+describe("MetricOverrideForm guided-tour hooks", () => {
+  it("marks the fields a built-in metric has, and not the custom-only ones", () => {
+    renderForm();
+    const ids = tourTargetIds();
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        "form-name",
+        "form-goal",
+        "form-unit",
+        "form-schedule",
+        "form-yaxis",
+        "form-chart-preview",
+        "form-range",
+        "form-actions",
+      ]),
+    );
+    for (const absent of ["form-category", "form-type", "form-format", "form-decimals", "form-delete"]) {
+      expect(ids).not.toContain(absent);
+    }
   });
 });

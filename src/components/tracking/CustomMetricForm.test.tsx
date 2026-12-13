@@ -104,6 +104,7 @@ import type { CustomMetricDef } from "../../types/customMetrics";
 import { PERFORMANCE_METRICS } from "../../metrics/performanceMetrics";
 import { CustomMetricForm } from "./CustomMetricForm";
 import { OpenCoachCards } from "../../test/coachCards";
+import { tourTargetIds } from "../../test/tourTargets";
 import {
   expectFormOrder,
   preview,
@@ -2181,5 +2182,67 @@ describe("CustomMetricForm coach card", () => {
     renderAt("/add-metric/health/new", { wrapper: OpenCoachCards });
     const card = await screen.findByRole("region", { name: "Build Your Own" });
     expect(card.closest("form")).toBeNull();
+  });
+});
+
+describe("CustomMetricForm guided-tour hooks", () => {
+  const ALWAYS = [
+    "form-name",
+    "form-goal",
+    "form-unit",
+    "form-schedule",
+    "form-category",
+    "form-type",
+    "form-yaxis",
+    "form-decimals",
+    "form-reference",
+    "form-chart-preview",
+    "form-range",
+    "form-actions",
+  ];
+
+  it("marks the fields of a new Numeric metric, and only those", () => {
+    renderCreateForm("health");
+    const ids = tourTargetIds();
+    expect(ids).toEqual(expect.arrayContaining([...ALWAYS, "form-format"]));
+    for (const absent of ["form-time-row", "form-levels", "form-display-style", "form-delete"]) {
+      expect(ids).not.toContain(absent);
+    }
+  });
+
+  it("marks the time row for a Time format", async () => {
+    renderCreateForm("health");
+    await userEvent.click(screen.getByRole("radio", { name: /^time$/i }));
+    expect(tourTargetIds()).toContain("form-time-row");
+  });
+
+  it("marks the scale levels and display style for a Scale type", async () => {
+    renderCreateForm("health");
+    await userEvent.click(screen.getByRole("radio", { name: /^scale$/i }));
+    const ids = tourTargetIds();
+    expect(ids).toEqual(expect.arrayContaining(["form-levels", "form-display-style"]));
+    expect(ids).not.toContain("form-format");
+  });
+
+  it("marks the Delete button when editing", () => {
+    renderEditForm("health", {
+      id: "c_x",
+      ownerId: "u1",
+      name: "Steps",
+      metricType: "health",
+      primitive: "numeric",
+      unit: "steps",
+      goalRaw: 10000,
+      yTopRaw: 20000,
+      yBottomRaw: 0,
+      avgDecimals: 0,
+      inputType: "numeric",
+      referenceUrl: "",
+      createdAt: 0,
+      updatedAt: 0,
+    });
+    expect(document.querySelector('[data-tour="form-delete"]')).toBe(
+      screen.getByRole("button", { name: /^delete$/i }),
+    );
   });
 });

@@ -170,7 +170,7 @@ function ActivityCalendarImpl({
   const downDisabled = endIdx >= totalWeeks;
 
   return (
-    <div className={`${css.sectionCal} ${css.calHealth}`}>
+    <div className={`${css.sectionCal} ${css.calHealth}`} data-tour="dash-calendar">
       <div className={css.heatmapDayLabels}>
         <span className={css.heatmapYearLabel}>{yearLabel}</span>
         {DAY_LABELS.map((d, i) => (

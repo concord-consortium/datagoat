@@ -141,6 +141,7 @@ export function DashboardChartCard({
           <SelectField
             label="Metric"
             labelVisuallyHidden
+            tourTarget="dash-chart-picker"
             options={selectOptions}
             value={metric.id}
             onChange={(e) => {
@@ -171,11 +172,13 @@ export function DashboardChartCard({
         loading={loading}
         href={`/log?metric=${encodeURIComponent(metric.id)}`}
         linkLabel={`Log ${metric.name} data`}
+        tourTarget="dash-chart"
       />
       <TimeRangePicker
         value={range}
         onChange={(next) => setPicked({ metricId: metric.id, range: next })}
         ariaLabel={`${metric.name} time range`}
+        tourTarget="dash-range"
       />
     </div>
   );

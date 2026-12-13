@@ -7,6 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { SectionHeading } from "./SectionHeading";
 import { NavMenuProvider } from "../../contexts/NavMenuContext";
 import css from "./SectionHeading.module.css";
+import { countTourTarget } from "../../test/tourTargets";
 
 function renderHeading(props: Partial<ComponentProps<typeof SectionHeading>>) {
   render(
@@ -41,5 +42,18 @@ describe("SectionHeading Home button gating", () => {
     renderHeading({ backTo: "/health", homeDisabled: true });
     expect(screen.queryByLabelText("Home")).toBeNull();
     expect(screen.getByRole("link", { name: "Back" })).toBeInTheDocument();
+  });
+});
+
+describe("SectionHeading guided-tour hooks", () => {
+  it("marks the Menu button and the enabled Home link", () => {
+    renderHeading({});
+    expect(screen.getByRole("button", { name: "Menu" })).toHaveAttribute("data-tour", "nav-menu");
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("data-tour", "nav-home");
+  });
+
+  it("leaves the disabled Home stand-in unmarked, so its tour step drops out", () => {
+    renderHeading({ homeDisabled: true });
+    expect(countTourTarget("nav-home")).toBe(0);
   });
 });

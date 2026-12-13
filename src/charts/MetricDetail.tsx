@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import { MetricChart } from "./MetricChart";
 import { ChartHeading } from "./ChartHeading";
@@ -180,7 +180,7 @@ export function MetricDetail({ type }: MetricDetailProps) {
       {/* The key replaces the card when the metric changes, so the opening
           rule runs again on each metric. */}
       <CoachCard key={metric.id} screen="metricInfo" />
-      <div className={css.chartSection}>
+      <div className={css.chartSection} data-tour="info-chart">
         <ChartHeading title={`Your ${metric.name}`} range={range} />
         <MetricChart
           type={getMetricChartConfig(metric.id).chartType}
@@ -198,12 +198,12 @@ export function MetricDetail({ type }: MetricDetailProps) {
           value={range}
           onChange={setRange}
           ariaLabel={`${metric.name} time range`}
+          tourTarget="info-range"
         />
       </div>
       <div className={css.chartDivider} aria-hidden="true" />
 
-      <h2 className={css.infoSectionHeading}>Definition</h2>
-      <div className={css.metricDescription}>
+      <InfoSection heading="Definition" tourTarget="info-definition">
         {renderMultiline(metric.description)}
         {metric.learnMoreUrl && (
           <p className={css.learnMoreWrap}>
@@ -222,20 +222,17 @@ export function MetricDetail({ type }: MetricDetailProps) {
             </a>
           </p>
         )}
-      </div>
+      </InfoSection>
 
-      <h2 className={css.infoSectionHeading}>Category</h2>
-      <div className={css.metricDescription}>
+      <InfoSection heading="Category" tourTarget="info-category">
         {METRIC_CATEGORY_LABELS[metric.type]}
-      </div>
+      </InfoSection>
 
-      <h2 className={css.infoSectionHeading}>Who Collects It</h2>
-      <div className={css.metricDescription}>
+      <InfoSection heading="Who Collects It" tourTarget="info-who">
         {renderMultiline(metric.whoCollects)}
-      </div>
+      </InfoSection>
 
-      <h2 className={css.infoSectionHeading}>How Collected</h2>
-      <div className={css.metricDescription}>
+      <InfoSection heading="How Collected" tourTarget="info-how">
         {renderMultiline(metric.howCollected)}
         {metric.howCollectedUrl && (
           <p className={css.learnMoreWrap}>
@@ -254,7 +251,7 @@ export function MetricDetail({ type }: MetricDetailProps) {
             </a>
           </p>
         )}
-      </div>
+      </InfoSection>
 
       {/* Gated on the same three things the body can hold - range value,
           hydration scale, goal line - so the heading never stands over an
@@ -267,8 +264,7 @@ export function MetricDetail({ type }: MetricDetailProps) {
           !metric.hideEstimatedRange || metric.id === "hydration" || !!goalText
         }
       >
-        <h2 className={css.infoSectionHeading}>Estimated Range</h2>
-        <div className={css.metricDescription}>
+        <InfoSection heading="Estimated Range" tourTarget="info-range-estimate">
           <If condition={!metric.hideEstimatedRange}>
             {metric.estimatedRange ??
               (metric.min !== undefined && metric.max !== undefined
@@ -284,74 +280,90 @@ export function MetricDetail({ type }: MetricDetailProps) {
               As {article} {profileLabel} athlete, your goal is {goalText}.
             </p>
           </If>
-        </div>
+        </InfoSection>
       </If>
 
+      {/* The "How Often" tour step highlights the athlete's own Schedule
+          when it shows, and this section otherwise. */}
       {metric.whenCollected && (
-        <>
-          <h2 className={css.infoSectionHeading}>
-            When / How Many Times Collected
-          </h2>
-          <div className={css.metricDescription}>{metric.whenCollected}</div>
-        </>
+        <InfoSection
+          heading="When / How Many Times Collected"
+          tourTarget={showSchedule ? undefined : "info-schedule"}
+        >
+          {metric.whenCollected}
+        </InfoSection>
       )}
 
       <If condition={showSchedule}>
-        <h2 className={css.infoSectionHeading}>Schedule</h2>
-        <div className={css.metricDescription}>
+        <InfoSection heading="Schedule" tourTarget="info-schedule">
           {formatSchedule(effectiveSchedule)}
-        </div>
+        </InfoSection>
       </If>
 
       {metric.questionsToExplore && (
-        <>
-          <h2 className={css.infoSectionHeading}>Questions to Explore</h2>
-          <div className={css.metricDescription}>
-            {renderMultiline(metric.questionsToExplore)}
-            <p>
-              You can explore these questions using your data in{" "}
-              <a
-                className={css.inlineLink}
-                href={buildCodapWrappedUrl(demoMode)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                CODAP
-                <span className={css.linkIconWrap}>
-                  <ExternalLinkIcon className={css.linkIcon} />
-                </span>
-              </a>
-            </p>
-          </div>
-        </>
+        <InfoSection heading="Questions to Explore" tourTarget="info-questions">
+          {renderMultiline(metric.questionsToExplore)}
+          <p>
+            You can explore these questions using your data in{" "}
+            <a
+              className={css.inlineLink}
+              href={buildCodapWrappedUrl(demoMode)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              CODAP
+              <span className={css.linkIconWrap}>
+                <ExternalLinkIcon className={css.linkIcon} />
+              </span>
+            </a>
+          </p>
+        </InfoSection>
       )}
 
       {metric.references && metric.references.length > 0 && (
-        <>
-          <h2 className={css.infoSectionHeading}>
-            {metric.references.length > 1 ? "References" : "Reference"}
-          </h2>
-          <div className={css.metricDescription}>
-            {metric.references.map((ref) => (
-              <p key={ref.url} className={css.referenceLinkWrap}>
-                <a
-                  className={`${css.learnMore} ${css.referenceLink}`}
-                  href={ref.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <span className={css.linkText}>
-                    {ref.title}{" "}
-                    <span className={css.linkIconWrap}>
-                      <ExternalLinkIcon className={css.linkIcon} />
-                    </span>
+        <InfoSection
+          heading={metric.references.length > 1 ? "References" : "Reference"}
+          tourTarget="info-reference"
+        >
+          {metric.references.map((ref) => (
+            <p key={ref.url} className={css.referenceLinkWrap}>
+              <a
+                className={`${css.learnMore} ${css.referenceLink}`}
+                href={ref.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span className={css.linkText}>
+                  {ref.title}{" "}
+                  <span className={css.linkIconWrap}>
+                    <ExternalLinkIcon className={css.linkIcon} />
                   </span>
-                </a>
-              </p>
-            ))}
-          </div>
-        </>
+                </span>
+              </a>
+            </p>
+          ))}
+        </InfoSection>
       )}
+    </div>
+  );
+}
+
+// One info section: its heading and its content, in a wrapper that carries
+// the section's guided-tour hook, so the highlight covers both.
+function InfoSection({
+  heading,
+  tourTarget,
+  children,
+}: {
+  heading: string;
+  // The section's guided-tour hook. Left out when another section has it.
+  tourTarget?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={css.infoSection} data-tour={tourTarget}>
+      <h2 className={css.infoSectionHeading}>{heading}</h2>
+      <div className={css.metricDescription}>{children}</div>
     </div>
   );
 }

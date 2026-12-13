@@ -24,6 +24,8 @@ interface SortableMetricRowProps {
   isCustom?: boolean;
   // Label from `formatLogFrequency`.
   scheduleLabel: string;
+  // Marks this row's controls for the guided tour (one row per page).
+  tourTargets?: boolean;
 }
 
 export function SortableMetricRow({
@@ -36,7 +38,9 @@ export function SortableMetricRow({
   reorderHintId,
   isCustom = false,
   scheduleLabel,
+  tourTargets = false,
 }: SortableMetricRowProps) {
+  const tour = (id: string) => (tourTargets ? id : undefined);
   const {
     attributes,
     listeners,
@@ -74,6 +78,7 @@ export function SortableMetricRow({
               ].filter(Boolean)
             )
           ).join(" ")}
+          data-tour={tour("setup-drag-handle")}
         >
           <DragDots />
         </button>
@@ -85,9 +90,10 @@ export function SortableMetricRow({
           checked={checked}
           onChange={onToggleCheck}
           aria-label={`Track ${name}`}
+          data-tour={tour("setup-track-check")}
         />
       </td>
-      <td className={css.metricName} title={name}>
+      <td className={css.metricName} title={name} data-tour={tour("setup-metric-name")}>
         {/* Definition link: same destination (MetricDetail) as the info
             icon, so the label and icon both open the metric's
             definition. backTo returns the user to /setup/tracking. */}
@@ -115,6 +121,7 @@ export function SortableMetricRow({
           state={{ backTo: "/setup/tracking" }}
           className={css.metricInfoBtn}
           aria-label={`${name} info`}
+          data-tour={tour("setup-info-btn")}
         >
           {isCustom ? <CustomMetricIcon /> : <MetricIcon />}
         </Link>
@@ -128,6 +135,7 @@ export function SortableMetricRow({
           to={`/add-metric/${type}/${id}`}
           className={css.metricInfoBtn}
           aria-label={`Edit ${name}`}
+          data-tour={tour("setup-edit-btn")}
         >
           <EditIcon aria-hidden="true" />
         </Link>

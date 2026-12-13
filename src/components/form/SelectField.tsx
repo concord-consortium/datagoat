@@ -54,6 +54,9 @@ export interface SelectFieldProps {
   // without scrolling. Default (false) keeps the shorter cap that suits
   // long, scannable lists like the metric picker.
   tallPicker?: boolean;
+  // The field's data-tour id (on its wrapper: label, control and messages),
+  // for the guided tours (see onboarding/tourSteps).
+  tourTarget?: string;
 }
 
 // Native HTML <select> per the Step-9 spec decision. The prototype's
@@ -80,6 +83,7 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(
       disabled,
       labelVisuallyHidden,
       tallPicker,
+      tourTarget,
     }: SelectFieldProps,
     ref: Ref<HTMLSelectElement>,
   ) {
@@ -118,7 +122,7 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(
     const labelCls = clsx(fields.fieldLabel, labelVisuallyHidden && common.visuallyHidden);
 
     return (
-      <div className={fields.fieldWrap}>
+      <div className={fields.fieldWrap} data-tour={tourTarget}>
         <label className={labelCls} htmlFor={selectId}>
           {label}
           {required && (

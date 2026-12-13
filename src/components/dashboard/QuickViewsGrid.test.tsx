@@ -26,6 +26,15 @@ const item = (patch: Partial<QuickViewItem> = {}): QuickViewItem => ({
 });
 
 describe("QuickViewsGrid", () => {
+  it("marks only the first card for the guided tour", () => {
+    const { container } = render(
+      <QuickViewsGrid items={[item(), item({ id: "sleepTime", name: "Sleep Time" })]} />,
+    );
+    const marked = container.querySelectorAll('[data-tour="dash-quick-view"]');
+    expect(marked).toHaveLength(1);
+    expect(marked[0].textContent).toContain("Sleep Efficiency");
+  });
+
   it("renders one card per item with name, average, and trend", () => {
     render(<QuickViewsGrid items={[item()]} />);
     expect(screen.getByText("Sleep Efficiency")).toBeTruthy();

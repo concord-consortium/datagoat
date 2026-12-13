@@ -412,6 +412,32 @@ export function periodWindowValues(args: PeriodSeriesArgs): Array<{ value: numbe
     .map(([, value]) => ({ value }));
 }
 
+// A Yes/No quick-view card's seven slots: the latest answers, one per slot,
+// oldest first. Slots without an answer come first, dated the days before
+// the oldest answer, so the latest answer always sits at the right.
+export function recentAnswerSeries(
+  args: Omit<BuildSeriesArgs, "rangeDays">,
+  gameId?: string,
+): SeriesPoint[] {
+  const practice = metricValuesByDate(args);
+  const game = gameId === undefined ? undefined : metricValuesByDate({ ...args, metricId: gameId });
+  const today = toISO(todayMidnight());
+  const dates = [...new Set([...practice.keys(), ...(game?.keys() ?? [])])]
+    .filter((d) => d <= today)
+    .sort()
+    .slice(-QUICK_VIEW_SLOTS);
+  const empty = QUICK_VIEW_SLOTS - dates.length;
+  const oldestAgo = dates.length > 0 ? daysAgoFromISO(dates[0]) : -1;
+  const slotDates = [
+    ...Array.from({ length: empty }, (_, i) => isoAtDaysAgo(oldestAgo + empty - i)),
+    ...dates,
+  ];
+  return slotDates.map((date) => {
+    const value = practice.get(date) ?? null;
+    return game ? { date, value, gameValue: game.get(date) ?? null } : { date, value };
+  });
+}
+
 // Average over the days that have data.
 export function computeAverage(series: Array<{ value: number | null }>): number | undefined {
   const filled = series

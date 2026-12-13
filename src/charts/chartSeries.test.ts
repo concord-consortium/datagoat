@@ -17,9 +17,10 @@ import {
   describePairedAverages,
   goalAttainmentLines,
   describeYesNo,
+  recentAnswerSeries,
 } from "./chartSeries";
 import { setMetricOverrides } from "./metricChartConfig";
-import { emptyHealthEntry, type HealthEntry, type PerformanceEntry } from "../types/data";
+import { emptyHealthEntry, type CompetitionEntry, type HealthEntry, type PerformanceEntry } from "../types/data";
 import { isoAtDaysAgo } from "../utils/dates";
 
 describe("lookupGoalLine", () => {
@@ -572,5 +573,81 @@ describe("describeYesNo", () => {
     expect(describeYesNo({}, withGameValues(slots(100, 0, 100), slots(0, null, null)), "Match")).toBe(
       "Practice: Yes 2, No 1. Match: Yes 0, No 1.",
     );
+  });
+});
+
+describe("recentAnswerSeries", () => {
+  // Wednesday 2026-11-25, local time.
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 25, 12));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const comp = (date: string, win: number): CompetitionEntry => ({ version: 1, date, metrics: { winningPercentage: win } });
+  const args = (competitionEntries: CompetitionEntry[]) => ({
+    type: "competition" as const,
+    metricId: "winningPercentage",
+    healthEntries: [],
+    competitionEntries,
+    performanceEntries: [],
+  });
+
+  it("keeps the latest seven answers, oldest first, one slot each", () => {
+    const dates = [
+      "2026-09-01", "2026-10-02", "2026-10-20", "2026-11-01", "2026-11-02",
+      "2026-11-03", "2026-11-10", "2026-11-24", "2026-11-25",
+    ];
+    const out = recentAnswerSeries(args(dates.map((d, i) => comp(d, i % 2))));
+    expect(out.map((d) => d.date)).toEqual(dates.slice(2));
+    expect(out.map((d) => d.value)).toEqual([0, 1, 0, 1, 0, 1, 0]);
+  });
+
+  it("puts empty slots first, dated the days before the oldest answer", () => {
+    expect(recentAnswerSeries(args([comp("2026-11-20", 1), comp("2026-11-24", 0)]))).toEqual([
+      { date: "2026-11-15", value: null },
+      { date: "2026-11-16", value: null },
+      { date: "2026-11-17", value: null },
+      { date: "2026-11-18", value: null },
+      { date: "2026-11-19", value: null },
+      { date: "2026-11-20", value: 1 },
+      { date: "2026-11-24", value: 0 },
+    ]);
+  });
+
+  it("no answers: the seven days ending today, all empty", () => {
+    const out = recentAnswerSeries(args([]));
+    expect(out.map((d) => d.date)).toEqual([6, 5, 4, 3, 2, 1, 0].map(isoAtDaysAgo));
+    expect(out.every((d) => d.value === null)).toBe(true);
+  });
+
+  it("leaves out an entry dated after today", () => {
+    const out = recentAnswerSeries(args([comp("2026-11-24", 0), comp("2026-11-26", 1)]));
+    expect(out[6]).toEqual({ date: "2026-11-24", value: 0 });
+  });
+
+  it("pairs the game answers by date, one-sided days included", () => {
+    const health = (date: string, availability: HealthEntry["availability"]): HealthEntry => ({
+      ...emptyHealthEntry(date),
+      availability,
+    });
+    const out = recentAnswerSeries(
+      {
+        type: "health",
+        metricId: "availability",
+        healthEntries: [
+          health("2026-11-23", { practiceHeld: true, practiceParticipation: true }),
+          health("2026-11-24", { gameHeld: true, gameParticipation: false }),
+        ],
+        competitionEntries: [],
+        performanceEntries: [],
+      },
+      "availabilityGame",
+    );
+    expect(out[0]).toEqual({ date: "2026-11-18", value: null, gameValue: null });
+    expect(out.slice(-2)).toEqual([
+      { date: "2026-11-23", value: 100, gameValue: null },
+      { date: "2026-11-24", value: null, gameValue: 0 },
+    ]);
   });
 });

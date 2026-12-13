@@ -5,6 +5,7 @@ import { MiniDonut } from "../../charts/GoalDonut";
 import { MetricSparkline } from "../../charts/MetricSparkline";
 import {
   buildPeriodSeries,
+  recentAnswerSeries,
   computeAverage,
   formatMetricValue,
   gameSeries,
@@ -58,6 +59,12 @@ const SPAN_PHRASE: Record<SchedulePeriod, string> = {
   irregular: "over the last year",
 };
 
+// A Yes/No metric on a slower schedule shows its latest answers, since a
+// period's average of Yes and No is not an answer.
+function showsLatestAnswers(id: string, period: SchedulePeriod): boolean {
+  return !!getMetricChartConfig(id).isYesNo && period !== "daily";
+}
+
 export function buildQuickViewItems(
   metrics: TrackedMetric[],
   entries: Omit<BuildSeriesArgs, "type" | "metricId" | "rangeDays">,
@@ -69,8 +76,11 @@ export function buildQuickViewItems(
     const args = { ...entries, type: m.type, metricId: m.id, period };
     const related = isRelatedMetric(m.id);
     const gameArgs = { ...args, metricId: gameMetricId(m.id) };
-    const practice = buildPeriodSeries(args);
-    const real = related ? withGameValues(practice, buildPeriodSeries(gameArgs)) : practice;
+    const real = showsLatestAnswers(m.id, period)
+      ? recentAnswerSeries(args, related ? gameArgs.metricId : undefined)
+      : related
+        ? withGameValues(buildPeriodSeries(args), buildPeriodSeries(gameArgs))
+        : buildPeriodSeries(args);
     const series = demoMode ? demoSeries(m.id, real) : real;
     return {
       id: m.id,
@@ -109,6 +119,7 @@ function QuickViewCard({
   const average = hasData ? computeAverage(item.series) : undefined;
   const gameAverage = paired ? computeAverage(gameSeries(item.series)) : undefined;
   const isDonut = config.chartType === "donut";
+  const latestAnswers = showsLatestAnswers(item.id, item.period);
   const percentOf = (values: Array<{ value: number | null }>) => {
     const a = goalAttainment(values, item.goalRaw, config);
     return a.status === "ok" ? a.percent : undefined;
@@ -129,7 +140,7 @@ function QuickViewCard({
   ) : (
     <span className={css.qvVal} aria-hidden="true">{practiceText}</span>
   );
-  const trend = describeTrend(item.series, config, SPAN_PHRASE[item.period]);
+  const trend = describeTrend(item.series, config, latestAnswers ? "over the latest answers" : SPAN_PHRASE[item.period]);
   const pairedParts = isDonut
     ? [
         percent !== undefined && `goal met on ${percent}% of practices`,
@@ -180,7 +191,7 @@ function QuickViewCard({
         </>
       )}
       <span className={css.qvFoot} aria-hidden="true">
-        <span className={css.qvCad}>{SCALE_LABEL[item.period]}</span>
+        <span className={css.qvCad}>{latestAnswers && !isDonut ? "Answers" : SCALE_LABEL[item.period]}</span>
         <TrendPill trend={trend} />
       </span>
     </Link>

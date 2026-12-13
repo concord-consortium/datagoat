@@ -13,7 +13,7 @@ import { setMetricOverrides } from "../../charts/metricChartConfig";
 import { generateDemoSeries } from "../../charts/useChartSeries";
 import type { SchedulePeriod } from "../../types/metricSchedule";
 import { withGameValues } from "../../charts/chartSeries";
-import { emptyPerformanceEntry } from "../../types/data";
+import { emptyCompetitionEntry, emptyPerformanceEntry } from "../../types/data";
 import { isoAtDaysAgo } from "../../utils/dates";
 
 // Cards are links, so they need a router.
@@ -250,5 +250,47 @@ describe("QuickViewsGrid, practice and game", () => {
     );
     expect(peak.series.every((d) => d.gameValue !== undefined)).toBe(true);
     expect(peak.gameLoggedValues).toHaveLength(7);
+  });
+});
+
+describe("QuickViewsGrid, Yes/No on a slower schedule", () => {
+  const irregular = resolveSchedule({ period: "irregular" });
+  const winning: TrackedMetric = {
+    id: "winningPercentage",
+    name: "Winning Percentage",
+    type: "competition",
+    section: sectionFor(irregular),
+    schedule: irregular,
+  };
+  const answer = (daysAgo: number, win: number) => ({
+    ...emptyCompetitionEntry(isoAtDaysAgo(daysAgo)),
+    metrics: { winningPercentage: win },
+  });
+
+  it("draws the latest answers, one bar each, oldest on the left", () => {
+    const [built] = buildQuickViewItems(
+      [winning],
+      { healthEntries: [], performanceEntries: [], competitionEntries: [answer(40, 1), answer(3, 0), answer(2, 1)] },
+      DEFAULT_PROFILE_KEY,
+    );
+    expect(built.series.map((d) => d.value)).toEqual([null, null, null, null, 1, 0, 1]);
+    expect(built.series.slice(4).map((d) => d.date)).toEqual([40, 3, 2].map(isoAtDaysAgo));
+  });
+
+  it("labels the bars as answers and says so in the trend", () => {
+    render(
+      <QuickViewsGrid
+        items={[
+          item({
+            id: "winningPercentage",
+            name: "Winning Percentage",
+            period: "irregular",
+            series: series(null, null, null, null, 1, 0, 1),
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getByText("Answers")).toBeInTheDocument();
+    expect(screen.getByText(/^Winning Percentage: .*over the latest answers/)).toBeInTheDocument();
   });
 });

@@ -10,6 +10,7 @@ import {
   goalAttainment,
   describeGoalAttainment,
   formatConfigValue,
+  readHealthMetric,
 } from "./chartSeries";
 import { setMetricOverrides } from "./metricChartConfig";
 import { emptyHealthEntry, type HealthEntry, type PerformanceEntry } from "../types/data";
@@ -468,5 +469,25 @@ describe("describeGoalAttainment", () => {
 describe("formatConfigValue", () => {
   it("rounds, formats and appends the unit", () => {
     expect(formatConfigValue({ formatValue: (v) => `${v}`, unit: "kg", avgDecimals: 1 }, 65.04)).toBe("65 kg");
+  });
+});
+
+describe("readHealthMetric for availability", () => {
+  const entry = (availability: HealthEntry["availability"]): HealthEntry => ({
+    ...emptyHealthEntry("2026-12-01"),
+    availability,
+  });
+
+  it("reads participation as 100 or 0 for each side", () => {
+    const e = entry({ practiceHeld: true, practiceParticipation: true, gameHeld: true, gameParticipation: false });
+    expect(readHealthMetric(e, "availability")).toBe(100);
+    expect(readHealthMetric(e, "availabilityGame")).toBe(0);
+  });
+
+  it("is not logged when there was no event or no answer", () => {
+    const e = entry({ practiceHeld: false, practiceParticipation: true, gameHeld: true });
+    expect(readHealthMetric(e, "availability")).toBeUndefined();
+    expect(readHealthMetric(e, "availabilityGame")).toBeUndefined();
+    expect(readHealthMetric(entry({}), "availability")).toBeUndefined();
   });
 });

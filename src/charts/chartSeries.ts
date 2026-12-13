@@ -201,6 +201,12 @@ export function buildSeries({
   return out;
 }
 
+// Older entries can say an event was not held; that day has no reading.
+function participationValue(held?: boolean, participated?: boolean): number | undefined {
+  if (held !== true || typeof participated !== "boolean") return undefined;
+  return participated ? 100 : 0;
+}
+
 export function readHealthMetric(
   e: HealthEntry,
   metricId: string,
@@ -228,14 +234,9 @@ export function readHealthMetric(
         ? e.leanMass
         : undefined;
     case "availability":
-      // Availability is a tree, not a scalar. Return 1 if both subtrees
-      // are answered, otherwise undefined. The chart placeholder doesn't
-      // render this anyway; keeping it numeric avoids breaking the
-      // shape contract.
-      return typeof e.availability?.practiceHeld === "boolean" &&
-        typeof e.availability?.gameHeld === "boolean"
-        ? 1
-        : undefined;
+      return participationValue(e.availability?.practiceHeld, e.availability?.practiceParticipation);
+    case "availabilityGame":
+      return participationValue(e.availability?.gameHeld, e.availability?.gameParticipation);
     default: {
       // Custom health metric ids: values live in entry.customMetrics
       // rather than as typed fields. A stored 0 is valid data and flows

@@ -79,6 +79,19 @@ Built in two stages, one plan each: logging and storage first, then graphs.
 - The bars/donut choice, time ranges, the detail page and the edit-sheet preview work as they do now, drawn in the paired form for related metrics.
 - `MetricBarChart`, `AverageBadge`, `GoalDonut`, `MiniDonut` and the sparkline each take the game side as optional input. Without it they draw exactly as today.
 
+## Yes/No bar charts
+
+Added after seeing the paired bars: a No drawn as a zero stub reads as a missing day.
+
+- **Which metrics:** every metric whose chart config has `isYesNo`: Winning Percentage, personal Yes/No metrics, and Availability (both sides; Availability gains `isYesNo`, with 100 as its Yes).
+- **Drawing:** the baseline sits in the middle of the plot. Yes is a bar from the baseline to the top, No a bar from the baseline to the bottom, no answer leaves a gap. Yes uses the met colour (green, or blue for a game side), No the muted colour.
+- **Axis:** labels read Y and N (W and L for Winning Percentage) instead of numbers.
+- **No goal line and no average badge** on these bar charts. The donut and the card's pill keep the share of Yes.
+- **Never averaged:** every bar is one logged answer.
+  - Main graph: one bar per logged answer by date, whatever the metric's schedule.
+  - Quick-view cards: a weekly, monthly, yearly or as-needed Yes/No metric shows its most recent answers, one bar each, up to the card's 7 slots, oldest on the left.
+- Quick-view sparklines and the edit-sheet preview follow the same rules.
+
 ## Out of scope
 
 - Separate goals for practice and game.

@@ -78,14 +78,15 @@
   gap: 6px;
 }
 
+/* Label above the input: beside it, the label, input and a long unit
+   ("m/s or mph") don't fit the cell and the input shrinks to one digit. */
 .pairedSide {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .pairedLabel {
-  min-width: 68px;
   font-size: 16px;
   color: var(--subtext);
 }

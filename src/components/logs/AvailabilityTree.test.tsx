@@ -74,4 +74,42 @@ describe("AvailabilityTree", () => {
     expect(groups.map((g) => g.getAttribute("aria-labelledby")).every(Boolean)).toBe(true);
     expect(groups).toHaveLength(2);
   });
+
+  describe("no practice or game", () => {
+    const restDay = (utils: ReturnType<typeof renderTree>) =>
+      utils.getByRole("checkbox", { name: "No practice or game today" }) as HTMLInputElement;
+
+    it("records both events as not held, so the day counts as logged", () => {
+      const utils = renderTree(EMPTY);
+      fireEvent.click(restDay(utils));
+      expect(utils.onChange).toHaveBeenCalledWith({
+        practiceHeld: false,
+        practiceParticipation: undefined,
+        gameHeld: false,
+        gameParticipation: undefined,
+      });
+    });
+
+    it("is checked for a stored rest day and clears it when clicked again", () => {
+      const utils = renderTree({ practiceHeld: false, gameHeld: false });
+      expect(restDay(utils).checked).toBe(true);
+      fireEvent.click(restDay(utils));
+      expect(utils.onChange).toHaveBeenCalledWith({
+        practiceHeld: undefined,
+        practiceParticipation: undefined,
+        gameHeld: undefined,
+        gameParticipation: undefined,
+      });
+    });
+
+    it("gives way when a question is answered", () => {
+      const utils = renderTree({ practiceHeld: false, gameHeld: false });
+      fireEvent.click(utils.radios[0]);
+      expect(utils.onChange).toHaveBeenCalledWith({
+        practiceHeld: true,
+        practiceParticipation: true,
+        gameHeld: undefined,
+      });
+    });
+  });
 });

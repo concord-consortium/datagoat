@@ -21,15 +21,31 @@ export function AvailabilityTree({ competitionTerm, value, onChange, labelledBy 
   const reactId = useId();
   const gameLower = getCompTermLowerLabel(competitionTerm);
 
+  // Both events recorded as not held: the day is logged with no reading.
+  const restDay = value.practiceHeld === false && value.gameHeld === false;
+
   function answer(side: Side, participated: boolean) {
     const held = side === "practice" ? value.practiceHeld : value.gameHeld;
     const current = side === "practice" ? value.practiceParticipation : value.gameParticipation;
     // Radios can't be unchecked, so clicking the chosen answer again clears it.
     const clear = held === true && current === participated;
+    const other: Side = side === "practice" ? "game" : "practice";
     onChange({
       ...value,
+      ...(restDay ? { [`${other}Held`]: undefined } : {}),
       [`${side}Held`]: clear ? undefined : true,
       [`${side}Participation`]: clear ? undefined : participated,
+    });
+  }
+
+  function toggleRestDay() {
+    const held = restDay ? undefined : false;
+    onChange({
+      ...value,
+      practiceHeld: held,
+      practiceParticipation: undefined,
+      gameHeld: held,
+      gameParticipation: undefined,
     });
   }
 
@@ -68,6 +84,15 @@ export function AvailabilityTree({ competitionTerm, value, onChange, labelledBy 
           </div>
         );
       })}
+      <label className={css.availYnLabel}>
+        <input
+          type="checkbox"
+          className={css.availCheck}
+          checked={restDay}
+          onChange={toggleRestDay}
+        />{" "}
+        No practice or {gameLower} today
+      </label>
     </div>
   );
 }

@@ -82,7 +82,41 @@
   border-radius: 50%;
 }
 
-.availRadio:focus-visible {
+.availCheck {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--muted);
+  border-radius: 4px;
+  background: var(--surface2);
+  cursor: pointer;
+  position: relative;
+}
+
+.availCheck:hover {
+  border-color: var(--accent);
+}
+
+.availCheck:checked {
+  border-color: var(--accent);
+}
+
+.availCheck:checked::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 2px;
+  width: 6px;
+  height: 12px;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.availRadio:focus-visible,
+.availCheck:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }

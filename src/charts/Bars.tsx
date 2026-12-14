@@ -28,7 +28,7 @@ export function Bars({ data, goalRaw, config, yScale, geom }: BarsProps) {
   const cellW = N > 0 ? geom.plotWidth / N : 0;
   const barW = cellW * BAR_WIDTH_RATIO;
 
-  const met = (v: number): boolean => goalRaw === undefined || meetsGoal(v, goalRaw, config);
+  const barMeetsGoal = (v: number): boolean => goalRaw === undefined || meetsGoal(v, goalRaw, config);
 
   return (
     <g aria-hidden="true">
@@ -44,7 +44,7 @@ export function Bars({ data, goalRaw, config, yScale, geom }: BarsProps) {
           Math.min(yScale(d.value), geom.plotBottom),
         );
         const h = Math.max(2, geom.plotBottom - yTop);
-        const className = met(d.value)
+        const className = barMeetsGoal(d.value)
           ? css.barAtOrAboveGoal
           : css.barBelowGoal;
         // Round to the metric's display decimals before formatting so

@@ -34,6 +34,11 @@
   flex: 1;
 }
 
+/* Brings the hints' 8px up to the 18px between fields. */
+.afterHints {
+  margin-top: 10px;
+}
+
 .error {
   color: #dc3545;
   font-size: 14px;

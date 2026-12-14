@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -424,7 +425,7 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
           </p>
         </If>
 
-        <div className={css.row} data-tour="form-yaxis">
+        <div className={clsx(css.row, css.afterHints)} data-tour="form-yaxis">
           <OverrideField
             metric={metric}
             isTime={isTime}

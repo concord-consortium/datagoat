@@ -34,7 +34,7 @@ export function Bars({ data, goalRaw, config, yScale, geom, gameLabel = "Game" }
   const paired = isPaired(data);
   const halfW = (barW - PAIR_GAP) / 2;
 
-  const met = (v: number): boolean =>
+  const barMeetsGoal = (v: number): boolean =>
     config.isYesNo ? isYesAnswer(v) : goalRaw === undefined || meetsGoal(v, goalRaw, config);
 
   const span = (value: number): { y: number; h: number } => {
@@ -90,16 +90,16 @@ export function Bars({ data, goalRaw, config, yScale, geom, gameLabel = "Game" }
         const x = geom.plotLeft + i * cellW + (cellW - barW) / 2;
         if (!paired) {
           if (d.value === null) return null;
-          return bar(d.date, d.value, d.date, x, barW, met(d.value) ? css.barAtOrAboveGoal : css.barBelowGoal);
+          return bar(d.date, d.value, d.date, x, barW, barMeetsGoal(d.value) ? css.barAtOrAboveGoal : css.barBelowGoal);
         }
         return (
           <g key={d.date}>
             {d.value !== null &&
               bar("practice", d.value, d.date, x, halfW,
-                met(d.value) ? css.barAtOrAboveGoal : css.barBelowGoal, "Practice")}
+                barMeetsGoal(d.value) ? css.barAtOrAboveGoal : css.barBelowGoal, "Practice")}
             {typeof d.gameValue === "number" &&
               bar("game", d.gameValue, d.date, x + halfW + PAIR_GAP, halfW,
-                met(d.gameValue) ? css.barGameMet : css.barGameBelowGoal, gameLabel)}
+                barMeetsGoal(d.gameValue) ? css.barGameMet : css.barGameBelowGoal, gameLabel)}
           </g>
         );
       })}

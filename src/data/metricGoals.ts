@@ -104,8 +104,8 @@ const GOAL_GUIDANCE: Record<string, string> = {
     "demands, performance goals, and individual health. Track your sleep for a " +
     "few days to measure sleep efficiency and discuss your goals with a trusted " +
     "support staff member (for example: strength and conditioning coach, " +
-    "athletic trainer, team physician) to enter an appropriate goal. General " +
-    "recommendations for sleep efficiency is 85% or greater.",
+    "athletic trainer, team physician) to enter an appropriate goal. The general " +
+    "recommendation for sleep efficiency is 85% or greater.",
 };
 
 function indefiniteArticle(word: string): "a" | "an" {

@@ -430,9 +430,9 @@ export const TOUR_STEPS: Record<CoachScreen, TourStep[]> = {
       body: "The method behind the number, so you know what it does and does not capture.",
     },
     {
-      target: "info-range-estimate",
-      title: "What Is Typical",
-      body: "The range most values fall in, so you can tell where yours sits.",
+      target: "info-goal",
+      title: "What Is Your Goal",
+      body: "How to choose a goal that fits your sport and your body.",
     },
     {
       target: "info-schedule",

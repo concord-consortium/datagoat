@@ -116,10 +116,6 @@ vi.mock("../contexts/MetricOverridesContext", async () => {
   };
 });
 
-// Lets one test simulate a hideEstimatedRange metric whose id is in neither
-// goal map - the case that would leave the Estimated Range section empty.
-// No such metric exists in the registry today, and the gate is what keeps it
-// from rendering a bare heading if one is ever added.
 const goalTextMock = vi.hoisted(() => ({ forceNull: false }));
 vi.mock("../data/metricGoals", async () => {
   const actual =
@@ -378,7 +374,7 @@ describe("MetricDetail - How Collected link", () => {
   });
 });
 
-describe("MetricDetail - Estimated Range", () => {
+describe("MetricDetail - What Is Your Goal", () => {
   beforeEach(() => {
     demoModeMock.value = false;
     customMetricsMock.metrics = [];
@@ -386,52 +382,32 @@ describe("MetricDetail - Estimated Range", () => {
     goalTextMock.forceNull = false;
   });
 
-  // The section body is the div immediately after the heading; reading it
-  // directly is what distinguishes "range omitted" from "range rendered",
-  // since the goal line lives in the same div either way.
-  function estimatedRangeBody(): HTMLElement {
-    const heading = screen.getByRole("heading", { name: "Estimated Range" });
+  function goalBody(): HTMLElement {
+    const heading = screen.getByRole("heading", { name: "What Is Your Goal?" });
     return heading.nextElementSibling as HTMLElement;
   }
 
-  it("omits the range value but keeps the heading and goal line when hideEstimatedRange is set", () => {
-    // leanMass sets hideEstimatedRange, so neither an estimatedRange string
-    // nor the unit fallback ("kg") should precede the goal line.
-    renderAt("/health/leanMass", "health");
-    const body = estimatedRangeBody();
-    expect(body.textContent?.trim().startsWith("As a")).toBe(true);
-    expect(
-      screen.getByText(/to keep your lean mass between 55-69 kg/i),
-    ).toBeInTheDocument();
-  });
-
-  it("renders the range value for a metric without hideEstimatedRange", () => {
-    // hydration keeps its estimatedRange string - the positive control for
-    // the assertion above.
+  it("replaces the Estimated Range with goal guidance", () => {
     renderAt("/health/hydration", "health");
-    expect(
-      estimatedRangeBody().textContent?.trim().startsWith("8 levels"),
-    ).toBe(true);
-  });
-
-  it("omits the whole section when the range is hidden and there is no goal text", () => {
-    // Every metric that hides its range has goal text today, so this stands
-    // in for the metric that doesn't - a performance metric, say, since those
-    // resolve no goal by design. The heading must not outlive its content.
-    goalTextMock.forceNull = true;
-    renderAt("/health/leanMass", "health");
     expect(screen.queryByRole("heading", { name: "Estimated Range" })).toBeNull();
-    // Neighbouring sections still render, so this is a section-level omission
-    // rather than the page failing to render.
-    expect(screen.getByText("How Collected")).toBeInTheDocument();
+    expect(goalBody().textContent).toMatch(
+      /^As an Endurance athlete, your Urine Color target should be tailored/,
+    );
+    expect(goalBody().textContent).not.toMatch(/8 levels/);
   });
 
-  it("keeps the section for a metric that shows its range even with no goal text", () => {
+  it("keeps protein's Estimated Range beside its own guidance", () => {
+    renderAt("/health/protein", "health");
+    const range = screen.getByRole("heading", { name: "Estimated Range" });
+    expect(range.nextElementSibling?.textContent).toMatch(/^0\.6–3 g\/kg\/day/);
+    expect(goalBody().textContent).toMatch(/^Protein recommendations are typically/);
+  });
+
+  it("shows the guidance even when there is no goal sentence", () => {
     goalTextMock.forceNull = true;
-    renderAt("/health/hydration", "health");
-    expect(
-      estimatedRangeBody().textContent?.trim().startsWith("8 levels"),
-    ).toBe(true);
+    renderAt("/health/leanMass", "health");
+    expect(goalBody().textContent).toMatch(/your Lean Mass target should be tailored/);
+    expect(screen.queryByText(/your goal is/)).toBeNull();
   });
 });
 

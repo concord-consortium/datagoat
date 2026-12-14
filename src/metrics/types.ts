@@ -48,15 +48,8 @@ export interface MetricDefinition {
   // MetricDetail (prototype lines 6742-6750). Each entry is a {title, url}
   // pair; renders as a list of clickable external links.
   references?: Array<{ title: string; url: string }>;
-  // Verbatim "Estimated Range" string from the prototype's metricDetails
-  // entry (e.g., "0-100%", "8 levels (pale yellow -> dark yellow/amber)").
-  // MetricDetail prefers this over min/max when set, since the prototype's
-  // string carries unit + qualifier context that min/max alone can't.
+  // Shown as an "Estimated Range" section on MetricDetail when set.
   estimatedRange?: string;
-  // When true, MetricDetail's "Estimated Range" section omits the range value
-  // (and its unit/min-max fallback) but still renders the heading and goal
-  // line. For metrics whose goal already conveys the meaningful range.
-  hideEstimatedRange?: boolean;
   // Verbatim "When / How Many Times Collected" string (e.g., "Daily",
   // "2-3x/year"). MetricDetail's "When Collected" section reads this; the
   // log-table per-row hint stays on `hint`.

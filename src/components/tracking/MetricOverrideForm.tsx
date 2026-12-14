@@ -22,7 +22,7 @@ import {
   parseOptionalNumber,
 } from "../../charts/previewSeries";
 import { getCompTermPlural } from "../../data/competitionTerms";
-import { goalDeterminationText, resolveGoalText } from "../../data/metricGoals";
+import { goalGuidanceText, resolveGoalText } from "../../data/metricGoals";
 import { If } from "../common/If";
 import { TextField } from "../form/TextField";
 import { ScheduleField } from "../form/ScheduleField";
@@ -144,11 +144,11 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
   // falling back to "games" (mirrors the MetricDetail call site).
   const compTermPlural = getCompTermPlural(profile?.competitionTerm ?? "");
   const goalText = resolveGoalText(metric.id, profileKey, compTermPlural);
-  // One template for every metric (DGT-48) - the metric name and the
-  // athlete type are the only substitutions. Needs a loaded profile
-  // for the athlete type, so it stays null until the profile resolves.
+  // Needs a loaded profile for the athlete type, so it stays null until
+  // the profile resolves.
   const determinationText = profile
-    ? goalDeterminationText(
+    ? goalGuidanceText(
+        metric.id,
         capitalizeAthleteType(profile.athleteType),
         metric.name,
       )
@@ -415,9 +415,6 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
         <If condition={existing !== undefined}>
           <p className={css.hint}>This metric has been customized.</p>
         </If>
-        {/* Goal-determination guidance: one template for every metric,
-            with the athlete type and metric name filled in. Hidden until
-            the profile loads (the athlete type comes from it). */}
         <If condition={determinationText !== null}>
           <p className={css.hint}>{determinationText}</p>
         </If>

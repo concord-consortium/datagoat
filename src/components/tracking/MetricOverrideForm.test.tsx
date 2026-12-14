@@ -72,6 +72,7 @@ const availability = HEALTH_METRICS.find((m) => m.id === "availability")!;
 const fortyYardDash = ADDABLE_PERFORMANCE.find((m) => m.id === "fortyYardDash")!;
 const oneRepMaxBench = ADDABLE_PERFORMANCE.find((m) => m.id === "oneRepMaxBench")!;
 const sleepTime = HEALTH_METRICS.find((m) => m.id === "sleepTime")!;
+const protein = HEALTH_METRICS.find((m) => m.id === "protein")!;
 
 // The form's layout, top to bottom. A reorder only edits this list; no
 // other test depends on field order.
@@ -82,10 +83,7 @@ const OVERRIDE_FORM_ORDER: FormOrder = [
   ["Hero goal", () => screen.getByLabelText("Hero goal (optional)")],
   ["Unit", () => screen.getByLabelText("Unit")],
   ["Schedule", () => screen.getByLabelText("Schedule")],
-  [
-    "goal guidance",
-    () => screen.getByText(/^As an Endurance athlete, your Lean Mass target/),
-  ],
+  ["goal guidance", () => screen.getByText(/^Protein recommendations are typically/)],
   ["Recommended goal", () => screen.getByText(/^Recommended goal:/)],
   ["Y-axis top", () => screen.getByLabelText(/^Y-axis top/)],
   ["Y-axis bottom", () => screen.getByLabelText(/^Y-axis bottom/)],
@@ -121,7 +119,7 @@ describe("MetricOverrideForm", () => {
   });
 
   it("lays out the fields in OVERRIDE_FORM_ORDER", () => {
-    renderForm();
+    renderForm(protein);
     expectFormOrder(OVERRIDE_FORM_ORDER);
   });
 
@@ -136,7 +134,7 @@ describe("MetricOverrideForm", () => {
   });
 
   it("describes the Goal field with the recommended goal", () => {
-    renderForm();
+    renderForm(protein);
     const recommended = screen.getByText(/^Recommended goal:/);
     const goal = screen.getByLabelText("Goal");
     expect(goal).toHaveAttribute("aria-describedby", recommended.id);
@@ -187,10 +185,15 @@ describe("MetricOverrideForm", () => {
         /^As an Endurance athlete, your Lean Mass target should be tailored/,
       ),
     ).toBeInTheDocument();
-    // The pre-DGT-48 generic placeholder must be gone.
+    expect(screen.queryByText(/^Recommended goal:/)).toBeNull();
+  });
+
+  it("shows Sleep Efficiency's own guidance and no recommended goal", () => {
+    renderForm(sleepEfficiency);
     expect(
-      screen.queryByText(/goal value determination will be shown here/i),
-    ).toBeNull();
+      screen.getByText(/^Your Sleep Efficiency target should be tailored/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Recommended goal:/)).toBeNull();
   });
 
   it("passes the profile's competition term into the Availability recommended-goal copy", () => {

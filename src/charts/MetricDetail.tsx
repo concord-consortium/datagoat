@@ -22,7 +22,7 @@ import { useMetricOverrides } from "../contexts/MetricOverridesContext";
 import { customAsMetricDefinition } from "../metrics/customMetricDefinition";
 import { formatSchedule, resolveSchedule } from "../types/metricSchedule";
 import { DEFAULT_PROFILE_KEY } from "../data/profileVariants";
-import { resolveGoalText } from "../data/metricGoals";
+import { goalGuidanceText, resolveGoalText } from "../data/metricGoals";
 import { getCompTermPlural } from "../data/competitionTerms";
 import { HYDRATION_HEXES } from "../data/hydrationColors";
 import { useUser } from "../contexts/UserContext";
@@ -55,12 +55,12 @@ interface MetricDetailProps {
 
 // Hydration bracket labels (verbatim port of the prototype's label runs
 // around HTML lines 6724-6739). Renders only on the Hydration MetricDetail
-// under "Estimated Range". The hex palette lives at
+// under "What Is Your Goal?". The hex palette lives at
 // data/hydrationColors.ts so MetricInputRow can share it.
 
 // Single-metric deep-dive view. Reuses <MetricChart> (the placeholder from
 // Step 14). Adds metric info (Definition / Category / Who Collects It / How
-// Collected / Estimated Range / When Collected / References), a Learn-more
+// Collected / What Is Your Goal / When Collected / References), a Learn-more
 // link, a per-profile goal line, and the visually-hidden data table.
 //
 // Unknown :metricId falls back via <Navigate replace /> to the parent log.
@@ -168,7 +168,7 @@ export function MetricDetail({ type }: MetricDetailProps) {
     ? `${metric.name} ${rangeDescriptionPhrase(range)}. ${describeGoalAttainment(config, series, goalLine)}`
     : composeDescription(metric, range, goalLine, average);
 
-  // Goal-line text under Estimated Range. Prototype renders only when
+  // Goal-line text under What Is Your Goal. Prototype renders only when
   // gender + athleteType are known; React port defers to the profile
   // when loaded, falls back to DEFAULT_PROFILE_KEY otherwise so the
   // sentence still reads (with the fallback profile's mapping).
@@ -178,6 +178,11 @@ export function MetricDetail({ type }: MetricDetailProps) {
     ? `${capitalizeGender(profile.gender)} ${capitalizeAthleteType(profile.athleteType)}`
     : "[Gender] [Athlete Type]";
   const article = /^[aeiou]/i.test(profileLabel) ? "an" : "a";
+  const guidance = goalGuidanceText(
+    metric.id,
+    profile ? capitalizeAthleteType(profile.athleteType) : "[Athlete Type]",
+    metric.name,
+  );
 
   return (
     <div className={css.detailScreen}>
@@ -257,35 +262,22 @@ export function MetricDetail({ type }: MetricDetailProps) {
         )}
       </InfoSection>
 
-      {/* Gated on the same three things the body can hold - range value,
-          hydration scale, goal line - so the heading never stands over an
-          empty section. A hideEstimatedRange metric has only the goal line
-          left, and goal text comes from metricGoals rather than the registry:
-          resolveGoalText returns null for any id in neither goal map, which
-          is every performance metric by design. */}
-      <If
-        condition={
-          !metric.hideEstimatedRange || metric.id === "hydration" || !!goalText
-        }
-      >
-        <InfoSection heading="Estimated Range" tourTarget="info-range-estimate">
-          <If condition={!metric.hideEstimatedRange}>
-            {metric.estimatedRange ??
-              (metric.min !== undefined && metric.max !== undefined
-                ? `${metric.min}–${metric.max}${metric.unit ? ` ${metric.unit}` : ""}`
-                : metric.unit || "—")}
-          </If>
-          <If condition={metric.id === "hydration"}>
-            <HydrationColorScale />
-          </If>
-          <If condition={!!goalText}>
-            <p className={css.goalLine}>
-              <GoalDot />
-              As {article} {profileLabel} athlete, your goal is {goalText}.
-            </p>
-          </If>
-        </InfoSection>
+      <If condition={!!metric.estimatedRange}>
+        <InfoSection heading="Estimated Range">{metric.estimatedRange}</InfoSection>
       </If>
+
+      <InfoSection heading="What Is Your Goal?" tourTarget="info-goal">
+        <p>{guidance}</p>
+        <If condition={metric.id === "hydration"}>
+          <HydrationColorScale />
+        </If>
+        <If condition={!!goalText}>
+          <p className={css.goalLine}>
+            <GoalDot />
+            As {article} {profileLabel} athlete, your goal is {goalText}.
+          </p>
+        </If>
+      </InfoSection>
 
       {/* The "How Often" tour step highlights the athlete's own Schedule
           when it shows, and this section otherwise. */}

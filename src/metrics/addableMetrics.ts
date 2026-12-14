@@ -64,7 +64,6 @@ export const ADDABLE_HEALTH: MetricDefinition[] = [
       "Wearable health monitor (e.g., Oura Ring, Whoop Band, Apple Watch).",
     description: "Changes in time intervals between consecutive heartbeats.",
     inputType: "numeric",
-    estimatedRange: "20–200 ms",
     whenCollected: "Daily",
     schedule: { period: "daily" },
   },
@@ -80,7 +79,6 @@ export const ADDABLE_HEALTH: MetricDefinition[] = [
     max: 10,
     inputType: "ordinal",
     levels: ordinalRange(0, 10),
-    estimatedRange: "0–10",
     whenCollected: "Daily",
     schedule: { period: "daily" },
   },
@@ -103,7 +101,6 @@ export const ADDABLE_HEALTH: MetricDefinition[] = [
     inputType: "ordinal",
     levels: EXERTION_LEVELS,
     scaleDisplay: "dropdown",
-    estimatedRange: "0–10",
     whenCollected: "Daily",
     schedule: { period: "daily" },
   },
@@ -125,7 +122,6 @@ export const ADDABLE_HEALTH: MetricDefinition[] = [
     inputType: "ordinal",
     levels: FATIGUE_LEVELS,
     scaleDisplay: "dropdown",
-    estimatedRange: "0–10",
     whenCollected: "Daily",
     schedule: { period: "daily" },
   },
@@ -144,7 +140,6 @@ export const ADDABLE_HEALTH: MetricDefinition[] = [
     max: 10,
     inputType: "ordinal",
     levels: ordinalRange(1, 10),
-    estimatedRange: "1–10",
     whenCollected: "Daily",
     schedule: { period: "daily" },
   },
@@ -161,7 +156,6 @@ export const ADDABLE_HEALTH: MetricDefinition[] = [
     max: 5,
     inputType: "ordinal",
     levels: ordinalRange(1, 5),
-    estimatedRange: "1–5",
     whenCollected: "Daily",
     schedule: { period: "daily" },
   },
@@ -257,7 +251,6 @@ export const ADDABLE_PERFORMANCE: MetricDefinition[] = [
       "Field test of cardiorespiratory endurance: time to run one mile (1.6 km).",
     inputType: "numeric",
     timePrecision: "s",
-    estimatedRange: "4–15 min",
     whenCollected: "Quarterly",
     // Quarterly == 4x per year.
     schedule: { period: "yearly", count: 4 },
@@ -273,7 +266,6 @@ export const ADDABLE_PERFORMANCE: MetricDefinition[] = [
       "Athlete's ability to accelerate and how quickly they perform a 10-meter sprint.",
     inputType: "numeric",
     timePrecision: "s",
-    estimatedRange: "1–3 sec",
     whenCollected: "Quarterly",
     // Quarterly == 4x per year.
     schedule: { period: "yearly", count: 4 },
@@ -290,7 +282,6 @@ export const ADDABLE_PERFORMANCE: MetricDefinition[] = [
       "Sprint test of short-distance speed and acceleration: 40 yards (36.6 m) from a stationary start.",
     inputType: "numeric",
     timePrecision: "s",
-    estimatedRange: "4.2–10 sec",
     whenCollected: "Quarterly",
     // Quarterly == 4x per year.
     schedule: { period: "yearly", count: 4 },
@@ -315,7 +306,6 @@ export const ADDABLE_PERFORMANCE: MetricDefinition[] = [
     description:
       "Maximal test involving continuous running between two lines 20 m apart in time to recorded beeps.",
     inputType: "numeric",
-    estimatedRange: "1–21 levels",
     whenCollected: "Quarterly",
     // Quarterly == 4x per year.
     schedule: { period: "yearly", count: 4 },
@@ -400,7 +390,6 @@ export const ADDABLE_PERFORMANCE: MetricDefinition[] = [
     description:
       "Field test of lower-body explosive power: jump forward from a stationary standing position.",
     inputType: "numeric",
-    estimatedRange: "100–350 cm",
     whenCollected: "Quarterly",
     // Quarterly == 4x per year.
     schedule: { period: "yearly", count: 4 },
@@ -425,7 +414,6 @@ export const ADDABLE_PERFORMANCE: MetricDefinition[] = [
     description:
       "Assessment of lower-body explosive power: how high an athlete jumps vertically from a standing position.",
     inputType: "numeric",
-    estimatedRange: "1–50 in",
     whenCollected: "Quarterly",
     // Quarterly == 4x per year.
     schedule: { period: "yearly", count: 4 },

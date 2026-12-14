@@ -167,10 +167,12 @@ export function MetricDetail({ type }: MetricDetailProps) {
 
   const description = dataLoading
     ? `${metric.name} chart is loading.`
-    : config.chartType === "donut"
-    ? `${metric.name} ${rangeDescriptionPhrase(range)}. ${describeGoalAttainment(config, series, goalLine, gameLabel)}`
-    : config.isYesNo
-    ? `${metric.name} ${rangeDescriptionPhrase(range)}. ${describeYesNo(config, series, gameLabel)}`
+    : config.chartType === "donut" || config.isYesNo
+    ? `${metric.name} ${rangeDescriptionPhrase(range)}. ${
+        config.chartType === "donut"
+          ? describeGoalAttainment(config, series, goalLine, gameLabel)
+          : describeYesNo(config, series, gameLabel)
+      }`
     : composeDescription(metric, range, goalLine, average, series, gameLabel);
 
   // Goal-line text under Estimated Range. Prototype renders only when

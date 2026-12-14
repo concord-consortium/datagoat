@@ -139,16 +139,12 @@ export function DashboardChartCard({
   // average context that the visual chart conveys.
   const description = loading
     ? `${metric.name} chart is loading.`
-    : chartKind === "donut"
+    : chartKind === "donut" || config.isYesNo
     ? [
         `${metric.name} ${rangeDescriptionPhrase(range)}.`,
-        describeGoalAttainment(config, series, goalLine, gameLabel),
-        `Trend: ${trend.summary}.`,
-      ].join(" ")
-    : config.isYesNo
-    ? [
-        `${metric.name} ${rangeDescriptionPhrase(range)}.`,
-        describeYesNo(config, series, gameLabel),
+        chartKind === "donut"
+          ? describeGoalAttainment(config, series, goalLine, gameLabel)
+          : describeYesNo(config, series, gameLabel),
         `Trend: ${trend.summary}.`,
       ].join(" ")
     : [

@@ -113,6 +113,7 @@ export function CodapButton() {
           href={buildCodapWrappedUrl(demoMode)}
           target="_blank"
           rel="noopener noreferrer"
+          data-tour="dash-codap"
         >
           {inner}
         </a>
@@ -121,6 +122,7 @@ export function CodapButton() {
           type="button"
           className={css.codapBtn}
           onClick={() => setModalOpen(true)}
+          data-tour="dash-codap"
         >
           {inner}
         </button>

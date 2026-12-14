@@ -3,11 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProfileLoadState, UserProfile } from "../types/profile";
 import {
   clearClosed,
-  coachCardKey,
+  clearPausedTour,
   decideFirstVisit,
+  getPausedTour,
   isClosed,
   isFirstVisitProfile,
   markClosed,
+  markTourPaused,
 } from "./coachSession";
 
 function loaded(partial: Partial<UserProfile>): Extract<ProfileLoadState, { status: "loaded" }> {
@@ -105,20 +107,41 @@ describe("closed records", () => {
     expect(isClosed("u2", "dashboard")).toBe(false);
   });
 
-  it("keeps Metric Info records per metric", () => {
-    const hydration = coachCardKey("metricInfo", "hydration");
-    const sleep = coachCardKey("metricInfo", "sleepTime");
-    expect(hydration).toBe("metricInfo:hydration");
-    markClosed("u1", hydration);
-    expect(isClosed("u1", hydration)).toBe(true);
-    expect(isClosed("u1", sleep)).toBe(false);
-  });
-
   it("treats an unreadable stored value as no records", () => {
     sessionStorage.setItem("datagoat:coach:u1:closed", "not json");
     expect(isClosed("u1", "dashboard")).toBe(false);
     markClosed("u1", "dashboard");
     expect(isClosed("u1", "dashboard")).toBe(true);
+  });
+});
+
+describe("paused tours", () => {
+  it("records, reads and clears a paused step by its target id", () => {
+    expect(getPausedTour("u1", "dashboard")).toBeNull();
+    markTourPaused("u1", "dashboard", "dash-chart");
+    expect(getPausedTour("u1", "dashboard")).toBe("dash-chart");
+    markTourPaused("u1", "dashboard", "dash-range");
+    expect(getPausedTour("u1", "dashboard")).toBe("dash-range");
+    clearPausedTour("u1", "dashboard");
+    expect(getPausedTour("u1", "dashboard")).toBeNull();
+  });
+
+  it("keeps separate records for each uid and each card", () => {
+    markTourPaused("u1", "dashboard", "dash-chart");
+    expect(getPausedTour("u1", "trackedMetricsSetup")).toBeNull();
+    expect(getPausedTour("u2", "dashboard")).toBeNull();
+    markTourPaused("u1", "trackedMetricsSetup", "setup-add-metric");
+    clearPausedTour("u1", "dashboard");
+    expect(getPausedTour("u1", "trackedMetricsSetup")).toBe("setup-add-metric");
+  });
+
+  it("treats an unreadable stored value as no records", () => {
+    sessionStorage.setItem("datagoat:coach:u1:pausedTours", "[1,2]");
+    expect(getPausedTour("u1", "dashboard")).toBeNull();
+    sessionStorage.setItem("datagoat:coach:u1:pausedTours", "not json");
+    expect(getPausedTour("u1", "dashboard")).toBeNull();
+    markTourPaused("u1", "dashboard", "dash-chart");
+    expect(getPausedTour("u1", "dashboard")).toBe("dash-chart");
   });
 });
 
@@ -144,6 +167,14 @@ describe("when sessionStorage throws", () => {
     expect(isClosed("mem2", "dashboard")).toBe(true);
     clearClosed("mem2", "dashboard");
     expect(isClosed("mem2", "dashboard")).toBe(false);
+  });
+
+  it("keeps paused tours in memory", () => {
+    breakStorage();
+    markTourPaused("mem5", "dashboard", "dash-chart");
+    expect(getPausedTour("mem5", "dashboard")).toBe("dash-chart");
+    clearPausedTour("mem5", "dashboard");
+    expect(getPausedTour("mem5", "dashboard")).toBeNull();
   });
 
   it("keeps a value in memory when only writing fails", () => {

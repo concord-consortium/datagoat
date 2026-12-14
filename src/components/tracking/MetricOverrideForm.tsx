@@ -65,6 +65,8 @@ interface OverrideFieldProps {
   // IDs of the text that describes the field, linked to the input with
   // aria-describedby.
   describedBy?: string;
+  // The field's data-tour id, for the guided tours (see onboarding/tourSteps).
+  tourTarget?: string;
 }
 
 // One labelled editable field for the override form. Time metrics render
@@ -82,11 +84,12 @@ function OverrideField({
   secondsDecimals,
   onErrorChange,
   describedBy,
+  tourTarget,
 }: OverrideFieldProps) {
   if (isTime) {
     const labelId = `${id}-label`;
     return (
-      <div className={fields.fieldWrap}>
+      <div className={fields.fieldWrap} data-tour={tourTarget}>
         <label className={fields.fieldLabel} id={labelId}>
           {label}
         </label>
@@ -115,6 +118,7 @@ function OverrideField({
       placeholder={placeholderValue !== undefined ? String(placeholderValue) : undefined}
       describedBy={describedBy}
       onChange={(e) => onChange(e.target.value)}
+      tourTarget={tourTarget}
     />
   );
 }
@@ -358,6 +362,7 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
           label="Name"
           value={metric.name}
           locked
+          tourTarget="form-name"
         />
         {/* Goal sits right after Name so the athlete sees it's theirs to
             set. The guidance that explains the goal is above the y-axis
@@ -372,6 +377,7 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
           secondsDecimals={base.avgDecimals ?? 2}
           onErrorChange={(hasError) => setTimeFieldError("mo-goal", hasError)}
           describedBy={goalText !== null ? recommendedGoalId : undefined}
+          tourTarget="form-goal"
         />
         <If condition={allowsHero}>
           <TextField
@@ -397,6 +403,7 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
           label="Unit"
           value={metric.displayUnit ?? metric.unit}
           locked
+          tourTarget="form-unit"
         />
 
         <ScheduleField
@@ -420,7 +427,7 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
           </p>
         </If>
 
-        <div className={css.row}>
+        <div className={css.row} data-tour="form-yaxis">
           <OverrideField
             metric={metric}
             isTime={isTime}
@@ -466,7 +473,7 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
 
         {error && <p className={css.error}>{error}</p>}
 
-        <div className={css.actions}>
+        <div className={css.actions} data-tour="form-actions">
           <button
             type="button"
             className={css.secondary}

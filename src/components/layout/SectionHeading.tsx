@@ -102,6 +102,7 @@ export function SectionHeading({
             aria-label="Home"
             onClick={closeMenu}
             data-skip-link-exclude
+            data-tour="nav-home"
           >
             <HomeIcon />
           </Link>
@@ -114,6 +115,7 @@ export function SectionHeading({
         aria-expanded={menuOpen}
         onClick={() => setMenuOpen(!menuOpen)}
         data-skip-link-exclude
+        data-tour="nav-menu"
       >
         <HamburgerIcon />
       </button>

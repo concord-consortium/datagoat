@@ -832,6 +832,7 @@ function CustomMetricFormBody({ editing }: BodyProps) {
           value={draft.name}
           maxLength={NAME_MAX}
           onChange={(e) => update("name", e.target.value)}
+          tourTarget="form-name"
         />
 
         <If condition={isDuplicateName}>
@@ -861,6 +862,7 @@ function CustomMetricFormBody({ editing }: BodyProps) {
           value={draft.goalRaw}
           disabled={goalDisabled}
           onChange={(e) => update("goalRaw", e.target.value)}
+          tourTarget="form-goal"
         />
 
         <If condition={draft.topLevel === "numeric"}>
@@ -887,6 +889,7 @@ function CustomMetricFormBody({ editing }: BodyProps) {
           value={draft.unit}
           disabled={unitDisabled}
           onChange={(e) => update("unit", e.target.value)}
+          tourTarget="form-unit"
         />
 
         <ScheduleField
@@ -899,7 +902,10 @@ function CustomMetricFormBody({ editing }: BodyProps) {
           }}
         />
 
-        <div className={clsx(css.categoryField, editing && css.categoryLocked)}>
+        <div
+          className={clsx(css.categoryField, editing && css.categoryLocked)}
+          data-tour="form-category"
+        >
           <fieldset
             className={css.typeChooser}
             aria-describedby="cm-category-hint"
@@ -936,7 +942,7 @@ function CustomMetricFormBody({ editing }: BodyProps) {
           </p>
         </div>
 
-        <fieldset className={css.typeChooser}>
+        <fieldset className={css.typeChooser} data-tour="form-type">
           <legend className={clsx(fields.fieldLabel, css.typeChooserLegend)}>Type</legend>
           <label className={css.typeOption}>
             <input
@@ -974,7 +980,7 @@ function CustomMetricFormBody({ editing }: BodyProps) {
         </fieldset>
 
         <If condition={draft.topLevel === "numeric"}>
-          <fieldset className={css.typeChooser}>
+          <fieldset className={css.typeChooser} data-tour="form-format">
             <legend className={clsx(fields.fieldLabel, css.typeChooserLegend)}>Format</legend>
             <label className={css.typeOption}>
               <input
@@ -1002,7 +1008,7 @@ function CustomMetricFormBody({ editing }: BodyProps) {
         </If>
 
         <If condition={isTime}>
-          <div className={css.row}>
+          <div className={css.row} data-tour="form-time-row">
             <SelectField
               id="cm-time-unit"
               label="Unit"
@@ -1040,7 +1046,7 @@ function CustomMetricFormBody({ editing }: BodyProps) {
         </If>
 
         <If condition={draft.topLevel === "categorical"}>
-          <div className={css.levelsBlock}>
+          <div className={css.levelsBlock} data-tour="form-levels">
             <label className={fields.fieldLabel}>Scale levels</label>
             <CustomMetricLevelsEditor
               levels={effectiveLevels}
@@ -1050,6 +1056,7 @@ function CustomMetricFormBody({ editing }: BodyProps) {
           <SelectField
             id="cm-scale-display"
             label="Display style"
+            tourTarget="form-display-style"
             hint="Cards show colored buttons; Dropdown lists the levels in a menu."
             options={[
               { value: "cards", label: "Cards" },
@@ -1062,7 +1069,7 @@ function CustomMetricFormBody({ editing }: BodyProps) {
           />
         </If>
 
-        <div className={css.row}>
+        <div className={css.row} data-tour="form-yaxis">
           <TextField
             id="cm-ytop"
             label="Y-axis top"
@@ -1091,6 +1098,7 @@ function CustomMetricFormBody({ editing }: BodyProps) {
           value={draft.avgDecimals}
           disabled={decimalsDisabled}
           onChange={(e) => update("avgDecimals", e.target.value)}
+          tourTarget="form-decimals"
         />
 
         <TextField
@@ -1100,6 +1108,7 @@ function CustomMetricFormBody({ editing }: BodyProps) {
           inputMode="url"
           value={draft.referenceUrl}
           onChange={(e) => update("referenceUrl", e.target.value)}
+          tourTarget="form-reference"
         />
 
         <ChartTypeField
@@ -1114,12 +1123,17 @@ function CustomMetricFormBody({ editing }: BodyProps) {
 
         {error && <p className={css.error}>{error}</p>}
 
-        <div className={css.actions}>
+        <div className={css.actions} data-tour="form-actions">
           <button type="button" className={css.secondary} onClick={() => navigate("/setup/tracking")}>
             Cancel
           </button>
           {editing && (
-            <button type="button" className={css.danger} onClick={handleDelete}>
+            <button
+              type="button"
+              className={css.danger}
+              onClick={handleDelete}
+              data-tour="form-delete"
+            >
               Delete
             </button>
           )}

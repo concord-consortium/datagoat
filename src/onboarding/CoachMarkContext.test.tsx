@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
+import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Link, MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import type { ProfileLoadState, UserProfile } from "../types/profile";
 
 const ctx = vi.hoisted(() => ({
@@ -20,6 +21,7 @@ import { AppHeader } from "../components/layout/AppHeader";
 import { CoachCard } from "./CoachCard";
 import { CoachMarkProvider } from "./CoachMarkContext";
 import { isClosed } from "./coachSession";
+import { SCREEN_TEXT } from "./coachCardContent";
 
 const COMPLETE: ProfileLoadState = {
   status: "loaded",
@@ -45,8 +47,19 @@ function Nav() {
       <Link to="/dashboard">to dashboard</Link>
       <Link to="/log">to log</Link>
       <Link to="/about">to about</Link>
+      <Link to="/once/a">to once a</Link>
+      <Link to="/once/b">to once b</Link>
     </nav>
   );
+}
+
+// A screen whose card opens on its own only once. Like Metric Info, the
+// same card stays mounted across /once/a and /once/b unless it has a key.
+type OnceScreen = "metricInfo" | "editMetric" | "addMetric";
+let onceScreen: OnceScreen = "metricInfo";
+function OnceScreen() {
+  const { pathname } = useLocation();
+  return <><CoachCard key={pathname} screen={onceScreen} /><Nav /></>;
 }
 
 function tree() {
@@ -57,6 +70,7 @@ function tree() {
           <Route path="/dashboard" element={<><CoachCard screen="dashboard" /><Nav /></>} />
           <Route path="/log" element={<><CoachCard screen="log" /><Nav /></>} />
           <Route path="/about" element={<Nav />} />
+          <Route path="/once/:id" element={<OnceScreen />} />
         </Route>
       </Routes>
     </MemoryRouter>
@@ -72,6 +86,7 @@ const go = (name: string) => userEvent.click(screen.getByRole("link", { name }))
 beforeEach(() => {
   sessionStorage.clear();
   ctx.loadState = { status: "missing" };
+  onceScreen = "metricInfo";
 });
 
 describe("CoachMarkProvider", () => {
@@ -201,6 +216,59 @@ describe("CoachMarkProvider", () => {
       await go("to dashboard");
       expect(dashboardCard()).toBeNull();
       expect(logo().getAttribute("aria-expanded")).toBe("false");
+    });
+
+    describe.each<OnceScreen>(["metricInfo", "editMetric", "addMetric"])("%s card", (name) => {
+      const onceCard = () => screen.queryByRole("region", { name: SCREEN_TEXT[name].heading });
+      beforeEach(() => {
+        onceScreen = name;
+      });
+
+      it("opens on its own only on the first screen, even when not closed", async () => {
+        render(tree());
+        await go("to once a");
+        expect(onceCard()).not.toBeNull();
+        await go("to dashboard");
+        await go("to once b");
+        expect(onceCard()).toBeNull();
+        await userEvent.click(logo());
+        expect(onceCard()).not.toBeNull();
+      });
+
+      it("doesn't open on its own again after the logo reopened it", async () => {
+        render(tree());
+        await go("to once a");
+        await userEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));
+        await userEvent.click(logo());
+        expect(onceCard()).not.toBeNull();
+        await go("to once b");
+        expect(onceCard()).toBeNull();
+      });
+    });
+
+    it("opens a show-once card on its own in React's development double mount", async () => {
+      onceScreen = "metricInfo";
+      render(<StrictMode>{tree()}</StrictMode>);
+      await go("to once a");
+      expect(
+        screen.queryByRole("region", { name: SCREEN_TEXT.metricInfo.heading }),
+      ).not.toBeNull();
+    });
+
+    it("records a show-once card as closed when it opens after the first-visit answer arrives", async () => {
+      // Only the local copy so far, so the answer waits for the server.
+      ctx.loadState = { status: "missing", fromCache: true };
+      const { rerender } = render(tree());
+      await go("to once a");
+      const infoCard = () =>
+        screen.queryByRole("region", { name: SCREEN_TEXT.metricInfo.heading });
+      expect(infoCard()).toBeNull();
+      ctx.loadState = { status: "missing" };
+      rerender(tree());
+      expect(infoCard()).not.toBeNull();
+      await go("to dashboard");
+      await go("to once b");
+      expect(infoCard()).toBeNull();
     });
 
     it("reopens a card on a first visit after it was closed and then reopened", async () => {

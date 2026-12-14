@@ -37,6 +37,8 @@ export interface MetricChartProps {
   // Leave out the "Show data" button and the data table (for sample
   // data, which isn't worth reading as a table).
   hideDataTable?: boolean;
+  // The plot's data-tour id, for the guided tours (see onboarding/tourSteps).
+  tourTarget?: string;
 }
 
 const DEFAULT_WIDTH = 320;
@@ -59,6 +61,7 @@ export function MetricChart({
   linkLabel,
   config,
   hideDataTable = false,
+  tourTarget,
 }: MetricChartProps) {
   const titleId = useId();
   const descId = useId();
@@ -70,6 +73,7 @@ export function MetricChart({
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="xMidYMid meet"
       role="img"
+      data-tour={tourTarget}
       aria-labelledby={titleId}
       aria-describedby={descId}
     >

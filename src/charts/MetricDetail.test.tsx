@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, type RenderOptions } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { countTourTarget, tourTargetIds } from "../test/tourTargets";
 import {
   Link,
   MemoryRouter,
@@ -136,6 +137,7 @@ import { MetricDetail } from "./MetricDetail";
 import { setMetricOverrides } from "./metricChartConfig";
 import { OpenCoachCards } from "../test/coachCards";
 import { CoachMarkProvider } from "../onboarding/CoachMarkContext";
+import { CoachLogoButton } from "../onboarding/CoachLogoButton";
 import { buildCodapWrappedUrl } from "../codap/codapUrl";
 
 function customDef(
@@ -464,7 +466,7 @@ describe("MetricDetail - Category", () => {
 });
 
 describe("MetricDetail coach card", () => {
-  it("shows the card again on the next metric after it was closed on one", async () => {
+  it("opens the card on its own on the first metric only, on a first visit", async () => {
     sessionStorage.clear();
     const savedLoadState = userMock.loadState;
     // Tracking setup unfinished, so this session is a first visit.
@@ -495,12 +497,47 @@ describe("MetricDetail coach card", () => {
       );
       const card = () => screen.queryByRole("region", { name: "About This Metric" });
       expect(card()).not.toBeNull();
-      await userEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));
-      expect(card()).toBeNull();
+      // Not closed, but it still doesn't open on its own on the next metric.
       await userEvent.click(screen.getByRole("link", { name: "next metric" }));
-      expect(card()).not.toBeNull();
+      expect(card()).toBeNull();
     } finally {
       userMock.loadState = savedLoadState;
+      sessionStorage.clear();
+    }
+  });
+
+  it("closes a card a returning athlete opened when they move to another metric", async () => {
+    sessionStorage.clear();
+    try {
+      render(
+        <MemoryRouter initialEntries={["/health/leanMass"]}>
+          <CoachMarkProvider>
+            <CoachLogoButton imgClassName="" />
+            <Routes>
+              <Route
+                path="/health/:metricId"
+                element={
+                  <>
+                    <MetricDetail type="health" />
+                    <Link to="/health/hydration">next metric</Link>
+                  </>
+                }
+              />
+            </Routes>
+          </CoachMarkProvider>
+        </MemoryRouter>,
+      );
+      const card = () => screen.queryByRole("region", { name: "About This Metric" });
+      expect(card()).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Tips for this screen" }));
+      expect(card()).not.toBeNull();
+      await userEvent.click(screen.getByRole("link", { name: "next metric" }));
+      expect(card()).toBeNull();
+      // The new card registered, so the logo is still a button.
+      expect(
+        screen.getByRole("button", { name: "Tips for this screen" }).getAttribute("aria-expanded"),
+      ).toBe("false");
+    } finally {
       sessionStorage.clear();
     }
   });
@@ -508,5 +545,57 @@ describe("MetricDetail coach card", () => {
   it("renders the Metric Info card", () => {
     renderAt("/health/leanMass", "health", { wrapper: OpenCoachCards });
     expect(screen.getByRole("region", { name: "About This Metric" })).toBeTruthy();
+  });
+});
+
+describe("MetricDetail guided-tour hooks", () => {
+  it("marks the chart, the range picker and each section shown", () => {
+    // leanMass has When Collected prose and Questions to Explore.
+    renderAt("/health/leanMass", "health");
+    expect(tourTargetIds()).toEqual(
+      expect.arrayContaining([
+        "info-chart",
+        "info-range",
+        "info-definition",
+        "info-category",
+        "info-who",
+        "info-how",
+        "info-schedule",
+        "info-questions",
+      ]),
+    );
+    // A section's hook covers its heading and its content.
+    const questions = document.querySelector('[data-tour="info-questions"]')!;
+    expect(questions).toContainElement(screen.getByText("Questions to Explore"));
+    expect(questions).toContainElement(screen.getByRole("link", { name: /codap/i }));
+  });
+
+  it("puts the How Often hook on the athlete's Schedule when it shows", () => {
+    // leanMass has When Collected prose. With a schedule override, the
+    // Schedule section shows too, and the hook moves to it.
+    metricOverridesMock.getOverride.mockReturnValue({
+      schedule: { period: "irregular" },
+    });
+    renderAt("/health/leanMass", "health");
+    expect(countTourTarget("info-schedule")).toBe(1);
+    expect(document.querySelector('[data-tour="info-schedule"]')).toContainElement(
+      screen.getByText("Schedule"),
+    );
+  });
+
+  it("puts the How Often hook on When Collected when there is no Schedule", () => {
+    metricOverridesMock.getOverride.mockReturnValue(undefined);
+    renderAt("/health/leanMass", "health");
+    expect(countTourTarget("info-schedule")).toBe(1);
+    expect(document.querySelector('[data-tour="info-schedule"]')).toContainElement(
+      screen.getByText("When / How Many Times Collected"),
+    );
+  });
+
+  it("has no hooks for sections a metric doesn't show", () => {
+    customMetricsMock.metrics = [customDef("c_w", "Stretch Time", "health")];
+    customMetricsMock.loading = false;
+    renderAt("/health/c_w", "health");
+    expect(tourTargetIds()).not.toContain("info-questions");
   });
 });

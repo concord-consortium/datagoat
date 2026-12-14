@@ -120,6 +120,10 @@
      wordmark. */
   --font-body:    'Barlow', system-ui, -apple-system, sans-serif;
   --font-display: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
+
+  /* Fonts for the guided tour's cards (coachmarks DataGOAT theme). */
+  --coachmarks-font-body: var(--font-body);
+  --coachmarks-font-display: var(--font-display);
 }
 
 *,

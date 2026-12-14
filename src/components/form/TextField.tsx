@@ -43,6 +43,9 @@ export interface TextFieldProps {
   // readers still announce it and it stays in the tab order), with a
   // lock icon on the input's left edge. Wins over `disabled`.
   locked?: boolean;
+  // The field's data-tour id (on its wrapper: label, control and messages),
+  // for the guided tours (see onboarding/tourSteps).
+  tourTarget?: string;
 }
 
 // Wraps the prototype's <div class="field-wrap"> markup pattern. Consumes the
@@ -84,6 +87,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
       defaultValue,
       disabled,
       locked,
+      tourTarget,
     }: TextFieldProps,
     ref: Ref<HTMLInputElement>,
   ) {
@@ -137,7 +141,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
     );
 
     return (
-      <div className={fields.fieldWrap}>
+      <div className={fields.fieldWrap} data-tour={tourTarget}>
         <label className={labelCls} htmlFor={inputId}>
           {label}
           {required && (

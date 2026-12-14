@@ -13,11 +13,12 @@ import {
   isPaired,
   lookupGoalLine,
   periodWindowValues,
+  trendSeries,
   withGameValues,
   type BuildSeriesArgs,
   type SeriesPoint,
 } from "../../charts/chartSeries";
-import { getMetricChartConfig } from "../../charts/metricChartConfig";
+import { getMetricChartConfig, isYesAnswer, yesNoWords } from "../../charts/metricChartConfig";
 import { generateDemoSeries } from "../../charts/useChartSeries";
 import { getCompTermPlural } from "../../data/competitionTerms";
 import { gameMetricId, isRelatedMetric } from "../../metrics/metricAccessor";
@@ -61,7 +62,7 @@ const SPAN_PHRASE: Record<SchedulePeriod, string> = {
 
 // A Yes/No metric on a slower schedule shows its latest answers, since a
 // period's average of Yes and No is not an answer.
-function showsLatestAnswers(id: string, period: SchedulePeriod): boolean {
+export function showsLatestAnswers(id: string, period: SchedulePeriod): boolean {
   return !!getMetricChartConfig(id).isYesNo && period !== "daily";
 }
 
@@ -126,35 +127,51 @@ function QuickViewCard({
   };
   const percent = isDonut ? percentOf(item.loggedValues) : undefined;
   const gamePercent = isDonut && item.gameLoggedValues ? percentOf(item.gameLoggedValues) : undefined;
+  // Yes/No bars show the share of Yes: an average of answers is neither answer.
+  const yesNoBars = !!config.isYesNo && !isDonut;
+  const yesShare = (values: Array<{ value: number | null }>) => {
+    const answers = values.map((d) => d.value).filter((v): v is number => v !== null);
+    return answers.length === 0 ? undefined : Math.round((answers.filter(isYesAnswer).length / answers.length) * 100);
+  };
+  const practiceValue = isDonut ? percent : yesNoBars ? yesShare(item.series) : average;
+  const gameValue = !paired
+    ? undefined
+    : isDonut ? gamePercent : yesNoBars ? yesShare(gameSeries(item.series)) : gameAverage;
   const show = (v: number | undefined) =>
-    v === undefined ? "—" : isDonut ? `${v}%` : formatMetricValue(item.id, v);
-  const practiceText = show(isDonut ? percent : average);
+    v === undefined ? "—" : isDonut || yesNoBars ? `${v}%` : formatMetricValue(item.id, v);
+  const practiceText = show(practiceValue);
   // A pair shows a pill per side; the game pill is marked by the game term's initial.
   const valuePills = paired ? (
     <span className={css.qvPills} aria-hidden="true">
       <span className={css.qvVal}>P {practiceText}</span>
       <span className={clsx(css.qvVal, css.qvValGame)}>
-        {gameLabel.charAt(0)} {show(isDonut ? gamePercent : gameAverage)}
+        {gameLabel.charAt(0)} {show(gameValue)}
       </span>
     </span>
   ) : (
     <span className={css.qvVal} aria-hidden="true">{practiceText}</span>
   );
-  const trend = describeTrend(item.series, config, latestAnswers ? "over the latest answers" : SPAN_PHRASE[item.period]);
-  const pairedParts = isDonut
+  const trend = describeTrend(
+    trendSeries(item.series),
+    config,
+    latestAnswers ? "over the latest answers" : SPAN_PHRASE[item.period],
+  );
+  const lead = isDonut ? "goal met on" : yesNoBars ? `${yesNoWords(config)[0]} on` : undefined;
+  const pairedParts = lead
     ? [
-        percent !== undefined && `goal met on ${percent}% of practices`,
-        gamePercent !== undefined && `${gamePercent}% of ${getCompTermPlural(gameLabel)}`,
+        practiceValue !== undefined && `${lead} ${practiceValue}% of practices`,
+        gameValue !== undefined && `${gameValue}% of ${getCompTermPlural(gameLabel)}`,
       ]
     : [
         average !== undefined && `practice average ${practiceText}`,
         gameAverage !== undefined && `${gameLabel} average ${show(gameAverage)}`,
       ];
-  const summary = paired
-    ? `${item.name}: ${[...pairedParts.filter(Boolean), trend.summary].join(", ")}`
-    : isDonut
-      ? `${item.name}: ${percent === undefined ? "" : `goal met on ${percent}% of days, `}${trend.summary}`
-      : `${item.name}: ${average === undefined ? "" : `average ${practiceText}, `}${trend.summary}`;
+  const single = isDonut
+    ? percent !== undefined && `goal met on ${percent}% of days`
+    : yesNoBars
+      ? practiceValue !== undefined && `${lead} ${practiceValue}% of answers`
+      : average !== undefined && `average ${practiceText}`;
+  const summary = `${item.name}: ${[...(paired ? pairedParts : [single]).filter(Boolean), trend.summary].join(", ")}`;
   const Icon = item.Icon ?? CustomMetricIcon;
 
   return (

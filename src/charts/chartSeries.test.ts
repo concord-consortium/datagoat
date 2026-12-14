@@ -14,6 +14,7 @@ import {
   withGameValues,
   gameSeries,
   isPaired,
+  trendSeries,
   describePairedAverages,
   goalAttainmentLines,
   describeYesNo,
@@ -504,6 +505,12 @@ describe("paired practice and game series", () => {
     expect(isPaired(withGameValues(practice, game))).toBe(true);
     expect(isPaired(practice)).toBe(false);
     expect(isPaired([])).toBe(false);
+  });
+  it("trends on practice, or on the game side when practice has no readings", () => {
+    const paired = withGameValues(practice, game);
+    expect(trendSeries(paired)).toBe(paired);
+    const gameOnly = withGameValues(practice.map((d) => ({ ...d, value: null })), game);
+    expect(trendSeries(gameOnly)).toEqual(game);
   });
 });
 

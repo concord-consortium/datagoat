@@ -192,12 +192,37 @@ describe("QuickViewsGrid, practice and game", () => {
     expect(screen.getByText("G —")).toBeInTheDocument();
   });
 
-  it("follows practice for the trend and summarises both sides", () => {
+  it("follows practice for the trend and summarises both sides as shares of Yes", () => {
     render(<QuickViewsGrid items={[paired()]} gameLabel="Match" />);
     expect(screen.getByText(/▲ \d+%/)).toBeInTheDocument();
     expect(
-      screen.getByText(/^Availability: practice average 80%, Match average 50%, up \d+% over the last 7 days, improving$/),
+      screen.getByText(/^Availability: Yes on 80% of practices, 50% of matches, up \d+% over the last 7 days, improving$/),
     ).toBeInTheDocument();
+  });
+
+  it("follows the game side for the trend when practice has no readings", () => {
+    render(
+      <QuickViewsGrid
+        items={[paired({ series: withGameValues(series(null, null, null, null, null, null, null), series(0, 0, 0, 100, 100, 100, 100)) })]}
+      />,
+    );
+    expect(screen.getByText(/▲ \d+%/)).toBeInTheDocument();
+  });
+
+  it("summarises a numeric pair by its averages", () => {
+    render(
+      <QuickViewsGrid
+        items={[
+          paired({
+            id: "peakVelocity",
+            name: "Peak Velocity",
+            series: withGameValues(series(7, 7, 7, 7, 7, 7, 7), series(6, 6, 6, 6, 6, 6, 6)),
+          }),
+        ]}
+        gameLabel="Match"
+      />,
+    );
+    expect(screen.getByText(/^Peak Velocity: practice average 7.*, Match average 6/)).toBeInTheDocument();
   });
 
   it("shows both goal percentages and nested rings for a donut metric", () => {
@@ -291,6 +316,16 @@ describe("QuickViewsGrid, Yes/No on a slower schedule", () => {
       />,
     );
     expect(screen.getByText("Answers")).toBeInTheDocument();
-    expect(screen.getByText(/^Winning Percentage: .*over the latest answers/)).toBeInTheDocument();
+    expect(screen.getByText(/^Winning Percentage: Win on 67% of answers, .*over the latest answers/)).toBeInTheDocument();
+  });
+
+  it("shows the share of wins, not an average of answers", () => {
+    render(
+      <QuickViewsGrid
+        items={[item({ id: "winningPercentage", name: "Winning Percentage", period: "irregular", series: series(null, null, null, null, 1, 0, 1) })]}
+      />,
+    );
+    expect(screen.getByText("67%")).toBeInTheDocument();
+    expect(screen.queryByText("0.7")).toBeNull();
   });
 });

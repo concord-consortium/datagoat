@@ -25,6 +25,7 @@ import {
   formatMetricValue,
   isPaired,
   lookupGoalLine,
+  trendSeries,
 } from "../../charts/chartSeries";
 import {
   chartKindOf,
@@ -117,7 +118,7 @@ export function DashboardChartCard({
   const config = getMetricChartConfig(metric.id);
   const average = computeAverage(series);
   const goalLine = lookupGoalLine(metric.id, profileKey);
-  const trend = describeTrend(series, config, rangeDescriptionPhrase(range));
+  const trend = describeTrend(trendSeries(series), config, rangeDescriptionPhrase(range));
 
   const chartKind = chartKindOf(config);
   const chooseChartKind = (next: ChartKind) => {

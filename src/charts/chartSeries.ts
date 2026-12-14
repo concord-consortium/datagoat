@@ -321,6 +321,12 @@ export function gameSeries(series: SeriesPoint[]): Array<{ date: string; value: 
   return series.map((d) => ({ date: d.date, value: d.gameValue ?? null }));
 }
 
+// The side a trend follows: practice, or the game side when only it has readings.
+export function trendSeries(series: SeriesPoint[]): Array<{ date: string; value: number | null }> {
+  const practiceLogged = series.some((d) => d.value !== null);
+  return practiceLogged || !isPaired(series) ? series : gameSeries(series);
+}
+
 export function isPaired(series: ReadonlyArray<SeriesPoint>): boolean {
   return series.some((d) => d.gameValue !== undefined);
 }

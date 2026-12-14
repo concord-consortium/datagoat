@@ -217,4 +217,18 @@ describe("MetricChartPreview", () => {
       within(renderPreview(goal, hydration, "Urine Color")).getByText(OUTSIDE),
     ).toBeInTheDocument();
   });
+
+  it("describes the donut instead of the axis when the type is donut", () => {
+    render(
+      <MetricChartPreview
+        metricId="leanMass"
+        name="Lean Mass"
+        config={{ ...leanMass, chartType: "donut" }}
+        random={leanMass.random}
+        goal={65}
+      />,
+    );
+    const desc = document.querySelector("svg desc")!.textContent!;
+    expect(desc).toMatch(/^Sample data\. Goal of 65 kg achieved \d+% of days this period\.$/);
+  });
 });

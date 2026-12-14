@@ -1,5 +1,6 @@
 import type { MetricSchedule } from "./metricSchedule";
 import type { TimeUnit } from "../utils/timeValue";
+import type { ChartKind } from "../charts/metricChartConfig";
 
 export type CustomMetricType = "health" | "performance" | "competition";
 
@@ -45,6 +46,8 @@ export interface CustomMetricDef {
   // when both are present. Numeric metrics only.
   heroName?: string;
   heroGoalRaw?: number;
+  // The graph the athlete picked; absent means bars.
+  chartType?: ChartKind;
   // Time metric: finest field to render. Coarsest is derived from `unit`
   // (canonical hr/min/sec set by the form). Absent => plain numeric.
   timePrecision?: TimeUnit;

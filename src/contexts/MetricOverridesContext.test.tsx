@@ -237,9 +237,34 @@ describe("MetricOverridesProvider", () => {
       heroGoalRaw: 4.34,
     });
   });
+
+  it("saveOverride writes a chart type and clears it with null", async () => {
+    setDocSpy.mockClear();
+    const save = captureSave();
+    await save()("leanMass", { chartType: "donut" });
+    expect((setDocSpy.mock.calls[0][1] as Record<string, unknown>).chartType).toBe("donut");
+    await save()("leanMass", { chartType: null });
+    expect((setDocSpy.mock.calls[1][1] as Record<string, unknown>).chartType).toBe(DELETE_SENTINEL);
+  });
+
+  it("registers the chart type in the chart-config overlay", () => {
+    render(
+      <MetricOverridesProvider
+        initialOverrides={[seed({ id: "leanMass", metricId: "leanMass", chartType: "donut" })]}
+      >
+        <div />
+      </MetricOverridesProvider>,
+    );
+    expect(getMetricOverride("leanMass")).toMatchObject({ chartType: "donut" });
+  });
 });
 
 describe("MetricOverridesContext.fromDoc", () => {
+  it("reads a stored chart type and drops an unknown one", () => {
+    expect(fromDoc("leanMass", { chartType: "donut" }).chartType).toBe("donut");
+    expect(fromDoc("leanMass", { chartType: "pie" }).chartType).toBeUndefined();
+  });
+
   it("reads a well-formed schedule override", () => {
     const o = fromDoc("leanMass", { ownerId: "u1", schedule: { period: "monthly" } });
     expect(o.schedule).toEqual({ period: "monthly" });

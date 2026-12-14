@@ -13,19 +13,19 @@ import type { TimeRangeKey } from "../../charts/timeRanges";
 // expansion (WCAG 2.5.3) and aria-pressed reflecting the active key.
 
 describe("TimeRangePicker", () => {
-  it("renders six pills inside a labelled group with the selected one aria-pressed", () => {
+  it("renders four pills inside a labelled group with the selected one aria-pressed", () => {
     render(<TimeRangePicker value="2w" onChange={() => {}} />);
     const group = screen.getByRole("group", { name: "Chart time range" });
     const buttons = group.querySelectorAll("button");
-    expect(buttons.length).toBe(6);
+    expect(buttons.length).toBe(4);
 
     const labels = Array.from(buttons).map((b) => b.textContent ?? "");
     expect(labels[0]).toContain("7d");
     expect(labels[0]).toContain("(7 days)");
     expect(labels[1]).toContain("2w");
     expect(labels[1]).toContain("(2 weeks)");
-    expect(labels[5]).toContain("1y");
-    expect(labels[5]).toContain("(Last year)");
+    expect(labels[3]).toContain("3mo");
+    expect(labels[3]).toContain("(3 months)");
 
     const pressed = Array.from(buttons).filter(
       (b) => b.getAttribute("aria-pressed") === "true",
@@ -56,8 +56,8 @@ describe("TimeRangePicker", () => {
     await user.click(buttons[2]); // "30d"
     expect(onChange).toHaveBeenCalledWith("30d");
 
-    await user.click(buttons[5]); // "1y"
-    expect(onChange).toHaveBeenLastCalledWith("1y");
+    await user.click(buttons[3]); // "3mo"
+    expect(onChange).toHaveBeenLastCalledWith("3mo");
   });
 
   it("does not fire onChange when clicking the already-active pill (no re-affirmation)", async () => {

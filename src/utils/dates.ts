@@ -60,7 +60,7 @@ export function historyOffsetFromISO(iso: string): number {
 // Days from the given ISO date to today (today === 0, yesterday === 1, ...).
 // Returns NaN for unparseable input or future dates. Unlike
 // historyOffsetFromISO, this does NOT clamp to HISTORY - chart code that
-// renders 3mo / 6mo / All-time windows needs to see older entries.
+// renders 3mo and yearly quick-view windows needs to see older entries.
 export function daysAgoFromISO(iso: string): number {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return NaN;
   const [yStr, mStr, dStr] = iso.split("-");

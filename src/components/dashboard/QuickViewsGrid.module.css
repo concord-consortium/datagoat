@@ -122,6 +122,22 @@
   overflow: visible;
 }
 
+/* A donut card puts the value and the ring side by side, in the space the
+   value and the sparkline stack into on other cards, so the cards stay the
+   same height. The ring's left edge sits a third of the way across. */
+.qvDonutRow {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  align-items: start;
+  justify-items: start;
+}
+
+.qvRing {
+  display: block;
+  width: 62px;
+  height: 62px;
+}
+
 .qvFoot {
   display: flex;
   align-items: center;

@@ -96,13 +96,11 @@ export function goalAttainment(
     .filter((v): v is number => v !== null);
   if (values.length === 0) return { status: "noEntries", goalRaw: goal };
   const met = values.filter((v) => meetsGoal(v, goal, config)).length;
-  return {
-    status: "ok",
-    goalRaw: goal,
-    met,
-    total: values.length,
-    percent: Math.round((met / values.length) * 100),
-  };
+  const total = values.length;
+  // A full or empty ring would misstate 199 of 200, or 1 of 201.
+  const percent =
+    met === total ? 100 : met === 0 ? 0 : Math.min(99, Math.max(1, Math.round((met / total) * 100)));
+  return { status: "ok", goalRaw: goal, met, total, percent };
 }
 
 export function describeGoalAttainment(

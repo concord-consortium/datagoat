@@ -444,6 +444,14 @@ describe("goalAttainment", () => {
     expect(goalAttainment(days(5), undefined, {})).toEqual({ status: "noGoal" });
     expect(goalAttainment(days(null, null), 5, {})).toEqual({ status: "noEntries", goalRaw: 5 });
   });
+  it("shows 100% only when every day met the goal, and 0% only when none did", () => {
+    const run = (met: number, missed: number) =>
+      days(...Array<number>(met).fill(5), ...Array<number>(missed).fill(0));
+    expect(goalAttainment(run(199, 1), 5, {})).toMatchObject({ percent: 99 });
+    expect(goalAttainment(run(1, 200), 5, {})).toMatchObject({ percent: 1 });
+    expect(goalAttainment(run(3, 0), 5, {})).toMatchObject({ percent: 100 });
+    expect(goalAttainment(run(0, 3), 5, {})).toMatchObject({ percent: 0 });
+  });
 });
 
 describe("describeGoalAttainment", () => {

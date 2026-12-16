@@ -96,6 +96,7 @@ describe("closing a coach card with ✕", () => {
     await userEvent.click(x());
     await userEvent.click(x());
     expect(card()).toBeNull();
+    expect(document.activeElement).toBe(logo());
     expect(goat.exit).toHaveBeenCalledOnce();
     expect(goat.abort).toHaveBeenCalled();
   });

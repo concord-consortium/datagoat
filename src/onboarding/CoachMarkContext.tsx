@@ -298,6 +298,7 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
     if (closingKeyRef.current === card.cardKey) {
       setClosingKey(null);
       setOpenKey(null);
+      logoButtonRef.current?.focus();
       return;
     }
     if (uid) markClosed(uid, card.cardKey);

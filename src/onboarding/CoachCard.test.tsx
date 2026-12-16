@@ -347,6 +347,19 @@ describe("CoachCard", () => {
       expect(section().style.maxHeight).toBe("");
       fireEvent.click(more()!);
       expect(section().style.maxHeight).toBe("0px");
+      expect(ctx.finishClose).not.toHaveBeenCalled();
+    });
+
+    it("finishes closing the card if ✕ came before More and the tour can't start", () => {
+      setReducedMotion(false);
+      ctx.closingKey = "dashboard";
+      ctx.startTour = vi.fn(() => false);
+      renderInMain("dash-calendar");
+      fireEvent.click(more()!);
+      expect(ctx.finishClose).not.toHaveBeenCalled();
+      fireEvent.transitionEnd(section(), { propertyName: "max-height" });
+      expect(ctx.finishClose).toHaveBeenCalledWith("dashboard");
+      expect(section().style.maxHeight).toBe("0px");
     });
 
     it("works again under reduced motion after a tour that couldn't start", () => {

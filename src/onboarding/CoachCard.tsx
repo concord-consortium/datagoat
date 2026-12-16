@@ -78,8 +78,13 @@ export function CoachCard({ screen, tightBottom, onboarding }: CoachCardProps) {
     cancelCollapseRef.current = collapseCard(card, () => {
       cancelCollapseRef.current = null;
       // The steps are found again here, so the tour shows what is on
-      // screen now. If nothing is, the card comes back as it was.
+      // screen now. If nothing is, the card comes back as it was, unless ✕
+      // was clicked before "More": then the card closes as asked.
       if (!startTour()) {
+        if (closing) {
+          onClosed();
+          return;
+        }
         resetCollapse(card);
         setCollapsing(false);
       }

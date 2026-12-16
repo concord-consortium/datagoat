@@ -7,6 +7,7 @@ import { GoatRig } from "./goatRig";
 
 let frames: FrameRequestCallback[] = [];
 let hidden = false;
+let goats: SVGSVGElement[] = [];
 
 function runFrame(now: number) {
   const queued = frames;
@@ -34,6 +35,8 @@ beforeEach(() => {
 
 afterEach(() => {
   GoatRig.stop();
+  goats.forEach((svg) => GoatRig.unmount(svg));
+  goats = [];
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   document.body.innerHTML = "";
@@ -42,7 +45,9 @@ afterEach(() => {
 function mountGoat() {
   const host = document.createElement("span");
   document.body.appendChild(host);
-  return GoatRig.mount(host);
+  const svg = GoatRig.mount(host);
+  goats.push(svg);
+  return svg;
 }
 
 describe("GoatRig frame loop", () => {
@@ -50,7 +55,6 @@ describe("GoatRig frame loop", () => {
     const svg = mountGoat();
     expect(rootTransform(svg)).toContain("translate(0 0)");
     expect(frames).toHaveLength(0);
-    GoatRig.unmount(svg);
   });
 
   it("plays a move, then stops the loop and calls done when it ends", () => {
@@ -66,7 +70,6 @@ describe("GoatRig frame loop", () => {
     runFrame(1000 + GoatRig.moves.jump1.dur + 1);
     expect(done).toHaveBeenCalledTimes(1);
     expect(frames).toHaveLength(0);
-    GoatRig.unmount(svg);
   });
 
   it("forgets an unmounted goat: no more frames, no done", () => {
@@ -103,14 +106,12 @@ describe("GoatRig frame loop", () => {
     expect(frames).toHaveLength(1);
     runFrame(1000 + GoatRig.moves.jump1.dur / 2);
     expect(rootTransform(svg)).not.toBe(before);
-    GoatRig.unmount(svg);
   });
 
   it("does not restart the loop on show when nothing is playing", () => {
-    const svg = mountGoat();
+    mountGoat();
     hidden = false;
     document.dispatchEvent(new Event("visibilitychange"));
     expect(frames).toHaveLength(0);
-    GoatRig.unmount(svg);
   });
 });

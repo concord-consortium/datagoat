@@ -13,14 +13,19 @@ import type {
 } from "../../types/data";
 import { useUser } from "../../contexts/UserContext";
 import { DEFAULT_PROFILE_KEY } from "../../data/profileVariants";
+import { getCompTermLabel } from "../../data/competitionTerms";
 import {
   capitalizeAthleteType,
   capitalizeGender,
   computeAverage,
   describeGoalAttainment,
   describeHeroGoal,
+  describePairedAverages,
+  describeYesNo,
   formatMetricValue,
+  isPaired,
   lookupGoalLine,
+  trendSeries,
 } from "../../charts/chartSeries";
 import {
   chartKindOf,
@@ -72,6 +77,7 @@ export function DashboardChartCard({
   const profileKey = profile
     ? `${capitalizeGender(profile.gender)}/${capitalizeAthleteType(profile.athleteType)}`
     : DEFAULT_PROFILE_KEY;
+  const gameLabel = getCompTermLabel(profile?.competitionTerm ?? "");
 
   const demoMode = useDemoMode();
   const { saveOverride } = useMetricOverrides();
@@ -110,11 +116,9 @@ export function DashboardChartCard({
   }
 
   const config = getMetricChartConfig(metric.id);
-  const average = computeAverage(series, {
-    nullsCountAsZero: config.nullsCountAsZero,
-  });
+  const average = computeAverage(series);
   const goalLine = lookupGoalLine(metric.id, profileKey);
-  const trend = describeTrend(series, config, rangeDescriptionPhrase(range));
+  const trend = describeTrend(trendSeries(series), config, rangeDescriptionPhrase(range));
 
   const chartKind = chartKindOf(config);
   const chooseChartKind = (next: ChartKind) => {
@@ -136,10 +140,12 @@ export function DashboardChartCard({
   // average context that the visual chart conveys.
   const description = loading
     ? `${metric.name} chart is loading.`
-    : chartKind === "donut"
+    : chartKind === "donut" || config.isYesNo
     ? [
         `${metric.name} ${rangeDescriptionPhrase(range)}.`,
-        describeGoalAttainment(config, series, goalLine),
+        chartKind === "donut"
+          ? describeGoalAttainment(config, series, goalLine, gameLabel)
+          : describeYesNo(config, series, gameLabel),
         `Trend: ${trend.summary}.`,
       ].join(" ")
     : [
@@ -148,9 +154,11 @@ export function DashboardChartCard({
           ? `Goal: ${formatMetricValue(metric.id, goalLine)}.`
           : null,
         describeHeroGoal(metric.id),
-        average !== undefined
-          ? `Recent average: ${formatMetricValue(metric.id, average)}.`
-          : null,
+        isPaired(series)
+          ? describePairedAverages(metric.id, series, gameLabel)
+          : average !== undefined
+            ? `Recent average: ${formatMetricValue(metric.id, average)}.`
+            : null,
         `Trend: ${trend.summary}.`,
       ]
         .filter(Boolean)
@@ -199,6 +207,7 @@ export function DashboardChartCard({
         averageLine={average}
         title={metric.name}
         description={description}
+        gameLabel={gameLabel}
         rangeKey={range}
         loading={loading}
         href={`/log?metric=${encodeURIComponent(metric.id)}`}

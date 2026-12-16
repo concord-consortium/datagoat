@@ -11,10 +11,13 @@
 import { useMemo } from "react";
 import {
   buildAlignedSeries,
+  withGameValues,
   type BuildSeriesArgs,
+  type SeriesPoint,
 } from "./chartSeries";
 import { getMetricChartConfig, useChartConfigSync } from "./metricChartConfig";
 import { hashSeed, seededRng } from "./randomValues";
+import { gameMetricId, isRelatedMetric } from "../metrics/metricAccessor";
 import { isoAtDaysAgo } from "../utils/dates";
 
 const DEMO_NULL_RATE = 0.2;
@@ -25,16 +28,19 @@ const DEMO_NULL_RATE = 0.2;
 // because it should not change for the lifetime of the running app.
 const SESSION_SEED = Math.floor(Math.random() * 0xffffffff);
 
-// Pure function so consumers / tests can call it without React.
+// Pure function so consumers / tests can call it without React. `seedKey`
+// lets a related metric's game series use the metric's own generator
+// without repeating the practice values.
 export function generateDemoSeries(
   metricId: string,
   rangeDays: number,
-): Array<{ date: string; value: number | null }> {
+  seedKey: string = metricId,
+): SeriesPoint[] {
   const config = getMetricChartConfig(metricId);
-  const out: Array<{ date: string; value: number | null }> = [];
+  const out: SeriesPoint[] = [];
   for (let i = rangeDays - 1; i >= 0; i--) {
     const date = isoAtDaysAgo(i);
-    const rng = seededRng(hashSeed(`${SESSION_SEED}:${metricId}:${i}`));
+    const rng = seededRng(hashSeed(`${SESSION_SEED}:${seedKey}:${i}`));
     const value = rng() < DEMO_NULL_RATE ? null : config.random(rng);
     out.push({ date, value });
   }
@@ -45,9 +51,7 @@ export interface UseChartSeriesArgs extends BuildSeriesArgs {
   demoMode: boolean;
 }
 
-export function useChartSeries(
-  args: UseChartSeriesArgs,
-): Array<{ date: string; value: number | null }> {
+export function useChartSeries(args: UseChartSeriesArgs): SeriesPoint[] {
   const {
     type,
     metricId,
@@ -64,17 +68,18 @@ export function useChartSeries(
   // the custom config arrives after first render.
   const overlayVersion = useChartConfigSync();
   return useMemo(() => {
+    const related = isRelatedMetric(metricId);
     if (demoMode) {
-      return generateDemoSeries(metricId, rangeDays);
+      const practice = generateDemoSeries(metricId, rangeDays);
+      return related
+        ? withGameValues(practice, generateDemoSeries(metricId, rangeDays, gameMetricId(metricId)))
+        : practice;
     }
-    return buildAlignedSeries({
-      type,
-      metricId,
-      healthEntries,
-      competitionEntries,
-      performanceEntries,
-      rangeDays,
-    });
+    const build = { type, metricId, healthEntries, competitionEntries, performanceEntries, rangeDays };
+    const practice = buildAlignedSeries(build);
+    return related
+      ? withGameValues(practice, buildAlignedSeries({ ...build, metricId: gameMetricId(metricId) }))
+      : practice;
   }, [
     type,
     metricId,

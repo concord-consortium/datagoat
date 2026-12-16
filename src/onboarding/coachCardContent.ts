@@ -1,6 +1,5 @@
 // Text for the Goat-o-gram coach cards, one per screen. The source of truth
-// is the Onboarding tab of the DataGOAT spec sheet. Em dashes in the sheet
-// are written here as hyphens (CLAUDE.md); the curly apostrophes are kept.
+// is the Onboarding tab of the DataGOAT spec sheet.
 
 export interface CoachCardText {
   heading: string;
@@ -40,11 +39,11 @@ export const SCREEN_TEXT: Record<SingleTextScreen, CoachCardText> = {
   },
   log: {
     heading: "Your Metrics Data Entry Log",
-    body: "Record your metrics here. Logging consistently - even on rest days - helps you and your team spot patterns over time.",
+    body: "Record your metrics here. Logging consistently — even on rest days — helps you and your team spot patterns over time.",
   },
   metricInfo: {
     heading: "About This Metric",
-    body: "Everything DataGOAT knows about a metric - what it measures, what a typical value looks like, and where the information comes from.",
+    body: "Everything DataGOAT knows about a metric — what it measures, what a typical value looks like, and where the information comes from.",
   },
   editMetric: {
     heading: "Make It Yours",

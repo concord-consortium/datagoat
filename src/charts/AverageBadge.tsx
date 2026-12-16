@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import type { ChartGeom } from "./chartGeom";
 import css from "./MetricBarChart.module.css";
 
@@ -10,23 +11,28 @@ export interface AverageBadgeProps {
   // "Avg: 1.48 g/kg"). The avg badge always shows the unit when
   // present, regardless of length.
   unit?: string;
+  // One side of a practice/game pair: "Practice" or the game term.
+  label?: string;
+  game?: boolean;
+  // Set by a stack of badges; a lone badge centres on its average.
+  top?: number;
 }
 
 const BADGE_H = 22;
+const BADGE_GAP = 2;
+export const AVERAGE_BADGE_STEP = BADGE_H + BADGE_GAP;
 // Per-character width estimate for 16px Barlow Condensed (narrow face).
 // Sizes the badge so longer unit suffixes ("g/kg") aren't clipped while
 // keeping it snug around the actual text width.
 const CHAR_W = 6;
 const PADDING_X = 4;
 
-// The badge's vertical extent: centred on the average, clamped inside
-// the plot.
-export function averageBadgeBand(avgY: number, geom: ChartGeom) {
-  const top = Math.max(
-    geom.plotTop,
-    Math.min(geom.plotBottom - BADGE_H, avgY - BADGE_H / 2),
-  );
-  return { top, bottom: top + BADGE_H };
+// The vertical extent of `rows` stacked badges: centred on avgY, clamped
+// inside the plot.
+export function averageBadgeBand(avgY: number, geom: ChartGeom, rows = 1) {
+  const h = rows * BADGE_H + (rows - 1) * BADGE_GAP;
+  const top = Math.max(geom.plotTop, Math.min(geom.plotBottom - h, avgY - h / 2));
+  return { top, bottom: top + h };
 }
 
 export function AverageBadge({
@@ -35,20 +41,22 @@ export function AverageBadge({
   yScale,
   geom,
   unit,
+  label,
+  game,
+  top,
 }: AverageBadgeProps) {
   const avgY = yScale(averageRaw);
-  const text = unit
-    ? `Avg: ${formatValue(averageRaw)} ${unit}`
-    : `Avg: ${formatValue(averageRaw)}`;
+  const value = unit ? `${formatValue(averageRaw)} ${unit}` : formatValue(averageRaw);
+  const text = label ? `${label} Avg. ${value}` : `Avg: ${value}`;
   const badgeW = Math.ceil(text.length * CHAR_W) + PADDING_X * 2;
   const badgeRight = geom.plotRight - 4;
   const badgeLeft = badgeRight - badgeW;
-  const badgeY = averageBadgeBand(avgY, geom).top;
+  const badgeY = top ?? averageBadgeBand(avgY, geom).top;
 
   return (
     <g className={css.avgBadge} aria-hidden="true">
       <rect
-        className={css.avgBadgeRect}
+        className={clsx(css.avgBadgeRect, game && css.avgBadgeRectGame)}
         x={badgeLeft}
         y={badgeY}
         width={badgeW}

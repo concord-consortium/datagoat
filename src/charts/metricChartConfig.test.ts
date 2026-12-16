@@ -10,6 +10,8 @@ import {
   setCustomChartConfigs,
   parseChartKind,
   meetsGoal,
+  isYesAnswer,
+  yesNoWords,
 } from "./metricChartConfig";
 import { formatMetricValue } from "./chartSeries";
 import type { CustomMetricDef } from "../types/customMetrics";
@@ -490,9 +492,20 @@ describe("chart kind and scale kind", () => {
     // A metric switched to Y/N can keep its old goal; it must not count.
     expect(customDefToChartConfig({ ...yn, goalRaw: 5 }).goalRaw).toBeUndefined();
   });
-  it("marks winning percentage as the built-in Y/N metric", () => {
+  it("marks Winning Percentage and Availability as Yes/No", () => {
     expect(getMetricChartConfig("winningPercentage").isYesNo).toBe(true);
+    expect(getMetricChartConfig("availability").isYesNo).toBe(true);
     expect(getMetricChartConfig("mood").isYesNo).toBeUndefined();
+  });
+  it("keeps Availability's goal for the donut", () => {
+    expect(getMetricChartConfig("availability").goalRaw).toBe(80);
+  });
+  it("names Winning Percentage's answers Win and Loss, others Yes and No", () => {
+    expect(yesNoWords(getMetricChartConfig("winningPercentage"))).toEqual(["Win", "Loss"]);
+    expect(yesNoWords(getMetricChartConfig("availability"))).toEqual(["Yes", "No"]);
+  });
+  it("reads any stored answer above 0 as Yes", () => {
+    expect([1, 100, 0].map((v) => isYesAnswer(v))).toEqual([true, true, false]);
   });
   it("lets an override switch a built-in to donut", () => {
     setMetricOverrides({ leanMass: { chartType: "donut" } });

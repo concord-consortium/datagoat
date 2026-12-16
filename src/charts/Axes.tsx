@@ -1,5 +1,5 @@
-import type { MetricChartConfig } from "./metricChartConfig";
-import type { ChartGeom } from "./chartGeom";
+import { yesNoWords, type MetricChartConfig } from "./metricChartConfig";
+import { yesNoBaseline, type ChartGeom } from "./chartGeom";
 import type { TimeRangeKey } from "./timeRanges";
 import { xAxisLabelIndices } from "./xAxisLabels";
 import css from "./MetricBarChart.module.css";
@@ -15,6 +15,14 @@ export function Axes({ config, geom, data, rangeKey }: AxesProps) {
   const N = data.length;
   const cellW = N > 0 ? geom.plotWidth / N : 0;
   const labelSet = xAxisLabelIndices(rangeKey, N);
+  const [yes, no] = yesNoWords(config);
+  const topLabel = config.isYesNo
+    ? yes.charAt(0)
+    : config.unit && !config.isLongUnit
+      ? `${config.formatValue(config.yTopRaw)} ${config.unit}`
+      : config.formatValue(config.yTopRaw);
+  const bottomLabel = config.isYesNo ? no.charAt(0) : config.formatValue(config.yBottomRaw);
+  const xAxisY = config.isYesNo ? yesNoBaseline(geom) : geom.plotBottom;
 
   return (
     <g aria-hidden="true">
@@ -29,8 +37,8 @@ export function Axes({ config, geom, data, rangeKey }: AxesProps) {
         className={css.xAxisLine}
         x1={geom.plotLeft}
         x2={geom.plotRight}
-        y1={geom.plotBottom}
-        y2={geom.plotBottom}
+        y1={xAxisY}
+        y2={xAxisY}
       />
       <text
         className={css.yLabel}
@@ -38,11 +46,9 @@ export function Axes({ config, geom, data, rangeKey }: AxesProps) {
         y={geom.plotTop + 12}
         textAnchor="end"
       >
-        {config.unit && !config.isLongUnit
-          ? `${config.formatValue(config.yTopRaw)} ${config.unit}`
-          : config.formatValue(config.yTopRaw)}
+        {topLabel}
       </text>
-      {config.unit && config.isLongUnit ? (
+      {config.unit && config.isLongUnit && !config.isYesNo ? (
         <text
           className={css.yLabel}
           x={geom.plotLeft - 8}
@@ -58,7 +64,7 @@ export function Axes({ config, geom, data, rangeKey }: AxesProps) {
         y={geom.plotBottom}
         textAnchor="end"
       >
-        {config.formatValue(config.yBottomRaw)}
+        {bottomLabel}
       </text>
 
       {data.map((d, i) =>

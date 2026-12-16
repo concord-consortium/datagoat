@@ -22,7 +22,7 @@ import {
   parseHeroGoal,
   parseOptionalNumber,
 } from "../../charts/previewSeries";
-import { getCompTermPlural } from "../../data/competitionTerms";
+import { getCompTermLabel, getCompTermPlural } from "../../data/competitionTerms";
 import { goalGuidanceText, resolveGoalText } from "../../data/metricGoals";
 import { If } from "../common/If";
 import { TextField } from "../form/TextField";
@@ -425,30 +425,33 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
           </p>
         </If>
 
-        <div className={clsx(css.row, css.afterHints)} data-tour="form-yaxis">
-          <OverrideField
-            metric={metric}
-            isTime={isTime}
-            id="mo-ytop"
-            label="Y-axis top (optional)"
-            value={yTopRaw}
-            onChange={setYTopRaw}
-            placeholderValue={base.yTopRaw}
-            secondsDecimals={base.avgDecimals ?? 2}
-            onErrorChange={(hasError) => setTimeFieldError("mo-ytop", hasError)}
-          />
-          <OverrideField
-            metric={metric}
-            isTime={isTime}
-            id="mo-ybot"
-            label="Y-axis bottom (optional)"
-            value={yBottomRaw}
-            onChange={setYBottomRaw}
-            placeholderValue={base.yBottomRaw}
-            secondsDecimals={base.avgDecimals ?? 2}
-            onErrorChange={(hasError) => setTimeFieldError("mo-ybot", hasError)}
-          />
-        </div>
+        {/* Yes/No bars go up or down from a fixed center line, so an axis range would do nothing. */}
+        <If condition={!base.isYesNo}>
+          <div className={clsx(css.row, css.afterHints)} data-tour="form-yaxis">
+            <OverrideField
+              metric={metric}
+              isTime={isTime}
+              id="mo-ytop"
+              label="Y-axis top (optional)"
+              value={yTopRaw}
+              onChange={setYTopRaw}
+              placeholderValue={base.yTopRaw}
+              secondsDecimals={base.avgDecimals ?? 2}
+              onErrorChange={(hasError) => setTimeFieldError("mo-ytop", hasError)}
+            />
+            <OverrideField
+              metric={metric}
+              isTime={isTime}
+              id="mo-ybot"
+              label="Y-axis bottom (optional)"
+              value={yBottomRaw}
+              onChange={setYBottomRaw}
+              placeholderValue={base.yBottomRaw}
+              secondsDecimals={base.avgDecimals ?? 2}
+              onErrorChange={(hasError) => setTimeFieldError("mo-ybot", hasError)}
+            />
+          </div>
+        </If>
 
         <ChartTypeField
           name="mo-chart-type"
@@ -462,6 +465,7 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
           config={previewConfig}
           random={base.random}
           goal={previewGoal}
+          gameLabel={getCompTermLabel(profile?.competitionTerm ?? "")}
           goalRange={
             metric.min !== undefined && metric.max !== undefined
               ? { min: metric.min, max: metric.max }

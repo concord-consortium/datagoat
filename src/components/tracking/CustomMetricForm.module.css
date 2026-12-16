@@ -11,7 +11,8 @@
   max-width: 420px;
   margin: 0 auto;
   /* Field-to-field spacing comes from each TextField/SelectField's own
-     fieldWrap margin-bottom; no flex/gap needed at the form level. */
+     fieldWrap margin-bottom, or from .row for fields side by side; no
+     flex/gap needed at the form level. */
 }
 
 /* Shown while the Firestore snapshot for /add-metric/:type/:metricId is
@@ -22,9 +23,13 @@
   color: var(--subtext);
 }
 
+/* The row carries the space below it (matching fields.module.css
+   .fieldWrap margin-bottom), not its fields, so its box (and a tour
+   highlight around it) ends at the bottom of the fields. */
 .row {
   display: flex;
   gap: 12px;
+  margin-bottom: 18px;
 }
 
 /* TextField renders <div class="fieldWrap"> as its outer element; make
@@ -32,6 +37,7 @@
    inputs share the row width. */
 .row > div {
   flex: 1;
+  margin-bottom: 0;
 }
 
 /* Brings the hints' 8px up to the 18px between fields. */

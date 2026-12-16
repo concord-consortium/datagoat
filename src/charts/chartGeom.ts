@@ -9,3 +9,8 @@ export interface ChartGeom {
   plotWidth: number;
   plotHeight: number;
 }
+
+// A Yes/No chart's baseline: Yes bars rise from it, No bars hang from it.
+export function yesNoBaseline(geom: ChartGeom): number {
+  return (geom.plotTop + geom.plotBottom) / 2;
+}

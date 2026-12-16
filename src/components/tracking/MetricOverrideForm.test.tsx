@@ -156,6 +156,13 @@ describe("MetricOverrideForm", () => {
     expect(screen.getByLabelText(/^Y-axis bottom/)).not.toBeDisabled();
   });
 
+  it("leaves out the y-axis fields for a Yes/No metric, whose bars ignore them", () => {
+    renderForm(availability);
+    expect(screen.getByLabelText("Goal")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Y-axis top/)).toBeNull();
+    expect(screen.queryByLabelText(/^Y-axis bottom/)).toBeNull();
+  });
+
   it("shows a 'customized' note only when an override exists", () => {
     renderForm();
     expect(screen.queryByText(/has been customized/i)).toBeNull();

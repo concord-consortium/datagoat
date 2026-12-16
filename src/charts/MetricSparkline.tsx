@@ -1,13 +1,15 @@
 import { getMetricChartConfig, useChartConfigSync } from "./metricChartConfig";
 import { linearScale } from "./linearScale";
-import type { ChartGeom } from "./chartGeom";
+import type { SeriesPoint } from "./chartSeries";
+import { yesNoBaseline, type ChartGeom } from "./chartGeom";
 import { Bars } from "./Bars";
 import css from "./MetricSparkline.module.css";
 
 export interface MetricSparklineProps {
   metricId: string;
   // Aligned per-day series (nulls for missing days), typically the last 7 days.
-  data: Array<{ date: string; value: number | null }>;
+  // A related metric's series carries game values and draws as pairs.
+  data: SeriesPoint[];
   // Goal in raw units (profile-keyed) so the reused Bars renderer colors bars
   // meets-vs-below exactly like the dashboard/detail charts.
   goalRaw?: number;
@@ -61,6 +63,8 @@ export function MetricSparkline({
         [geom.plotBottom, geom.plotTop],
       );
 
+  const axisY = config.isYesNo ? yesNoBaseline(geom) : geom.plotBottom;
+
   return (
     <svg
       className={css.sparkline}
@@ -73,9 +77,9 @@ export function MetricSparkline({
       <line
         className={css.axis}
         x1={geom.plotLeft}
-        y1={geom.plotBottom}
+        y1={axisY}
         x2={geom.plotRight}
-        y2={geom.plotBottom}
+        y2={axisY}
         vectorEffect="non-scaling-stroke"
       />
       <Bars

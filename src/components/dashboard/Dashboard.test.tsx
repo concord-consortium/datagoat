@@ -232,6 +232,25 @@ describe("Dashboard", () => {
     expect(ctx.olderRequests.at(-1)).toEqual(["leanMass"]);
     expect(screen.getByText(/^Lean Mass: average 145/)).toBeTruthy();
   });
+
+  it("also asks for a yearly pair's game key and a Yes/No card's older answers", () => {
+    ctx.loadState = {
+      status: "loaded",
+      profile: {
+        ...PROFILE,
+        trackedHealthMetrics: ["hydration"],
+        trackedPerformanceMetrics: ["peakVelocity"],
+        trackedCompetitionMetrics: ["winningPercentage"],
+      },
+    } as ProfileLoadState;
+    const overrides = {
+      peakVelocity: { schedule: { period: "yearly" as const } },
+      winningPercentage: { schedule: { period: "weekly" as const } },
+    };
+    ctx.getOverride = (id: string) => overrides[id as keyof typeof overrides];
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect([...ctx.olderRequests.at(-1)!].sort()).toEqual(["peakVelocity", "peakVelocityGame", "winningPercentage"]);
+  });
 });
 
 describe("Dashboard coach card", () => {

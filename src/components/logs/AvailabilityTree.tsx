@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { getCompTermLabel, getCompTermLowerLabel } from "../../data/competitionTerms";
+import { getCompTermLowerLabel } from "../../data/competitionTerms";
 import css from "./AvailabilityTree.module.css";
 import type { HealthEntry } from "../../types/data";
 
@@ -12,214 +12,91 @@ export interface AvailabilityTreeProps {
   labelledBy: string;
 }
 
-// Nested yes/no tree per requirements:
-//   "Did you have practice today? Y/N"  -> if Y, "Did you participate? Y/N"
-//   "Did you have a {game} today? Y/N"  -> if Y, "Did you participate? Y/N"
-// Sub-value `played` = participated, `dnp` = did not participate.
-//
-// {game} substitutes the user's competitionTerm; in tight contexts the
-// abbreviated form is used (e.g., 'tournament' -> 'Tourn.').
-export function AvailabilityTree({
-  competitionTerm,
-  value,
-  onChange,
-  labelledBy,
-}: AvailabilityTreeProps) {
-  const gameLabel = getCompTermLabel(competitionTerm);
-  const gameLower = getCompTermLowerLabel(competitionTerm);
+type Side = "practice" | "game";
 
-  // role=radiogroup + aria-labelledby gives each Y/N pair a programmatic
-  // group name. Without this, screen readers announce "Y radio" / "N
-  // radio" with no question context. Using radiogroup (rather than a
-  // bare fieldset) preserves the prototype's flex-row CSS - fieldsets
-  // default to display:block and would require reworking the layout.
+// Two optional questions; a blank one means there was no such event that day.
+// Answering also records the event as held, so older readers of the
+// four-field tree still see a consistent entry.
+export function AvailabilityTree({ competitionTerm, value, onChange, labelledBy }: AvailabilityTreeProps) {
   const reactId = useId();
-  const helperId = `${reactId}-avail-q`;
-  const practiceHeldLabelId = `${reactId}-practice-held`;
-  const practiceParticipationLabelId = `${reactId}-practice-part`;
-  const gameHeldLabelId = `${reactId}-game-held`;
-  const gameParticipationLabelId = `${reactId}-game-part`;
-  // Per-instance radio group names so two AvailabilityTree instances in
-  // the same DOM don't clobber each other's native selection scope.
-  const practiceHeldName = `${reactId}-practice-yn`;
-  const practiceParticipationName = `${reactId}-practice-status`;
-  const gameHeldName = `${reactId}-game-yn`;
-  const gameParticipationName = `${reactId}-game-status`;
+  const gameLower = getCompTermLowerLabel(competitionTerm);
+  const hintId = `${reactId}-hint`;
 
-  function setPracticeHeld(held: boolean) {
+  // Both events recorded as not held: the day is logged with no reading.
+  const restDay = value.practiceHeld === false && value.gameHeld === false;
+
+  function answer(side: Side, participated: boolean) {
+    const held = side === "practice" ? value.practiceHeld : value.gameHeld;
+    const current = side === "practice" ? value.practiceParticipation : value.gameParticipation;
+    // Radios can't be unchecked, so clicking the chosen answer again clears it.
+    const clear = held === true && current === participated;
+    const other: Side = side === "practice" ? "game" : "practice";
+    onChange({
+      ...value,
+      ...(restDay ? { [`${other}Held`]: undefined } : {}),
+      [`${side}Held`]: clear ? undefined : true,
+      [`${side}Participation`]: clear ? undefined : participated,
+    });
+  }
+
+  function toggleRestDay() {
+    const held = restDay ? undefined : false;
     onChange({
       ...value,
       practiceHeld: held,
-      // Clear participation when switching to "no practice" - the
-      // field becomes meaningless. undefined here triggers the
-      // Firestore boundary's deleteField() translation so the stored
-      // doc loses the key.
-      practiceParticipation: held ? value.practiceParticipation : undefined,
-    });
-  }
-  function setPracticeParticipation(p: boolean) {
-    onChange({ ...value, practiceParticipation: p });
-  }
-  function setGameHeld(held: boolean) {
-    onChange({
-      ...value,
+      practiceParticipation: undefined,
       gameHeld: held,
-      // Clear participation when switching to "no game" - the
-      // field becomes meaningless. undefined here triggers the
-      // Firestore boundary's deleteField() translation so the stored
-      // doc loses the key.
-      gameParticipation: held ? value.gameParticipation : undefined,
+      gameParticipation: undefined,
     });
-  }
-  function setGameParticipation(p: boolean) {
-    onChange({ ...value, gameParticipation: p });
   }
 
+  const questions: Array<{ side: Side; text: string }> = [
+    { side: "practice", text: "If there was a practice, did you participate?" },
+    { side: "game", text: `If there was a ${gameLower}, did you participate?` },
+  ];
+
   return (
-    <div className={css.availGroup} role="group" aria-labelledby={labelledBy}>
-      <span id={helperId} className={css.availHelper}>
-        Did you have practice and/or a{" "}
-        <span>{gameLower}</span> today?
-      </span>
-      <div className={css.availOption}>
-        <div
-          className={css.availRow}
-          role="radiogroup"
-          aria-labelledby={`${helperId} ${practiceHeldLabelId}`}
-        >
-          <span id={practiceHeldLabelId} className={css.availRowLabel}>
-            Practice
-          </span>
-          <label className={css.availYnLabel}>
-            <input
-              type="radio"
-              className={css.availRadio}
-              name={practiceHeldName}
-              value="yes"
-              checked={value.practiceHeld === true}
-              onChange={() => setPracticeHeld(true)}
-            />{" "}
-            Y
-          </label>
-          <label className={css.availYnLabel}>
-            <input
-              type="radio"
-              className={css.availRadio}
-              name={practiceHeldName}
-              value="no"
-              checked={value.practiceHeld === false}
-              onChange={() => setPracticeHeld(false)}
-            />{" "}
-            N
-          </label>
-        </div>
-        {value.practiceHeld === true && (
-          <div
-            className={css.availSubs}
-            role="radiogroup"
-            aria-labelledby={`${practiceHeldLabelId} ${practiceParticipationLabelId}`}
-          >
-            <span
-              id={practiceParticipationLabelId}
-              className={css.availSubPrompt}
-            >
-              Did you participate?
+    <div className={css.availGroup} role="group" aria-labelledby={labelledBy} aria-describedby={hintId}>
+      {questions.map(({ side, text }) => {
+        const promptId = `${reactId}-${side}`;
+        const held = side === "practice" ? value.practiceHeld : value.gameHeld;
+        const participated = side === "practice" ? value.practiceParticipation : value.gameParticipation;
+        return (
+          <div key={side} className={css.availOption} role="radiogroup" aria-labelledby={promptId}>
+            <span id={promptId} className={css.availSubPrompt}>
+              {text}
             </span>
-            <label className={css.availSubLabel}>
-              <input
-                type="radio"
-                className={css.availRadio}
-                name={practiceParticipationName}
-                value="true"
-                checked={value.practiceParticipation === true}
-                onChange={() => setPracticeParticipation(true)}
-              />{" "}
-              Y
-            </label>
-            <label className={css.availSubLabel}>
-              <input
-                type="radio"
-                className={css.availRadio}
-                name={practiceParticipationName}
-                value="false"
-                checked={value.practiceParticipation === false}
-                onChange={() => setPracticeParticipation(false)}
-              />{" "}
-              N
-            </label>
+            <div className={css.availRow} data-side-anchor={side}>
+              {[true, false].map((p) => (
+                <label key={String(p)} className={css.availYnLabel}>
+                  <input
+                    type="radio"
+                    className={css.availRadio}
+                    name={promptId}
+                    value={p ? "yes" : "no"}
+                    checked={held === true && participated === p}
+                    onClick={() => answer(side, p)}
+                    readOnly
+                  />{" "}
+                  {p ? "Y" : "N"}
+                </label>
+              ))}
+            </div>
           </div>
-        )}
-      </div>
-      <hr className={css.availDivider} />
-      <div className={css.availOption}>
-        <div
-          className={css.availRow}
-          role="radiogroup"
-          aria-labelledby={`${helperId} ${gameHeldLabelId}`}
-        >
-          <span id={gameHeldLabelId} className={css.availRowLabel}>
-            {gameLabel}
-          </span>
-          <label className={css.availYnLabel}>
-            <input
-              type="radio"
-              className={css.availRadio}
-              name={gameHeldName}
-              value="yes"
-              checked={value.gameHeld === true}
-              onChange={() => setGameHeld(true)}
-            />{" "}
-            Y
-          </label>
-          <label className={css.availYnLabel}>
-            <input
-              type="radio"
-              className={css.availRadio}
-              name={gameHeldName}
-              value="no"
-              checked={value.gameHeld === false}
-              onChange={() => setGameHeld(false)}
-            />{" "}
-            N
-          </label>
-        </div>
-        {value.gameHeld === true && (
-          <div
-            className={css.availSubs}
-            role="radiogroup"
-            aria-labelledby={`${gameHeldLabelId} ${gameParticipationLabelId}`}
-          >
-            <span
-              id={gameParticipationLabelId}
-              className={css.availSubPrompt}
-            >
-              Did you participate?
-            </span>
-            <label className={css.availSubLabel}>
-              <input
-                type="radio"
-                className={css.availRadio}
-                name={gameParticipationName}
-                value="true"
-                checked={value.gameParticipation === true}
-                onChange={() => setGameParticipation(true)}
-              />{" "}
-              Y
-            </label>
-            <label className={css.availSubLabel}>
-              <input
-                type="radio"
-                className={css.availRadio}
-                name={gameParticipationName}
-                value="false"
-                checked={value.gameParticipation === false}
-                onChange={() => setGameParticipation(false)}
-              />{" "}
-              N
-            </label>
-          </div>
-        )}
-      </div>
+        );
+      })}
+      <p id={hintId} className={css.availHint}>
+        To clear an answer, select it again.
+      </p>
+      <label className={css.availYnLabel}>
+        <input
+          type="checkbox"
+          className={css.availCheck}
+          checked={restDay}
+          onChange={toggleRestDay}
+        />{" "}
+        No practice or {gameLower} today
+      </label>
     </div>
   );
 }

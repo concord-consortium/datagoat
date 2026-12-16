@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
-import { AverageBadge } from "./AverageBadge";
+import { AverageBadge, averageBadgeBand } from "./AverageBadge";
 import { linearScale } from "./linearScale";
 import type { ChartGeom } from "./chartGeom";
 
@@ -88,5 +88,22 @@ describe("AverageBadge", () => {
     const y = Number(botRect.getAttribute("y"));
     const h = Number(botRect.getAttribute("height"));
     expect(y + h).toBeLessThanOrEqual(geom.plotBottom);
+  });
+});
+
+describe("AverageBadge for one side of a pair", () => {
+  it("names the side, sits where the stack puts it and marks the game badge", () => {
+    const { container } = renderInSvg(
+      <AverageBadge averageRaw={75} formatValue={(v) => `${v}%`} yScale={yScalePct} geom={geom} label="Game" game top={40} />,
+    );
+    expect(container.querySelector("text")!.textContent).toBe("Game Avg. 75%");
+    const rect = container.querySelector("rect")!;
+    expect(rect.getAttribute("y")).toBe("40");
+    expect(rect.getAttribute("class")).toMatch(/avgBadgeRectGame/);
+  });
+
+  it("sizes the band for a stack of two", () => {
+    // Two 22px badges with a 2px gap, centred on y = 84.
+    expect(averageBadgeBand(84, geom, 2)).toEqual({ top: 61, bottom: 107 });
   });
 });

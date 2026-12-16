@@ -19,16 +19,18 @@ const DATE = "2026-07-06";
 type Overrides = Partial<
   Pick<
     LogMetricRowProps,
-    "healthEntry" | "performanceEntry" | "competitionEntry" | "summary" | "summaryCell"
+    "healthEntry" | "performanceEntry" | "competitionEntry" | "summary" | "gameSummary" | "summaryCell"
   >
 > & {
   setValue?: LogMetricRowProps["setValue"];
   setAvailability?: LogMetricRowProps["setAvailability"];
+  setGameValue?: LogMetricRowProps["setGameValue"];
 };
 
 function renderRow(tracked: TrackedMetric, o: Overrides = {}) {
   const setValue = o.setValue ?? vi.fn();
   const setAvailability = o.setAvailability ?? vi.fn();
+  const setGameValue = o.setGameValue ?? vi.fn();
   const { container } = render(
     <MemoryRouter>
       <table>
@@ -39,16 +41,18 @@ function renderRow(tracked: TrackedMetric, o: Overrides = {}) {
             performanceEntry={o.performanceEntry ?? emptyPerformanceEntry(DATE)}
             competitionEntry={o.competitionEntry ?? emptyCompetitionEntry(DATE)}
             summary={o.summary ?? {}}
+            gameSummary={o.gameSummary}
             summaryCell={o.summaryCell ?? ""}
             competitionTerm="game"
             setValue={setValue}
             setAvailability={setAvailability}
+            setGameValue={setGameValue}
           />
         </tbody>
       </table>
     </MemoryRouter>,
   );
-  return { setValue, setAvailability, container };
+  return { setValue, setAvailability, setGameValue, container };
 }
 
 function recordInput(metricId: string): HTMLInputElement {
@@ -226,6 +230,17 @@ describe("LogMetricRow", () => {
     expect(setAvailability).not.toHaveBeenCalled();
   });
 
+  it("shows a goal-met summary for each side of Availability", () => {
+    const { container } = renderRow(healthTracked("availability"), {
+      summary: { avgLabel: "80%", sparklineData: [{ date: DATE, value: 100 }] },
+      gameSummary: { avgLabel: "50%", sparklineData: [{ date: DATE, value: 0 }] },
+    });
+    const cell = container.querySelector("td")!;
+    expect(cell.querySelectorAll("svg")).toHaveLength(2);
+    expect(cell).toHaveTextContent("Practice goal met: 80%");
+    expect(cell).toHaveTextContent("Game goal met: 50%");
+  });
+
   it("renders nothing for a nominal custom", () => {
     const def: CustomMetricDef = {
       id: "label",
@@ -246,5 +261,36 @@ describe("LogMetricRow", () => {
   it("shows the competition summaryCell in the first column", () => {
     renderRow(competitionTracked("scores"), { summaryCell: "42" });
     expect(screen.getByText("42")).toBeTruthy();
+  });
+});
+
+describe("related performance metrics", () => {
+  const peak = ADDABLE_PERFORMANCE.find((m) => m.id === "peakVelocity")!;
+  const tracked: TrackedMetric = { id: peak.id, name: peak.name, type: "performance", section: "daily", builtInDef: peak };
+
+  it("show a Practice and a Game input, with an existing value as practice", () => {
+    const performanceEntry = { ...emptyPerformanceEntry(DATE), metrics: { peakVelocity: 7, peakVelocityGame: 8 } };
+    renderRow(tracked, { performanceEntry });
+    expect(screen.getByRole("textbox", { name: /Practice/ })).toHaveValue("7");
+    expect(screen.getByRole("textbox", { name: /Game/ })).toHaveValue("8");
+  });
+
+  it("show a summary for each side, named for screen readers", () => {
+    const { container } = renderRow(tracked, {
+      summary: { avgLabel: "7 m/s", sparklineData: [{ date: DATE, value: 7 }] },
+      gameSummary: { avgLabel: "9 m/s", sparklineData: [{ date: DATE, value: 9 }] },
+    });
+    const cell = container.querySelector("td")!;
+    expect(cell.querySelectorAll("svg")).toHaveLength(2);
+    expect(cell).toHaveTextContent("Practice average: 7 m/s");
+    expect(cell).toHaveTextContent("Game average: 9 m/s");
+  });
+
+  it("save each input to its own side", () => {
+    const { setValue, setGameValue } = renderRow(tracked);
+    fireEvent.change(recordInput("peakVelocity"), { target: { value: "6" } });
+    fireEvent.change(recordInput("peakVelocityGame"), { target: { value: "9" } });
+    expect(setValue).toHaveBeenCalledWith(6);
+    expect(setGameValue).toHaveBeenCalledWith(9);
   });
 });

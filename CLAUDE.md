@@ -294,7 +294,6 @@ The app column width and height are controlled by media queries in `src/index.cs
 
 ### Other conventions
 
-- No em dashes in prose - use regular hyphens. The "—" empty-value mark is allowed.
 - `APP_VERSION` and `APP_VERSION_DESC` constants in `App.tsx` control the version footer.
 
 ## Git conventions

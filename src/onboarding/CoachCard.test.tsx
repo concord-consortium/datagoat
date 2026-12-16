@@ -7,7 +7,9 @@ import type { CoachMarkContextValue } from "./CoachMarkContext";
 
 const ctx = vi.hoisted(() => ({
   openKey: null as string | null,
+  closingKey: null as string | null,
   close: (() => {}) as () => void,
+  finishClose: (() => {}) as (cardKey: string) => void,
   register: (() => {}) as (card: unknown) => void,
   startTour: (() => true) as () => boolean,
 }));
@@ -15,13 +17,23 @@ const ctx = vi.hoisted(() => ({
 vi.mock("./CoachMarkContext", () => ({
   useCoachMark: (): Partial<CoachMarkContextValue> => ({
     openKey: ctx.openKey,
+    closingKey: ctx.closingKey,
     close: ctx.close,
+    finishClose: ctx.finishClose,
     register: ctx.register,
     unregister: () => {},
     firstVisit: false,
     startTour: ctx.startTour,
   }),
 }));
+
+// The goat driver; its own tests are in src/goat/coachGoat.test.ts.
+const goat = vi.hoisted(() => ({
+  enter: vi.fn(),
+  exit: vi.fn((): boolean => true),
+  abort: vi.fn(),
+}));
+vi.mock("../goat/coachGoat", () => goat);
 
 // jsdom has no layout; an element in the page counts as laid out.
 vi.mock("@concord-consortium/coachmarks", () => ({
@@ -33,7 +45,12 @@ import { focusFirstContentControl } from "../components/common/skipLink";
 
 beforeEach(() => {
   ctx.openKey = null;
+  ctx.closingKey = null;
   ctx.close = vi.fn();
+  ctx.finishClose = vi.fn();
+  goat.enter.mockClear();
+  goat.exit.mockReset().mockReturnValue(true);
+  goat.abort.mockClear();
   ctx.register = vi.fn();
   ctx.startTour = vi.fn(() => true);
 });
@@ -117,6 +134,71 @@ describe("CoachCard", () => {
     });
   });
 
+  describe("goat", () => {
+    it("plays the screen's opening move when the card opens", () => {
+      ctx.openKey = "dashboard";
+      render(<CoachCard screen="dashboard" />);
+      expect(goat.enter).toHaveBeenCalledOnce();
+      const [subject, opts] = goat.enter.mock.calls[0] as unknown as [
+        { svg: () => SVGSVGElement | null; live: () => boolean },
+        { opening: string },
+      ];
+      expect(opts).toEqual({ opening: "yes2" });
+      // the rig's own SVG, inside the card
+      const svg = subject.svg();
+      expect(svg?.classList.contains("goat-svg")).toBe(true);
+      expect(screen.getByRole("region", { name: "Your Dashboard" }).contains(svg)).toBe(true);
+      expect(subject.live()).toBe(true);
+    });
+
+    it("stops the goat when the card closes or unmounts", () => {
+      ctx.openKey = "dashboard";
+      const { rerender, unmount } = render(<CoachCard screen="dashboard" />);
+      expect(goat.abort).not.toHaveBeenCalled();
+      ctx.openKey = null;
+      rerender(<CoachCard screen="dashboard" />);
+      expect(goat.abort).toHaveBeenCalledOnce();
+      ctx.openKey = "dashboard";
+      rerender(<CoachCard screen="dashboard" />);
+      unmount();
+      expect(goat.abort).toHaveBeenCalledTimes(2);
+    });
+
+    it("plays the closing move while closing, knocking the title, and then finishes the close", () => {
+      ctx.openKey = "log";
+      ctx.closingKey = "log";
+      render(<CoachCard screen="log" />);
+      expect(goat.exit).toHaveBeenCalledOnce();
+      const [, opts, done] = goat.exit.mock.calls[0] as unknown as [
+        unknown,
+        { closing: string; knock: { target: HTMLElement; knocked: string; soft: string } },
+        () => void,
+      ];
+      expect(opts.closing).toBe("random");
+      expect(opts.knock.target).toBe(screen.getByRole("heading", { level: 2 }));
+      expect(opts.knock.knocked).toBeTruthy();
+      expect(opts.knock.soft).toBeTruthy();
+      expect(ctx.finishClose).not.toHaveBeenCalled();
+      done();
+      expect(ctx.finishClose).toHaveBeenCalledWith("log");
+    });
+
+    it("finishes the close at once when there's no closing move to play", () => {
+      goat.exit.mockReturnValue(false);
+      ctx.openKey = "log";
+      ctx.closingKey = "log";
+      render(<CoachCard screen="log" />);
+      expect(ctx.finishClose).toHaveBeenCalledWith("log");
+    });
+
+    it("plays no closing move for a card that isn't closing", () => {
+      ctx.openKey = "log";
+      ctx.closingKey = "dashboard";
+      render(<CoachCard screen="log" />);
+      expect(goat.exit).not.toHaveBeenCalled();
+    });
+  });
+
   describe("More", () => {
     // The card inside <main>, with some of the Dashboard's tour targets.
     function renderInMain(...targets: string[]) {
@@ -182,6 +264,27 @@ describe("CoachCard", () => {
       setReducedMotion(true);
       renderInMain("dash-calendar");
       fireEvent.click(more()!);
+      expect(ctx.startTour).toHaveBeenCalledOnce();
+    });
+
+    it("stops the goat before the card collapses", () => {
+      setReducedMotion(true);
+      renderInMain("dash-calendar");
+      goat.abort.mockClear();
+      fireEvent.click(more()!);
+      expect(goat.abort).toHaveBeenCalled();
+      expect(goat.abort.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(ctx.startTour).mock.invocationCallOrder[0],
+      );
+    });
+
+    it("still starts the tour while the closing move plays, stopping it first", () => {
+      setReducedMotion(true);
+      ctx.closingKey = "dashboard";
+      renderInMain("dash-calendar");
+      goat.abort.mockClear();
+      fireEvent.click(more()!);
+      expect(goat.abort).toHaveBeenCalled();
       expect(ctx.startTour).toHaveBeenCalledOnce();
     });
 

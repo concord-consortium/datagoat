@@ -18,6 +18,7 @@ export function OpenCoachCards({ children }: { children: ReactNode }) {
     () => ({
       registered,
       openKey: registered?.cardKey ?? null,
+      closingKey: null,
       firstVisit: true,
       register: setRegistered,
       unregister,
@@ -25,6 +26,7 @@ export function OpenCoachCards({ children }: { children: ReactNode }) {
       startTour: () => false,
       activateFromLogo: () => {},
       close: () => {},
+      finishClose: () => {},
       logoButtonRef: { current: null },
     }),
     [registered, unregister],

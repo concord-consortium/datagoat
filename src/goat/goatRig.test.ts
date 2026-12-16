@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+// The shared frame loop: one requestAnimationFrame loop drives every mounted
+// goat, stops when nothing plays, pauses while the tab is hidden, and forgets
+// an unmounted goat.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GoatRig } from "./goatRig";
+
+let frames: FrameRequestCallback[] = [];
+let hidden = false;
+
+function runFrame(now: number) {
+  const queued = frames;
+  frames = [];
+  queued.forEach((cb) => cb(now));
+}
+
+function rootTransform(svg: SVGSVGElement) {
+  return svg.querySelector('[data-bone="root"]')!.getAttribute("transform");
+}
+
+beforeEach(() => {
+  frames = [];
+  hidden = false;
+  vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+    frames.push(cb);
+    return frames.length;
+  });
+  vi.stubGlobal("cancelAnimationFrame", () => {
+    frames = [];
+  });
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+  vi.spyOn(performance, "now").mockReturnValue(1000);
+});
+
+afterEach(() => {
+  GoatRig.stop();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  document.body.innerHTML = "";
+});
+
+function mountGoat() {
+  const host = document.createElement("span");
+  document.body.appendChild(host);
+  return GoatRig.mount(host);
+}
+
+describe("GoatRig frame loop", () => {
+  it("mounts at the rest pose and does not start the loop", () => {
+    const svg = mountGoat();
+    expect(rootTransform(svg)).toContain("translate(0 0)");
+    expect(frames).toHaveLength(0);
+    GoatRig.unmount(svg);
+  });
+
+  it("plays a move, then stops the loop and calls done when it ends", () => {
+    const svg = mountGoat();
+    const done = vi.fn();
+    GoatRig.play("jump1", done, svg);
+    expect(frames).toHaveLength(1);
+
+    runFrame(1000 + GoatRig.moves.jump1.dur / 2);
+    expect(rootTransform(svg)).not.toContain("translate(0 0)");
+    expect(frames).toHaveLength(1);
+
+    runFrame(1000 + GoatRig.moves.jump1.dur + 1);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(frames).toHaveLength(0);
+    GoatRig.unmount(svg);
+  });
+
+  it("forgets an unmounted goat: no more frames, no done", () => {
+    const svg = mountGoat();
+    const done = vi.fn();
+    GoatRig.play("jump1", done, svg);
+    GoatRig.unmount(svg);
+    const before = rootTransform(svg);
+
+    runFrame(1000 + GoatRig.moves.jump1.dur / 2);
+    expect(rootTransform(svg)).toBe(before);
+    expect(frames).toHaveLength(0);
+
+    runFrame(1000 + GoatRig.moves.jump1.dur + 1);
+    expect(done).not.toHaveBeenCalled();
+  });
+
+  it("pauses while the tab is hidden and resumes when it is shown", () => {
+    const svg = mountGoat();
+    GoatRig.play("jump1", undefined, svg);
+    hidden = true;
+    const before = rootTransform(svg);
+
+    runFrame(1000 + GoatRig.moves.jump1.dur / 2);
+    expect(rootTransform(svg)).toBe(before);
+    expect(frames).toHaveLength(0);
+
+    // A visibilitychange while still hidden starts nothing.
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(frames).toHaveLength(0);
+
+    hidden = false;
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(frames).toHaveLength(1);
+    runFrame(1000 + GoatRig.moves.jump1.dur / 2);
+    expect(rootTransform(svg)).not.toBe(before);
+    GoatRig.unmount(svg);
+  });
+
+  it("does not restart the loop on show when nothing is playing", () => {
+    const svg = mountGoat();
+    hidden = false;
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(frames).toHaveLength(0);
+    GoatRig.unmount(svg);
+  });
+});

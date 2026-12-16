@@ -1,0 +1,15 @@
+/* The span the rig mounts into. It is only as big as the goat. */
+.goat {
+  display: block;
+  line-height: 0;
+}
+
+/* The rig's SVG, white. 56.25px is 75% of the 75px coach-card circle; the
+   height keeps the rig's 140:116 shape (56.25 x 116 / 140 = 46.607). */
+.goat svg {
+  display: block;
+  fill: #FFFFFF;
+  height: 46.607px;
+  overflow: visible;
+  width: 56.25px;
+}

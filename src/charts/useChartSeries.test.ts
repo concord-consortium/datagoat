@@ -1,5 +1,8 @@
+// @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
-import { generateDemoSeries } from "./useChartSeries";
+import { renderHook } from "@testing-library/react";
+import { generateDemoSeries, useChartSeries } from "./useChartSeries";
+import { emptyPerformanceEntry, type PerformanceEntry } from "../types/data";
 import { isoAtDaysAgo } from "../utils/dates";
 
 describe("generateDemoSeries", () => {
@@ -62,5 +65,48 @@ describe("generateDemoSeries", () => {
     // if the rate is tweaked slightly later.
     expect(nulls).toBeGreaterThan(5);
     expect(nulls).toBeLessThan(40);
+  });
+});
+
+describe("generateDemoSeries seed key", () => {
+  it("draws a game series from the metric's generator without repeating the practice values", () => {
+    const practice = generateDemoSeries("peakVelocity", 30);
+    const game = generateDemoSeries("peakVelocity", 30, "peakVelocityGame");
+    expect(game).not.toEqual(practice);
+    for (const d of game) {
+      if (d.value === null) continue;
+      expect(d.value).toBeGreaterThanOrEqual(0);
+      expect(d.value).toBeLessThanOrEqual(15);
+    }
+  });
+});
+
+describe("useChartSeries", () => {
+  const todayWith = (metrics: PerformanceEntry["metrics"]): PerformanceEntry[] => [
+    { ...emptyPerformanceEntry(isoAtDaysAgo(0)), metrics },
+  ];
+  const base = { type: "performance" as const, healthEntries: [], competitionEntries: [], rangeDays: 7, demoMode: false };
+
+  it("pairs a related metric's practice and game readings by date", () => {
+    const { result } = renderHook(() =>
+      useChartSeries({ ...base, metricId: "peakVelocity", performanceEntries: todayWith({ peakVelocity: 7, peakVelocityGame: 6 }) }),
+    );
+    expect(result.current[6]).toEqual({ date: isoAtDaysAgo(0), value: 7, gameValue: 6 });
+    expect(result.current[0]).toEqual({ date: isoAtDaysAgo(6), value: null, gameValue: null });
+  });
+
+  it("leaves an unrelated metric's series as it was", () => {
+    const { result } = renderHook(() =>
+      useChartSeries({ ...base, metricId: "verticalJump", performanceEntries: todayWith({ verticalJump: 20 }) }),
+    );
+    expect(result.current[6]).toEqual({ date: isoAtDaysAgo(0), value: 20 });
+  });
+
+  it("gives a related metric a game series in demo mode", () => {
+    const { result } = renderHook(() =>
+      useChartSeries({ ...base, metricId: "peakVelocity", performanceEntries: [], demoMode: true }),
+    );
+    expect(result.current).toHaveLength(7);
+    expect(result.current.every((d) => d.gameValue !== undefined)).toBe(true);
   });
 });

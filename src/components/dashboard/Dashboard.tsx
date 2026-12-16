@@ -3,7 +3,7 @@ import { ActivityCalendar } from "./ActivityCalendar";
 import { DashLogHeader } from "./DashLogHeader";
 import { DashboardChartCard } from "./DashboardChartCard";
 import { CodapButton } from "./CodapButton";
-import { QuickViewsGrid, buildQuickViewItems } from "./QuickViewsGrid";
+import { QuickViewsGrid, buildQuickViewItems, showsLatestAnswers } from "./QuickViewsGrid";
 import { useUser } from "../../contexts/UserContext";
 import { useData, useOlderEntries } from "../../contexts/DataContext";
 import { useDemoMode } from "../../contexts/DemoModeContext";
@@ -13,7 +13,9 @@ import { buildWasLogged } from "../../utils/healthCompleteness";
 import { capitalizeAthleteType, capitalizeGender } from "../../charts/chartSeries";
 import { useChartConfigSync } from "../../charts/metricChartConfig";
 import { DEFAULT_PROFILE_KEY } from "../../data/profileVariants";
+import { getCompTermLabel } from "../../data/competitionTerms";
 import { todayMidnight } from "../../utils/dates";
+import { gameMetricId, isRelatedMetric } from "../../metrics/metricAccessor";
 import { CoachCard } from "../../onboarding/CoachCard";
 import css from "./Dashboard.module.css";
 
@@ -62,10 +64,19 @@ export function Dashboard() {
   const remainingCount = remainingToLog(tracked, today, wasLogged).length;
   const loggedOfDue = dueCount - remainingCount;
 
-  // Yearly cards reach back past the listeners' one-year window. Older
-  // entries fall outside every other card's periods, so all cards can share
-  // the combined arrays.
-  const older = useOlderEntries(tracked.filter((m) => m.schedule?.period === "yearly"));
+  // Yearly cards, and Yes/No cards showing their latest answers, reach back
+  // past the listeners' one-year window. Older entries fall outside every
+  // other card's periods, so all cards can share the combined arrays.
+  const older = useOlderEntries(
+    tracked.flatMap((m) => {
+      const period = m.schedule?.period ?? "irregular";
+      if (period !== "yearly" && !showsLatestAnswers(m.id, period)) return [];
+      // A game-only entry holds just the game key, so query that too.
+      return isRelatedMetric(m.id) && m.type !== "health"
+        ? [m, { id: gameMetricId(m.id), type: m.type }]
+        : [m];
+    }),
+  );
   const quickViewItems = useMemo(
     () =>
       buildQuickViewItems(
@@ -147,7 +158,10 @@ export function Dashboard() {
         <hr className={css.sectionRule} aria-hidden="true" />
 
         <div className={css.dashLogSection}>
-          <QuickViewsGrid items={quickViewItems} />
+          <QuickViewsGrid
+            items={quickViewItems}
+            gameLabel={getCompTermLabel(profile?.competitionTerm ?? "")}
+          />
         </div>
 
         <hr className={css.sectionRule} aria-hidden="true" />

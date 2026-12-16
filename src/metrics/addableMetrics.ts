@@ -304,6 +304,7 @@ export const ADDABLE_PERFORMANCE: MetricDefinition[] = [
     howCollected: "GPS unit, analyzed after collection.",
     description: "Total distance divided by total time in a session or drill.",
     inputType: "numeric",
+    related: true,
   },
   {
     id: "beepTest",
@@ -339,6 +340,7 @@ export const ADDABLE_PERFORMANCE: MetricDefinition[] = [
     howCollected: "GPS unit, analyzed after collection.",
     description: "Total distance traveled in a session.",
     inputType: "numeric",
+    related: true,
   },
   {
     id: "forwardAcceleration",
@@ -375,6 +377,7 @@ export const ADDABLE_PERFORMANCE: MetricDefinition[] = [
     howCollected: "GPS unit, analyzed after collection.",
     description: "Highest velocity achieved in a session or specific drill.",
     inputType: "numeric",
+    related: true,
   },
   // Removed as a choice Aug 2026 (restore by uncommenting). Existing entries are orphaned.
   /*

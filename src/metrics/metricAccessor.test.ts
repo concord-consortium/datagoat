@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
+  gameMetricId,
   getMetricValue,
   isMetricFilled,
+  isRelatedMetric,
   resolveStorage,
   resolveWrite,
   scalarFilled,
@@ -84,6 +86,11 @@ describe("scalarFilled", () => {
 });
 
 describe("isMetricFilled", () => {
+  it("counts a related metric as filled when either side is", () => {
+    expect(isMetricFilled(tracked("peakVelocity", "performance"), perf({ peakVelocityGame: 8 }))).toBe(true);
+    expect(isMetricFilled(tracked("peakVelocity", "performance"), perf({}))).toBe(false);
+  });
+
   it("delegates health availability to the tree check", () => {
     const t = tracked("availability", "health");
     expect(isMetricFilled(t, health({ availability: {} }))).toBe(false);
@@ -93,6 +100,13 @@ describe("isMetricFilled", () => {
         health({ availability: { practiceHeld: false, gameHeld: false } }),
       ),
     ).toBe(true);
+  });
+
+  it("counts availability as filled once either side has a participation answer", () => {
+    const t = tracked("availability", "health");
+    expect(isMetricFilled(t, health({ availability: { gameHeld: true, gameParticipation: false } }))).toBe(true);
+    expect(isMetricFilled(t, health({ availability: { practiceHeld: true } }))).toBe(false);
+    expect(isMetricFilled(t, health({ availability: { practiceHeld: false } }))).toBe(false);
   });
 
   it("uses scalarFilled for every other metric", () => {
@@ -142,5 +156,20 @@ describe("resolveWrite", () => {
       slice: "health",
       partial: { hydration: undefined },
     });
+  });
+});
+
+describe("related metrics", () => {
+  it("are the built-ins logged separately for practice and game", () => {
+    for (const id of ["availability", "peakVelocity", "averageVelocity", "distance"]) {
+      expect(isRelatedMetric(id)).toBe(true);
+    }
+    expect(isRelatedMetric("hydration")).toBe(false);
+    expect(isRelatedMetric("forwardAcceleration")).toBe(false);
+    expect(isRelatedMetric("some-custom-id")).toBe(false);
+  });
+
+  it("store the game reading under a sibling id", () => {
+    expect(gameMetricId("peakVelocity")).toBe("peakVelocityGame");
   });
 });

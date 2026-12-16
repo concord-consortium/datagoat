@@ -71,3 +71,35 @@
     transition: none;
   }
 }
+
+.pairedInputs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Label above the input: beside it, the label, input and a long unit
+   ("m/s or mph") don't fit the cell and the input shrinks to one digit. */
+.pairedSide {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Each side's summary is placed level with its input (top and height set
+   from the measured input). */
+.pairedSummaryCell {
+  position: relative;
+}
+
+.pairedTrack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  justify-content: center;
+}
+
+.pairedLabel {
+  font-size: 16px;
+  color: var(--subtext);
+}

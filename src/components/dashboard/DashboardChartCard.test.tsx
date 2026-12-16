@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 
 import type { ProfileLoadState, UserProfile } from "../../types/profile";
 import { isoAtDaysAgo } from "../../utils/dates";
+import { emptyCompetitionEntry, emptyPerformanceEntry, type PerformanceEntry } from "../../types/data";
 
 const ctx = vi.hoisted(() => ({
   loadState: {
@@ -580,5 +581,66 @@ describe("graph type", () => {
     await userEvent.click(screen.getByRole("button", { name: "Average Goal Achievement" }));
     expect(ctx.updateMetric).toHaveBeenLastCalledWith("c_w", { chartType: "donut" });
     expect(ctx.saveOverride).not.toHaveBeenCalled();
+  });
+});
+
+describe("related practice and game metric", () => {
+  afterEach(() => setMetricOverrides({}));
+
+  const todayWith = (metrics: PerformanceEntry["metrics"]): PerformanceEntry[] => [
+    { ...emptyPerformanceEntry(isoAtDaysAgo(0)), metrics },
+  ];
+  const draw = (metrics: PerformanceEntry["metrics"]) =>
+    render(
+      <Card
+        tracked={trackedOf("performance", ["peakVelocity"])}
+        healthEntries={[]}
+        performanceEntries={todayWith(metrics)}
+        competitionEntries={[]}
+      />,
+    );
+
+  it("names both series and averages with the profile's game term, and heads the table with it", () => {
+    const reset = setProfile({ competitionTerm: "match" });
+    try {
+      const { container } = draw({ peakVelocity: 7, peakVelocityGame: 6 });
+      expect(getSvgDesc(container)).toContain(
+        "Practice and Match bars side by side. Practice average: 7 m/s. Match average: 6 m/s.",
+      );
+      expect(screen.getByRole("columnheader", { name: "Match" })).toBeInTheDocument();
+    } finally {
+      reset();
+    }
+  });
+
+  it("describes both donut percentages in the label's words", () => {
+    setMetricOverrides({ peakVelocity: { chartType: "donut", goalRaw: 6.5 } });
+    const { container } = draw({ peakVelocity: 7, peakVelocityGame: 6 });
+    expect(getSvgDesc(container)).toContain(
+      "Goal of 6.5 m/s achieved. Practice: 100% of practices. Game: 0% of games.",
+    );
+  });
+});
+
+describe("DashboardChartCard, Yes/No", () => {
+  it("draws one bar per answer by date and describes the counts, not a goal or average", () => {
+    const answer = (daysAgo: number, win: number) => ({
+      ...emptyCompetitionEntry(isoAtDaysAgo(daysAgo)),
+      metrics: { winningPercentage: win },
+    });
+    // Winning Percentage is as-needed, so the card opens at 3 months.
+    const { container } = render(
+      <Card
+        tracked={trackedOf("competition", ["winningPercentage"])}
+        healthEntries={[]}
+        performanceEntries={[]}
+        competitionEntries={[answer(40, 1), answer(10, 0), answer(3, 1)]}
+      />,
+    );
+    expect(container.querySelectorAll('rect[class*="barAtOrAboveGoal"]')).toHaveLength(2);
+    expect(container.querySelectorAll('rect[class*="barBelowGoal"]')).toHaveLength(1);
+    const desc = getSvgDesc(container);
+    expect(desc).toContain("Win 2, Loss 1.");
+    expect(desc).not.toMatch(/Goal|average/);
   });
 });

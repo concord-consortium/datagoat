@@ -97,6 +97,8 @@
      days; below-goal renders muted green for "missed goal" days. */
   --above-goal: #2ECC52;
   --below-goal: #4A7A5B;
+  /* Game bars of a practice/game pair: --accent when met, this when not. */
+  --game-below-goal: #2B6C8F;
   --hero-goal: #FF9F43;
 
   /* Motion duration tokens */

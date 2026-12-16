@@ -23,7 +23,7 @@ import { customAsMetricDefinition } from "../metrics/customMetricDefinition";
 import { formatSchedule, resolveSchedule } from "../types/metricSchedule";
 import { DEFAULT_PROFILE_KEY } from "../data/profileVariants";
 import { resolveGoalText } from "../data/metricGoals";
-import { getCompTermPlural } from "../data/competitionTerms";
+import { getCompTermLabel, getCompTermPlural } from "../data/competitionTerms";
 import { HYDRATION_HEXES } from "../data/hydrationColors";
 import { useUser } from "../contexts/UserContext";
 import {
@@ -37,8 +37,12 @@ import {
   computeAverage,
   describeGoalAttainment,
   describeHeroGoal,
+  describePairedAverages,
+  describeYesNo,
   formatMetricValue,
+  isPaired,
   lookupGoalLine,
+  type SeriesPoint,
 } from "./chartSeries";
 import { getMetricChartConfig, useChartConfigSync } from "./metricChartConfig";
 import { useChartSeries } from "./useChartSeries";
@@ -103,6 +107,7 @@ export function MetricDetail({ type }: MetricDetailProps) {
   const profileKey = profile
     ? `${capitalizeGender(profile.gender)}/${capitalizeAthleteType(profile.athleteType)}`
     : DEFAULT_PROFILE_KEY;
+  const gameLabel = getCompTermLabel(profile?.competitionTerm ?? "");
 
   const health = useHealthData();
   const competition = useCompetitionData();
@@ -158,15 +163,17 @@ export function MetricDetail({ type }: MetricDetailProps) {
     (effectiveSchedule.period !== "irregular" && !metric.whenCollected);
 
   const config = getMetricChartConfig(metric.id);
-  const average = computeAverage(series, {
-    nullsCountAsZero: config.nullsCountAsZero,
-  });
+  const average = computeAverage(series);
 
   const description = dataLoading
     ? `${metric.name} chart is loading.`
-    : config.chartType === "donut"
-    ? `${metric.name} ${rangeDescriptionPhrase(range)}. ${describeGoalAttainment(config, series, goalLine)}`
-    : composeDescription(metric, range, goalLine, average);
+    : config.chartType === "donut" || config.isYesNo
+    ? `${metric.name} ${rangeDescriptionPhrase(range)}. ${
+        config.chartType === "donut"
+          ? describeGoalAttainment(config, series, goalLine, gameLabel)
+          : describeYesNo(config, series, gameLabel)
+      }`
+    : composeDescription(metric, range, goalLine, average, series, gameLabel);
 
   // Goal-line text under Estimated Range. Prototype renders only when
   // gender + athleteType are known; React port defers to the profile
@@ -194,6 +201,7 @@ export function MetricDetail({ type }: MetricDetailProps) {
           averageLine={average}
           title={`Your ${metric.name}`}
           description={description}
+          gameLabel={gameLabel}
           dataTableTitle={`${metric.name} data`}
           rangeKey={range}
           loading={dataLoading}
@@ -484,6 +492,8 @@ function composeDescription(
   range: TimeRangeKey,
   goalLine: number | undefined,
   average: number | undefined,
+  series: SeriesPoint[],
+  gameLabel: string,
 ): string {
   return [
     `${metric.name} ${rangeDescriptionPhrase(range)}.`,
@@ -491,9 +501,11 @@ function composeDescription(
       ? `Goal: ${formatMetricValue(metric.id, goalLine)}.`
       : null,
     describeHeroGoal(metric.id),
-    average !== undefined
-      ? `Recent average: ${formatMetricValue(metric.id, average)}.`
-      : null,
+    isPaired(series)
+      ? describePairedAverages(metric.id, series, gameLabel)
+      : average !== undefined
+        ? `Recent average: ${formatMetricValue(metric.id, average)}.`
+        : null,
   ]
     .filter(Boolean)
     .join(" ");

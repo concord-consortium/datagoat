@@ -18,8 +18,6 @@ function renderTree(value: Avail) {
       labelledBy="lbl"
     />,
   );
-  // Order matches the rendered tree. Participation radios are only mounted
-  // when the corresponding held=true, so indices shift with `value`.
   const radios = Array.from(
     utils.container.querySelectorAll("input[type='radio']"),
   ) as HTMLInputElement[];
@@ -27,72 +25,96 @@ function renderTree(value: Avail) {
 }
 
 describe("AvailabilityTree", () => {
-  it("clears practiceParticipation when practiceHeld flips to false", () => {
-    const { radios, onChange } = renderTree({
-      ...EMPTY,
-      practiceHeld: true,
-      practiceParticipation: true,
-    });
-    fireEvent.click(radios[1]); // practice N
-    expect(onChange).toHaveBeenCalledWith({
-      ...EMPTY,
-      practiceHeld: false,
-      practiceParticipation: undefined,
-    });
+  // Radio order: 0 practice Y, 1 practice N, 2 game Y, 3 game N.
+  it("asks whether you participated, if there was a practice or a game", () => {
+    const { getByText } = renderTree(EMPTY);
+    expect(getByText("If there was a practice, did you participate?")).toBeTruthy();
+    expect(getByText("If there was a game, did you participate?")).toBeTruthy();
   });
 
-  it("clears gameParticipation when gameHeld flips to false", () => {
-    const { radios, onChange } = renderTree({
-      ...EMPTY,
+  it("records the event as held along with the answer", () => {
+    const { radios, onChange } = renderTree(EMPTY);
+    fireEvent.click(radios[3]);
+    expect(onChange).toHaveBeenCalledWith({ gameHeld: true, gameParticipation: false });
+  });
+
+  it("keeps the other side's answer", () => {
+    const { radios, onChange } = renderTree({ gameHeld: true, gameParticipation: true });
+    fireEvent.click(radios[0]);
+    expect(onChange).toHaveBeenCalledWith({
       gameHeld: true,
-      gameParticipation: false,
-    });
-    // 0=practice Y, 1=practice N, 2=game Y, 3=game N, 4=game played, 5=game dnp
-    fireEvent.click(radios[3]); // game N
-    expect(onChange).toHaveBeenCalledWith({
-      ...EMPTY,
-      gameHeld: false,
-      gameParticipation: undefined,
-    });
-  });
-
-  it("preserves participation when practiceHeld flips to true", () => {
-    const { radios, onChange } = renderTree({
-      ...EMPTY,
-      practiceHeld: false,
-    });
-    fireEvent.click(radios[0]); // practice Y
-    expect(onChange).toHaveBeenCalledWith({
-      ...EMPTY,
-      practiceHeld: true,
-      practiceParticipation: undefined,
-    });
-  });
-
-  it("sets practiceParticipation when selected", () => {
-    const { radios, onChange } = renderTree({
-      ...EMPTY,
-      practiceHeld: true,
-    });
-    fireEvent.click(radios[2]); // played
-    expect(onChange).toHaveBeenCalledWith({
-      ...EMPTY,
+      gameParticipation: true,
       practiceHeld: true,
       practiceParticipation: true,
     });
   });
 
-  it("sets gameParticipation to dnp when selected", () => {
-    const { radios, onChange } = renderTree({
-      ...EMPTY,
-      gameHeld: true,
+  it("clears both fields when the chosen answer is clicked again", () => {
+    const { radios, onChange } = renderTree({ practiceHeld: true, practiceParticipation: false });
+    expect(radios[1].checked).toBe(true);
+    fireEvent.click(radios[1]);
+    expect(onChange).toHaveBeenCalledWith({ practiceHeld: undefined, practiceParticipation: undefined });
+  });
+
+  it("tells the athlete how to clear an answer", () => {
+    const { getByRole } = renderTree(EMPTY);
+    expect(getByRole("group")).toHaveAccessibleDescription("To clear an answer, select it again.");
+  });
+
+  it("shows no answer for an older entry that says the event was not held", () => {
+    const { radios } = renderTree({ practiceHeld: false, gameHeld: true });
+    expect(radios.some((r) => r.checked)).toBe(false);
+  });
+
+  it("uses the athlete's term for a game", () => {
+    const { getByText } = render(
+      <AvailabilityTree competitionTerm="match" value={EMPTY} onChange={vi.fn()} labelledBy="lbl" />,
+    );
+    expect(getByText("If there was a match, did you participate?")).toBeTruthy();
+  });
+
+  it("names each Y/N pair by its question", () => {
+    const { getAllByRole } = renderTree(EMPTY);
+    const groups = getAllByRole("radiogroup");
+    expect(groups.map((g) => g.getAttribute("aria-labelledby")).every(Boolean)).toBe(true);
+    expect(groups).toHaveLength(2);
+  });
+
+  describe("no practice or game", () => {
+    const restDay = (utils: ReturnType<typeof renderTree>) =>
+      utils.getByRole("checkbox", { name: "No practice or game today" }) as HTMLInputElement;
+
+    it("records both events as not held, so the day counts as logged", () => {
+      const utils = renderTree(EMPTY);
+      fireEvent.click(restDay(utils));
+      expect(utils.onChange).toHaveBeenCalledWith({
+        practiceHeld: false,
+        practiceParticipation: undefined,
+        gameHeld: false,
+        gameParticipation: undefined,
+      });
     });
-    // 0=practice Y, 1=practice N, 2=game Y, 3=game N, 4=game played, 5=game dnp
-    fireEvent.click(radios[5]); // game dnp
-    expect(onChange).toHaveBeenCalledWith({
-      ...EMPTY,
-      gameHeld: true,
-      gameParticipation: false,
+
+    it("is checked for a stored rest day and clears it when clicked again", () => {
+      const utils = renderTree({ practiceHeld: false, gameHeld: false });
+      expect(restDay(utils).checked).toBe(true);
+      fireEvent.click(restDay(utils));
+      expect(utils.onChange).toHaveBeenCalledWith({
+        practiceHeld: undefined,
+        practiceParticipation: undefined,
+        gameHeld: undefined,
+        gameParticipation: undefined,
+      });
+    });
+
+    it("gives way when a question is answered", () => {
+      const utils = renderTree({ practiceHeld: false, gameHeld: false });
+      fireEvent.click(utils.radios[0]);
+      expect(utils.onChange).toHaveBeenCalledWith({
+        practiceHeld: true,
+        practiceParticipation: true,
+        gameHeld: undefined,
+      });
     });
   });
 });

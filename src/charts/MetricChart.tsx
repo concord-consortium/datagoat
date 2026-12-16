@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ChartDataTable } from "./ChartDataTable";
 import { GoalDonut } from "./GoalDonut";
 import { MetricBarChart } from "./MetricBarChart";
+import type { SeriesPoint } from "./chartSeries";
 import { getMetricChartConfig, type MetricChartConfig } from "./metricChartConfig";
 import type { TimeRangeKey } from "./timeRanges";
 import { If } from "../components/common/If";
@@ -14,7 +15,7 @@ import css from "./MetricChart.module.css";
 export interface MetricChartProps {
   type: "line" | "bar" | "donut";
   metricId: string;
-  data: Array<{ date: string; value: number | null }>;
+  data: SeriesPoint[];
   goalLine?: number;
   averageLine?: number;
   // Title becomes the <title> in the SVG and is the SR-name. Description
@@ -39,6 +40,8 @@ export interface MetricChartProps {
   hideDataTable?: boolean;
   // The plot's data-tour id, for the guided tours (see onboarding/tourSteps).
   tourTarget?: string;
+  // The profile's game term, for a related metric's game side.
+  gameLabel?: string;
 }
 
 const DEFAULT_WIDTH = 320;
@@ -62,6 +65,7 @@ export function MetricChart({
   config,
   hideDataTable = false,
   tourTarget,
+  gameLabel,
 }: MetricChartProps) {
   const titleId = useId();
   const descId = useId();
@@ -103,6 +107,7 @@ export function MetricChart({
           config={config ?? getMetricChartConfig(metricId)}
           width={width}
           height={height}
+          gameLabel={gameLabel}
         />
       ) : type === "bar" ? (
         <MetricBarChart
@@ -114,6 +119,7 @@ export function MetricChart({
           width={width}
           height={height}
           config={config}
+          gameLabel={gameLabel}
         />
       ) : (
         <g aria-hidden="true">
@@ -155,6 +161,7 @@ export function MetricChart({
           metricId={metricId}
           visuallyHidden={!showData}
           loading={loading}
+          gameLabel={gameLabel}
         />
       </If>
     </div>

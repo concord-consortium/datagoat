@@ -186,6 +186,7 @@ export const HEALTH_METRICS: MetricDefinition[] = [
     questionsToExplore:
       "Does your availability improve when recovery, sleep, and hydration habits are optimized? Are changes in your availability associated with injury, illness, or soreness? Do athletes with higher availability demonstrate better performance outcomes over time? Is there a relationship between your training volume or intensity and your availability the following week? It may be interesting to track your availability over time and compare it with training, recovery, health, and performance measures. Observing patterns may help identify factors that support consistent participation and readiness for training and competition.",
     inputType: "tree",
+    related: true,
     Icon: AvailabilityIcon,
     learnMoreUrl: "https://pubmed.ncbi.nlm.nih.gov/32362281/",
     hideEstimatedRange: true,

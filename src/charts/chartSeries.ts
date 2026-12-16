@@ -6,12 +6,15 @@ import type {
 import { daysAgoFromISO, isoAtDaysAgo, toISO, todayMidnight } from "../utils/dates";
 import { TIME_RANGE_DAYS } from "./timeRanges";
 import type { SchedulePeriod } from "../types/metricSchedule";
+import { getCompTermPlural } from "../data/competitionTerms";
 import { PROFILE_CHART_GOALS } from "../data/profileVariants";
 import {
   getMetricChartConfig,
   getMetricOverride,
   heroGoalOf,
+  isYesAnswer,
   meetsGoal,
+  yesNoWords,
   type MetricChartConfig,
 } from "./metricChartConfig";
 
@@ -82,18 +85,15 @@ export type GoalAttainment =
   | { status: "noEntries"; goalRaw: number }
   | { status: "ok"; goalRaw: number; met: number; total: number; percent: number };
 
-// Share of logged entries that meet the goal. Days with no entry are left
-// out, except for metrics that already count a blank day as 0.
+// Share of logged entries that meet the goal; days with no entry are left out.
 export function goalAttainment(
   data: Array<{ value: number | null }>,
   goalRaw: number | undefined,
-  config: Pick<MetricChartConfig, "lowerIsBetter" | "nullsCountAsZero" | "isYesNo">,
+  config: Pick<MetricChartConfig, "lowerIsBetter" | "isYesNo">,
 ): GoalAttainment {
   const goal = goalRaw ?? (config.isYesNo ? 1 : undefined);
   if (goal === undefined) return { status: "noGoal" };
-  const values = data
-    .map((d) => d.value ?? (config.nullsCountAsZero ? 0 : null))
-    .filter((v): v is number => v !== null);
+  const values = data.map((d) => d.value).filter((v): v is number => v !== null);
   if (values.length === 0) return { status: "noEntries", goalRaw: goal };
   const met = values.filter((v) => meetsGoal(v, goal, config)).length;
   const total = values.length;
@@ -103,11 +103,36 @@ export function goalAttainment(
   return { status: "ok", goalRaw: goal, met, total, percent };
 }
 
+// The donut's label box. A pair gets a line per side in place of the
+// single percentage line.
+export function goalAttainmentLines(
+  config: FormatConfig & Parameters<typeof goalAttainment>[2],
+  data: SeriesPoint[],
+  goalRaw: number | undefined,
+  gameLabel: string,
+): string[] {
+  const practice = goalAttainment(data, goalRaw, config);
+  if (practice.status === "noGoal") return ["No goal set"];
+  const goal = `Goal of ${formatConfigValue(config, practice.goalRaw)} achieved`;
+  if (!isPaired(data)) {
+    return [goal, practice.status === "ok" ? `${practice.percent}% of days this period` : "No entries"];
+  }
+  const side = (name: string, plural: string, a: GoalAttainment) =>
+    `${name}: ${a.status === "ok" ? `${a.percent}% of ${plural}` : "No entries"}`;
+  return [
+    goal,
+    side("Practice", "practices", practice),
+    side(gameLabel, getCompTermPlural(gameLabel), goalAttainment(gameSeries(data), goalRaw, config)),
+  ];
+}
+
 export function describeGoalAttainment(
   config: FormatConfig & Parameters<typeof goalAttainment>[2],
-  data: Array<{ value: number | null }>,
+  data: SeriesPoint[],
   goalRaw: number | undefined,
+  gameLabel = "Game",
 ): string {
+  if (isPaired(data)) return `${goalAttainmentLines(config, data, goalRaw, gameLabel).join(". ")}.`;
   const a = goalAttainment(data, goalRaw, config);
   if (a.status === "noGoal") return "No goal set.";
   if (a.status === "noEntries") return "No entries.";
@@ -201,6 +226,12 @@ export function buildSeries({
   return out;
 }
 
+// Older entries can say an event was not held; that day has no reading.
+function participationValue(held?: boolean, participated?: boolean): number | undefined {
+  if (held !== true || typeof participated !== "boolean") return undefined;
+  return participated ? 100 : 0;
+}
+
 export function readHealthMetric(
   e: HealthEntry,
   metricId: string,
@@ -228,14 +259,9 @@ export function readHealthMetric(
         ? e.leanMass
         : undefined;
     case "availability":
-      // Availability is a tree, not a scalar. Return 1 if both subtrees
-      // are answered, otherwise undefined. The chart placeholder doesn't
-      // render this anyway; keeping it numeric avoids breaking the
-      // shape contract.
-      return typeof e.availability?.practiceHeld === "boolean" &&
-        typeof e.availability?.gameHeld === "boolean"
-        ? 1
-        : undefined;
+      return participationValue(e.availability?.practiceHeld, e.availability?.practiceParticipation);
+    case "availabilityGame":
+      return participationValue(e.availability?.gameHeld, e.availability?.gameParticipation);
     default: {
       // Custom health metric ids: values live in entry.customMetrics
       // rather than as typed fields. A stored 0 is valid data and flows
@@ -271,6 +297,38 @@ function metricValuesByDate({
     }
   }
   return valueByDate;
+}
+
+// One slot of a chart series. A related metric's series also carries the
+// game reading, and `value` is then the practice reading.
+export interface SeriesPoint {
+  date: string;
+  value: number | null;
+  gameValue?: number | null;
+}
+
+// Each slot of the practice series with the game series' reading for the
+// same date. Both come from the same builder, so they share dates.
+export function withGameValues(
+  practice: Array<{ date: string; value: number | null }>,
+  game: Array<{ date: string; value: number | null }>,
+): SeriesPoint[] {
+  const gameByDate = new Map(game.map((d) => [d.date, d.value]));
+  return practice.map((d) => ({ ...d, gameValue: gameByDate.get(d.date) ?? null }));
+}
+
+export function gameSeries(series: SeriesPoint[]): Array<{ date: string; value: number | null }> {
+  return series.map((d) => ({ date: d.date, value: d.gameValue ?? null }));
+}
+
+// The side a trend follows: practice, or the game side when only it has readings.
+export function trendSeries(series: SeriesPoint[]): Array<{ date: string; value: number | null }> {
+  const practiceLogged = series.some((d) => d.value !== null);
+  return practiceLogged || !isPaired(series) ? series : gameSeries(series);
+}
+
+export function isPaired(series: ReadonlyArray<SeriesPoint>): boolean {
+  return series.some((d) => d.gameValue !== undefined);
 }
 
 // Same args as buildSeries, but emits one entry per day in the range
@@ -360,25 +418,68 @@ export function periodWindowValues(args: PeriodSeriesArgs): Array<{ value: numbe
     .map(([, value]) => ({ value }));
 }
 
-// Compute the average over a date-aligned series. Default behavior:
-// filter nulls and average over the days that have data. When
-// `nullsCountAsZero` is true, nulls are treated as 0 and the divisor
-// is the full series length — useful for availability-style metrics
-// where a missing entry semantically means "not available."
-export function computeAverage(
-  series: Array<{ value: number | null }>,
-  options: { nullsCountAsZero?: boolean } = {},
-): number | undefined {
-  if (options.nullsCountAsZero) {
-    if (series.length === 0) return undefined;
-    const sum = series.reduce((s, d) => s + (d.value ?? 0), 0);
-    return sum / series.length;
-  }
+// A Yes/No quick-view card's seven slots: the latest answers, one per slot,
+// oldest first. Slots without an answer come first, dated the days before
+// the oldest answer, so the latest answer always sits at the right.
+export function recentAnswerSeries(
+  args: Omit<BuildSeriesArgs, "rangeDays">,
+  gameId?: string,
+): SeriesPoint[] {
+  const practice = metricValuesByDate(args);
+  const game = gameId === undefined ? undefined : metricValuesByDate({ ...args, metricId: gameId });
+  const today = toISO(todayMidnight());
+  const dates = [...new Set([...practice.keys(), ...(game?.keys() ?? [])])]
+    .filter((d) => d <= today)
+    .sort()
+    .slice(-QUICK_VIEW_SLOTS);
+  const empty = QUICK_VIEW_SLOTS - dates.length;
+  const oldestAgo = dates.length > 0 ? daysAgoFromISO(dates[0]) : -1;
+  const slotDates = [
+    ...Array.from({ length: empty }, (_, i) => isoAtDaysAgo(oldestAgo + empty - i)),
+    ...dates,
+  ];
+  return slotDates.map((date) => {
+    const value = practice.get(date) ?? null;
+    return game ? { date, value, gameValue: game.get(date) ?? null } : { date, value };
+  });
+}
+
+// Average over the days that have data.
+export function computeAverage(series: Array<{ value: number | null }>): number | undefined {
   const filled = series
     .map((d) => d.value)
     .filter((v): v is number => v !== null);
   if (filled.length === 0) return undefined;
   return filled.reduce((s, v) => s + v, 0) / filled.length;
+}
+
+// What a pair's bars and average badges show, for the chart description.
+export function describePairedAverages(metricId: string, series: SeriesPoint[], gameLabel: string): string {
+  const practice = computeAverage(series);
+  const game = computeAverage(gameSeries(series));
+  return [
+    `Practice and ${gameLabel} bars side by side.`,
+    practice !== undefined ? `Practice average: ${formatMetricValue(metricId, practice)}.` : null,
+    game !== undefined ? `${gameLabel} average: ${formatMetricValue(metricId, game)}.` : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+// What a Yes/No bar chart shows, for its description.
+export function describeYesNo(
+  config: Pick<MetricChartConfig, "answerWords">,
+  series: SeriesPoint[],
+  gameLabel = "Game",
+): string {
+  const [yes, no] = yesNoWords(config);
+  const counts = (points: Array<{ value: number | null }>) => {
+    const answers = points.map((d) => d.value).filter((v): v is number => v !== null);
+    const yesCount = answers.filter((v) => isYesAnswer(v)).length;
+    return `${yes} ${yesCount}, ${no} ${answers.length - yesCount}`;
+  };
+  if (!isPaired(series)) return `${counts(series)}.`;
+  return `Practice: ${counts(series)}. ${gameLabel}: ${counts(gameSeries(series))}.`;
 }
 
 export type Trend =

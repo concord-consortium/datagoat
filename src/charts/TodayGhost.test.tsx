@@ -76,4 +76,31 @@ describe("TodayGhost", () => {
     const topLeftY = Number(points[1].split(",")[1]);
     expect(topLeftY).toBeCloseTo(yScalePct(75), 0);
   });
+
+  it("stays away when today's game side is logged", () => {
+    const data = [
+      { date: "2026-05-05", value: 80, gameValue: null },
+      { date: "2026-05-06", value: null, gameValue: 70 },
+    ];
+    const { container } = renderInSvg(
+      <TodayGhost data={data} goalRaw={75} yScale={yScalePct} geom={geom} />,
+    );
+    expect(container.querySelector("polyline")).toBeNull();
+  });
+
+  it("still ghosts a paired today with neither side logged", () => {
+    const data = [{ date: "2026-05-06", value: null, gameValue: null }];
+    const { container } = renderInSvg(
+      <TodayGhost data={data} goalRaw={75} yScale={yScalePct} geom={geom} />,
+    );
+    expect(container.querySelector("polyline")).toBeTruthy();
+  });
+
+  it("ghosts a Yes/No today from the baseline to the top, ignoring the goal", () => {
+    const { container } = renderInSvg(
+      <TodayGhost data={[{ date: "2026-05-06", value: null }]} goalRaw={75} yScale={yScalePct} geom={geom} yesNo />,
+    );
+    const points = container.querySelector("polyline")!.getAttribute("points")!.trim().split(/\s+/);
+    expect(points.map((p) => Number(p.split(",")[1]))).toEqual([84, 16, 16, 84]);
+  });
 });

@@ -1,5 +1,7 @@
 import type { CompetitionEntry, HealthEntry, PerformanceEntry } from "../types/data";
 import type { MetricType } from "./types";
+import { ADDABLE_PERFORMANCE } from "./addableMetrics";
+import { HEALTH_METRICS } from "./healthMetrics";
 
 // The accessor only needs a metric's id and type. Taking this minimal shape
 // (rather than the UI-layer TrackedMetric) keeps this domain module free of a
@@ -8,6 +10,19 @@ import type { MetricType } from "./types";
 export interface MetricRef {
   id: string;
   type: MetricType;
+}
+
+const RELATED_IDS = new Set(
+  [...HEALTH_METRICS, ...ADDABLE_PERFORMANCE].filter((m) => m.related).map((m) => m.id),
+);
+
+export function isRelatedMetric(id: string): boolean {
+  return RELATED_IDS.has(id);
+}
+
+// The id a related metric's game reading is stored and read under.
+export function gameMetricId(id: string): string {
+  return `${id}Game`;
 }
 
 // The five health built-ins stored as named fields on HealthEntry. Every
@@ -73,24 +88,27 @@ export function scalarFilled(value: number | string | undefined): boolean {
   return false;
 }
 
-// Availability counts as filled iff practiceHeld is answered AND (practiceHeld
-// is false OR practiceParticipation is answered) - the tree must be answered to
-// its leaves. Same rule for game. "Answered" means typeof === "boolean".
+// Filled once either side has a participation answer. Older entries could
+// record that neither event was held; those days stay filled.
 export function availabilityFilled(entry: HealthEntry): boolean {
   const a = entry.availability;
   if (!a) return false;
-  const practiceFilled =
-    typeof a.practiceHeld === "boolean" &&
-    (a.practiceHeld === false || typeof a.practiceParticipation === "boolean");
-  const gameFilled =
-    typeof a.gameHeld === "boolean" &&
-    (a.gameHeld === false || typeof a.gameParticipation === "boolean");
-  return practiceFilled && gameFilled;
+  const answered = (held?: boolean, participated?: boolean) =>
+    held === true && typeof participated === "boolean";
+  return (
+    answered(a.practiceHeld, a.practiceParticipation) ||
+    answered(a.gameHeld, a.gameParticipation) ||
+    (a.practiceHeld === false && a.gameHeld === false)
+  );
 }
 
 export function isMetricFilled(tracked: MetricRef, entry: MetricEntry): boolean {
   if (tracked.type === "health" && tracked.id === "availability") {
     return availabilityFilled(entry as HealthEntry);
+  }
+  if (isRelatedMetric(tracked.id)) {
+    const game = getMetricValue({ ...tracked, id: gameMetricId(tracked.id) }, entry);
+    if (scalarFilled(game)) return true;
   }
   return scalarFilled(getMetricValue(tracked, entry));
 }

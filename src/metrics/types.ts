@@ -78,6 +78,9 @@ export interface MetricDefinition {
   // { period: "daily" }, "Quarterly" => { period: "yearly", count: 4 },
   // "2-3x/year" => { period: "yearly", count: 2 }. A user can override it.
   schedule?: MetricSchedule;
+  // Logged as two readings, practice and game, and graphed side by side.
+  // Built-ins only.
+  related?: boolean;
   // Marks a numeric metric as a "time" metric. The finest field to
   // render; the coarsest is derived from the unit via normalizeTimeUnit.
   // Absent => plain numeric. See src/utils/timeValue.ts.

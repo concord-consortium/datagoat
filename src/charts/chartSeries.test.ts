@@ -10,9 +10,18 @@ import {
   goalAttainment,
   describeGoalAttainment,
   formatConfigValue,
+  readHealthMetric,
+  withGameValues,
+  gameSeries,
+  isPaired,
+  trendSeries,
+  describePairedAverages,
+  goalAttainmentLines,
+  describeYesNo,
+  recentAnswerSeries,
 } from "./chartSeries";
 import { setMetricOverrides } from "./metricChartConfig";
-import { emptyHealthEntry, type HealthEntry, type PerformanceEntry } from "../types/data";
+import { emptyHealthEntry, type CompetitionEntry, type HealthEntry, type PerformanceEntry } from "../types/data";
 import { isoAtDaysAgo } from "../utils/dates";
 
 describe("lookupGoalLine", () => {
@@ -217,25 +226,6 @@ describe("computeAverage", () => {
     expect(computeAverage([{ value: null }, { value: null }])).toBeUndefined();
     expect(computeAverage([])).toBeUndefined();
   });
-
-  it("treats nulls as 0 when nullsCountAsZero is true", () => {
-    // (1 + 0 + 3 + 5) / 4 = 2.25
-    expect(
-      computeAverage(sample, { nullsCountAsZero: true }),
-    ).toBe((1 + 0 + 3 + 5) / 4);
-  });
-
-  it("returns undefined for an empty series even with nullsCountAsZero", () => {
-    expect(computeAverage([], { nullsCountAsZero: true })).toBeUndefined();
-  });
-
-  it("returns 0 when every value is null and nullsCountAsZero is true", () => {
-    expect(
-      computeAverage([{ value: null }, { value: null }], {
-        nullsCountAsZero: true,
-      }),
-    ).toBe(0);
-  });
 });
 
 describe("lookupGoalLine with metric overrides", () => {
@@ -434,8 +424,8 @@ describe("goalAttainment", () => {
   it("respects lower-is-better", () => {
     expect(goalAttainment(days(4.3, 4.6, 4.5), 4.5, { lowerIsBetter: true })).toMatchObject({ met: 2, total: 3, percent: 67 });
   });
-  it("counts a blank day as 0 when the metric does", () => {
-    expect(goalAttainment(days(100, null), 80, { nullsCountAsZero: true })).toMatchObject({ met: 1, total: 2, percent: 50 });
+  it("leaves blank days out", () => {
+    expect(goalAttainment(days(100, null, 0), 80, {})).toMatchObject({ met: 1, total: 2, percent: 50 });
   });
   it("takes Yes as the goal for a Y/N metric with none stored", () => {
     expect(goalAttainment(days(1, 0, 1, 1), undefined, { isYesNo: true })).toMatchObject({ goalRaw: 1, percent: 75 });
@@ -468,5 +458,203 @@ describe("describeGoalAttainment", () => {
 describe("formatConfigValue", () => {
   it("rounds, formats and appends the unit", () => {
     expect(formatConfigValue({ formatValue: (v) => `${v}`, unit: "kg", avgDecimals: 1 }, 65.04)).toBe("65 kg");
+  });
+});
+
+describe("readHealthMetric for availability", () => {
+  const entry = (availability: HealthEntry["availability"]): HealthEntry => ({
+    ...emptyHealthEntry("2026-12-01"),
+    availability,
+  });
+
+  it("reads participation as 100 or 0 for each side", () => {
+    const e = entry({ practiceHeld: true, practiceParticipation: true, gameHeld: true, gameParticipation: false });
+    expect(readHealthMetric(e, "availability")).toBe(100);
+    expect(readHealthMetric(e, "availabilityGame")).toBe(0);
+  });
+
+  it("is not logged when there was no event or no answer", () => {
+    const e = entry({ practiceHeld: false, practiceParticipation: true, gameHeld: true });
+    expect(readHealthMetric(e, "availability")).toBeUndefined();
+    expect(readHealthMetric(e, "availabilityGame")).toBeUndefined();
+    expect(readHealthMetric(entry({}), "availability")).toBeUndefined();
+  });
+});
+
+const slots = (...v: Array<number | null>) =>
+  v.map((value, i) => ({ date: `2026-02-0${i + 1}`, value }));
+
+describe("paired practice and game series", () => {
+  const practice = slots(7, null, 0);
+  const game = slots(6, 8, null);
+
+  it("adds each day's game reading beside the practice one, one-sided days included", () => {
+    expect(withGameValues(practice, game)).toEqual([
+      { date: "2026-02-01", value: 7, gameValue: 6 },
+      { date: "2026-02-02", value: null, gameValue: 8 },
+      { date: "2026-02-03", value: 0, gameValue: null },
+    ]);
+  });
+  it("reads a day missing from the game series as not logged", () => {
+    expect(withGameValues(practice, game.slice(0, 1))[1].gameValue).toBeNull();
+  });
+  it("takes the game side out as its own series", () => {
+    expect(gameSeries(withGameValues(practice, game))).toEqual(game);
+  });
+  it("tells a paired series from a plain one", () => {
+    expect(isPaired(withGameValues(practice, game))).toBe(true);
+    expect(isPaired(practice)).toBe(false);
+    expect(isPaired([])).toBe(false);
+  });
+  it("trends on practice, or on the game side when practice has no readings", () => {
+    const paired = withGameValues(practice, game);
+    expect(trendSeries(paired)).toBe(paired);
+    const gameOnly = withGameValues(practice.map((d) => ({ ...d, value: null })), game);
+    expect(trendSeries(gameOnly)).toEqual(game);
+  });
+});
+
+describe("describePairedAverages", () => {
+  it("names both series and both averages", () => {
+    expect(describePairedAverages("peakVelocity", withGameValues(slots(7, 8), slots(6, null)), "Game")).toBe(
+      "Practice and Game bars side by side. Practice average: 7.5 m/s. Game average: 6 m/s.",
+    );
+  });
+  it("leaves out the average of a side with no readings", () => {
+    expect(describePairedAverages("peakVelocity", withGameValues(slots(7, 8), slots(null, null)), "Match")).toBe(
+      "Practice and Match bars side by side. Practice average: 7.5 m/s.",
+    );
+  });
+});
+
+describe("goalAttainmentLines", () => {
+  const pct = { formatValue: (v: number) => `${v}%`, avgDecimals: 0 };
+  it("keeps the two-line label for a plain series", () => {
+    expect(goalAttainmentLines(pct, slots(100, 0), 80, "Game")).toEqual([
+      "Goal of 80% achieved",
+      "50% of days this period",
+    ]);
+  });
+  it("words each side of a pair", () => {
+    const s = withGameValues(slots(100, 100, 0, 100), slots(0, 100, null, null));
+    expect(goalAttainmentLines(pct, s, 80, "Match")).toEqual([
+      "Goal of 80% achieved",
+      "Practice: 75% of practices",
+      "Match: 50% of matches",
+    ]);
+  });
+  it("says No entries for a side with no readings", () => {
+    const s = withGameValues(slots(null, null), slots(100, null));
+    expect(goalAttainmentLines(pct, s, 80, "Game")).toEqual([
+      "Goal of 80% achieved",
+      "Practice: No entries",
+      "Game: 100% of games",
+    ]);
+  });
+  it("keeps No goal set", () => {
+    expect(goalAttainmentLines(pct, withGameValues(slots(1), slots(1)), undefined, "Game")).toEqual(["No goal set"]);
+  });
+});
+
+describe("describeGoalAttainment for a pair", () => {
+  const pct = { formatValue: (v: number) => `${v}%`, avgDecimals: 0 };
+  it("reads the label lines as sentences", () => {
+    const s = withGameValues(slots(100, 100, 0, 100), slots(0, 100, null, null));
+    expect(describeGoalAttainment(pct, s, 80, "Match")).toBe(
+      "Goal of 80% achieved. Practice: 75% of practices. Match: 50% of matches.",
+    );
+  });
+  it("keeps No goal set.", () => {
+    expect(describeGoalAttainment(pct, withGameValues(slots(1), slots(1)), undefined, "Game")).toBe("No goal set.");
+  });
+});
+
+describe("describeYesNo", () => {
+  it("counts the Yes and No answers, leaving blank days out", () => {
+    expect(describeYesNo({}, slots(1, null, 0, 1))).toBe("Yes 2, No 1.");
+  });
+  it("uses the metric's own words", () => {
+    expect(describeYesNo({ answerWords: ["Win", "Loss"] }, slots(1, 0, 0))).toBe("Win 1, Loss 2.");
+  });
+  it("counts each side of a pair", () => {
+    expect(describeYesNo({}, withGameValues(slots(100, 0, 100), slots(0, null, null)), "Match")).toBe(
+      "Practice: Yes 2, No 1. Match: Yes 0, No 1.",
+    );
+  });
+});
+
+describe("recentAnswerSeries", () => {
+  // Wednesday 2026-11-25, local time.
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 25, 12));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const comp = (date: string, win: number): CompetitionEntry => ({ version: 1, date, metrics: { winningPercentage: win } });
+  const args = (competitionEntries: CompetitionEntry[]) => ({
+    type: "competition" as const,
+    metricId: "winningPercentage",
+    healthEntries: [],
+    competitionEntries,
+    performanceEntries: [],
+  });
+
+  it("keeps the latest seven answers, oldest first, one slot each", () => {
+    const dates = [
+      "2026-09-01", "2026-10-02", "2026-10-20", "2026-11-01", "2026-11-02",
+      "2026-11-03", "2026-11-10", "2026-11-24", "2026-11-25",
+    ];
+    const out = recentAnswerSeries(args(dates.map((d, i) => comp(d, i % 2))));
+    expect(out.map((d) => d.date)).toEqual(dates.slice(2));
+    expect(out.map((d) => d.value)).toEqual([0, 1, 0, 1, 0, 1, 0]);
+  });
+
+  it("puts empty slots first, dated the days before the oldest answer", () => {
+    expect(recentAnswerSeries(args([comp("2026-11-20", 1), comp("2026-11-24", 0)]))).toEqual([
+      { date: "2026-11-15", value: null },
+      { date: "2026-11-16", value: null },
+      { date: "2026-11-17", value: null },
+      { date: "2026-11-18", value: null },
+      { date: "2026-11-19", value: null },
+      { date: "2026-11-20", value: 1 },
+      { date: "2026-11-24", value: 0 },
+    ]);
+  });
+
+  it("no answers: the seven days ending today, all empty", () => {
+    const out = recentAnswerSeries(args([]));
+    expect(out.map((d) => d.date)).toEqual([6, 5, 4, 3, 2, 1, 0].map(isoAtDaysAgo));
+    expect(out.every((d) => d.value === null)).toBe(true);
+  });
+
+  it("leaves out an entry dated after today", () => {
+    const out = recentAnswerSeries(args([comp("2026-11-24", 0), comp("2026-11-26", 1)]));
+    expect(out[6]).toEqual({ date: "2026-11-24", value: 0 });
+  });
+
+  it("pairs the game answers by date, one-sided days included", () => {
+    const health = (date: string, availability: HealthEntry["availability"]): HealthEntry => ({
+      ...emptyHealthEntry(date),
+      availability,
+    });
+    const out = recentAnswerSeries(
+      {
+        type: "health",
+        metricId: "availability",
+        healthEntries: [
+          health("2026-11-23", { practiceHeld: true, practiceParticipation: true }),
+          health("2026-11-24", { gameHeld: true, gameParticipation: false }),
+        ],
+        competitionEntries: [],
+        performanceEntries: [],
+      },
+      "availabilityGame",
+    );
+    expect(out[0]).toEqual({ date: "2026-11-18", value: null, gameValue: null });
+    expect(out.slice(-2)).toEqual([
+      { date: "2026-11-23", value: 100, gameValue: null },
+      { date: "2026-11-24", value: null, gameValue: 0 },
+    ]);
   });
 });

@@ -2,7 +2,7 @@ import type { CoachScreen } from "./coachCardContent";
 
 // The guided tour behind each coach card's "More" button, one list per
 // screen. The source of truth is the Onboarding tab of the DataGOAT spec
-// sheet, with its em dashes and curly apostrophes.
+// sheet.
 //
 // Each step points at an element by its data-tour attribute. When a tour
 // starts, a step whose element isn't on screen is left out (see

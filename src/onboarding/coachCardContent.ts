@@ -1,6 +1,5 @@
 // Text for the Goat-o-gram coach cards, one per screen. The source of truth
-// is the Onboarding tab of the DataGOAT spec sheet. Em dashes in the sheet
-// are written here as hyphens (CLAUDE.md); the curly apostrophes are kept.
+// is the Onboarding tab of the DataGOAT spec sheet.
 
 export interface CoachCardText {
   heading: string;

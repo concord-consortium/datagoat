@@ -167,3 +167,11 @@ body {
     justify-content: center;
   }
 }
+
+/* Guided tours: the goat flies itself from step to step (see
+   src/goat/tourGoatDriver.ts), so the perch it stands on moves straight to the
+   new step instead of gliding with the spotlight. :root makes this rule win over
+   the coachmarks stylesheet, which loads after this one. */
+:root .coachmarks-spotlight-perch.coachmarks-outline-ring--moving {
+  transition: none;
+}

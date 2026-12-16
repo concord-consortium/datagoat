@@ -1,5 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The tour goat. Its own tests are in src/goat/tourGoatDriver.test.ts.
+const goat = vi.hoisted(() => ({
+  crouchTourGoat: vi.fn((): { takeoff: number; fly: number } | null => null),
+  flyTourGoat: vi.fn(),
+  stopTourGoat: vi.fn(),
+  armTourGoat: vi.fn(),
+}));
+vi.mock("../goat/tourGoatDriver", () => goat);
+
 import {
   cancelTourScroll,
   scrollDeltaFor,
@@ -145,12 +155,12 @@ describe("scrollToTourTarget", () => {
   it("eases the scroll over several frames when smooth, and says how long it takes", () => {
     const main = makeMain();
     const result = scrollToTourTarget(addTarget(main, 5000, 40), withCard(true));
-    expect(result).toEqual({ distance: 1000, duration: 500 });
+    expect(result).toEqual({ distance: 1000, duration: 420 });
     runFrame(0);
     expect(main.scrollTop).toBe(0);
-    runFrame(250);
+    runFrame(210);
     expect(main.scrollTop).toBe(500);
-    runFrame(500);
+    runFrame(420);
     expect(main.scrollTop).toBe(1000);
     expect(frames.size).toBe(0);
   });
@@ -191,7 +201,7 @@ describe("scrollToTourTarget", () => {
     const main = makeMain();
     scrollToTourTarget(addTarget(main, 5000, 40), withCard(true));
     runFrame(0);
-    runFrame(250);
+    runFrame(210);
     expect(main.scrollTop).toBe(500);
     // The next target is already in place (its middle at 292): no new
     // scroll, and the old one must not keep moving <main>.
@@ -205,10 +215,114 @@ describe("scrollToTourTarget", () => {
     const main = makeMain();
     scrollToTourTarget(addTarget(main, 5000, 40), withCard(true));
     runFrame(0);
-    runFrame(250);
+    runFrame(210);
     cancelTourScroll();
-    runFrame(500);
+    runFrame(420);
     expect(main.scrollTop).toBe(500);
     expect(frames.size).toBe(0);
+  });
+});
+
+describe("scrollToTourTarget with a jump", () => {
+  const card = document.createElement("div");
+  const smooth = { smooth: true, getPopover: () => card };
+  const JUMP = { takeoff: 280, fly: 450 };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    goat.crouchTourGoat.mockReset().mockReturnValue(JUMP);
+    goat.flyTourGoat.mockClear();
+    goat.stopTourGoat.mockClear();
+    goat.armTourGoat.mockClear();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("holds everything for the crouch, then scrolls for as long as the goat is in the air", () => {
+    const main = makeMain();
+    const result = scrollToTourTarget(addTarget(main, 5000, 40), smooth, { jump: true });
+    expect(result).toEqual({ distance: 1000, duration: 450, delay: 280 });
+    expect(goat.crouchTourGoat).toHaveBeenCalledOnce();
+    // Nothing moves during the crouch.
+    vi.advanceTimersByTime(279);
+    expect(frames.size).toBe(0);
+    expect(goat.flyTourGoat).not.toHaveBeenCalled();
+    // Takeoff: the scroll and the flight start together.
+    vi.advanceTimersByTime(1);
+    expect(goat.flyTourGoat).toHaveBeenCalledWith(450);
+    runFrame(1000);
+    runFrame(1225);
+    expect(main.scrollTop).toBe(500);
+    runFrame(1450);
+    expect(main.scrollTop).toBe(1000);
+  });
+
+  it("still jumps to a target that needs no scroll, with no scroll", () => {
+    const main = makeMain();
+    // Middle at 292, where a target is wanted.
+    const result = scrollToTourTarget(addTarget(main, 272, 40), smooth, { jump: true });
+    expect(result).toEqual({ distance: 0, duration: 450, delay: 280 });
+    vi.advanceTimersByTime(280);
+    expect(goat.flyTourGoat).toHaveBeenCalledWith(450);
+    expect(frames.size).toBe(0);
+  });
+
+  it("glides for 420ms with no delay when the jump never leaves the ground", () => {
+    goat.crouchTourGoat.mockReturnValue(null);
+    const main = makeMain();
+    const result = scrollToTourTarget(addTarget(main, 5000, 40), smooth, { jump: true });
+    expect(result).toEqual({ distance: 1000, duration: 420 });
+    expect(goat.armTourGoat).toHaveBeenCalled();
+  });
+
+  it("doesn't jump when not asked to, and the goat idles again", () => {
+    const main = makeMain();
+    const result = scrollToTourTarget(addTarget(main, 5000, 40), smooth);
+    expect(result).toEqual({ distance: 1000, duration: 420 });
+    expect(goat.crouchTourGoat).not.toHaveBeenCalled();
+    expect(goat.armTourGoat).toHaveBeenCalled();
+  });
+
+  it("doesn't jump under reduced motion, and scrolls at once", () => {
+    const main = makeMain();
+    const result = scrollToTourTarget(addTarget(main, 5000, 40), { ...smooth, smooth: false }, { jump: true });
+    expect(result).toEqual({ distance: 1000, duration: 0 });
+    expect(goat.crouchTourGoat).not.toHaveBeenCalled();
+    expect(main.scrollTop).toBe(1000);
+  });
+
+  it("cancelTourScroll during the crouch cancels the takeoff and stops the goat", () => {
+    const main = makeMain();
+    scrollToTourTarget(addTarget(main, 5000, 40), smooth, { jump: true });
+    goat.stopTourGoat.mockClear();
+    cancelTourScroll();
+    expect(goat.stopTourGoat).toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(goat.flyTourGoat).not.toHaveBeenCalled();
+    expect(frames.size).toBe(0);
+  });
+
+  it("cancelTourScroll in flight stops the scroll and the goat", () => {
+    const main = makeMain();
+    scrollToTourTarget(addTarget(main, 5000, 40), smooth, { jump: true });
+    vi.advanceTimersByTime(280);
+    runFrame(1000);
+    runFrame(1225);
+    goat.stopTourGoat.mockClear();
+    cancelTourScroll();
+    expect(goat.stopTourGoat).toHaveBeenCalled();
+    runFrame(1450);
+    expect(main.scrollTop).toBe(500);
+  });
+
+  it("a second jump during the crouch replaces the first", () => {
+    const main = makeMain();
+    scrollToTourTarget(addTarget(main, 5000, 40), smooth, { jump: true });
+    vi.advanceTimersByTime(100);
+    scrollToTourTarget(addTarget(main, 272, 40), smooth, { jump: true });
+    vi.advanceTimersByTime(280);
+    // Only the second takeoff happens, and it has no scroll.
+    expect(goat.flyTourGoat).toHaveBeenCalledOnce();
+    expect(frames.size).toBe(0);
+    expect(main.scrollTop).toBe(0);
   });
 });

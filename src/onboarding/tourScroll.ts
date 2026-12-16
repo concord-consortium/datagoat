@@ -1,4 +1,5 @@
 import type { ScrollToTargetContext, ScrollToTargetResult } from "@concord-consortium/coachmarks";
+import { armTourGoat, crouchTourGoat, flyTourGoat, stopTourGoat } from "../goat/tourGoatDriver";
 import { SPOTLIGHT_PADDING } from "./tourRingRects";
 
 // How the guided tour scrolls <main> to each step's target. It replaces the
@@ -16,11 +17,10 @@ const CARD_BOTTOM_PADDING = 12;
 export const CARD_TOP_PADDING = 10;
 // Used for the card's height if it can't be measured.
 const FALLBACK_CARD_HEIGHT = 150;
-// How long the scroll between steps takes. The prototype's scroll lasts as
-// long as its goat's jump (390 to 594 ms, about 500 on average), so it ends a
-// little after the spotlight's 420 ms glide. DGT-108 (the goat) will replace
-// this with the timing of the chosen jump.
-const SCROLL_MS = 500;
+// How long the scroll takes when the goat doesn't jump (the first step, a
+// resumed tour, or a jump that never leaves the ground). With a jump, the
+// scroll lasts as long as the goat is in the air.
+const GLIDE_MS = 420;
 // Where a target's middle lands, as a share of the visible height.
 const TARGET_POSITION = 0.32;
 
@@ -94,24 +94,30 @@ export function scrollDeltaFor(
 // The pending animation frame, so a new scroll or the tour's end can stop
 // one that is still running.
 let frame: number | null = null;
+// The pending takeoff of a goat's jump, when the scroll and the flight start.
+let takeoff: number | null = null;
 
-// Stops a running tour scroll. The tour calls this whenever it ends, before
-// it gives <main> its own scrolling back.
+// Stops a running tour scroll, a pending takeoff, a goat in flight, and the
+// tour goat's idle. The tour calls this whenever a step is left and when it
+// ends, before it gives <main> its own scrolling back.
 export function cancelTourScroll(): void {
   if (frame !== null) cancelAnimationFrame(frame);
   frame = null;
+  if (takeoff !== null) clearTimeout(takeoff);
+  takeoff = null;
+  stopTourGoat();
 }
 
 function easeInOutQuad(t: number): number {
   return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 }
 
-function animateScroll(main: HTMLElement, delta: number): void {
+function animateScroll(main: HTMLElement, delta: number, duration: number): void {
   const start = main.scrollTop;
   let startTime: number | null = null;
   const step = (time: number) => {
     if (startTime === null) startTime = time;
-    const t = Math.min(1, (time - startTime) / SCROLL_MS);
+    const t = Math.min(1, (time - startTime) / duration);
     main.scrollTop = start + delta * easeInOutQuad(t);
     frame = t < 1 ? requestAnimationFrame(step) : null;
   };
@@ -120,23 +126,47 @@ function animateScroll(main: HTMLElement, delta: number): void {
 
 const NO_SCROLL: ScrollToTargetResult = { distance: 0, duration: 0 };
 
+export interface TourScrollOptions {
+  // The goat jumps to this step's target (see useGuidedTour for when).
+  jump?: boolean;
+}
+
 // The engine's scrollToTarget. It starts the scroll and tells the engine
 // what it will do, so the spotlight and the card move to where the target
 // will be at the same time as the scroll.
+//
+// With a jump, the goat crouches first. The engine holds the spotlight, the
+// perch and the card for the crouch (`delay`); then they, the scroll and the
+// goat's flight set off together, and the scroll lasts as long as the goat is
+// in the air. A target that needs no scroll still gets the jump.
 export function scrollToTourTarget(
   target: HTMLElement,
   ctx: ScrollToTargetContext,
+  { jump = false }: TourScrollOptions = {},
 ): ScrollToTargetResult {
   cancelTourScroll();
   const main = scrollArea();
   if (!main) return NO_SCROLL;
   const cardHeight = ctx.getPopover()?.offsetHeight || FALLBACK_CARD_HEIGHT;
-  const delta = scrollDeltaFor(target, main, cardHeight);
-  if (Math.abs(delta) < 1) return NO_SCROLL;
-  if (ctx.smooth) {
-    animateScroll(main, delta);
-    return { distance: delta, duration: SCROLL_MS };
+  let delta = scrollDeltaFor(target, main, cardHeight);
+  if (Math.abs(delta) < 1) delta = 0;
+  if (!ctx.smooth) {
+    main.scrollTop += delta;
+    armTourGoat();
+    return delta ? { distance: delta, duration: 0 } : NO_SCROLL;
   }
-  main.scrollTop += delta;
-  return { distance: delta, duration: 0 };
+  const air = jump ? crouchTourGoat() : null;
+  if (air) {
+    takeoff = window.setTimeout(() => {
+      takeoff = null;
+      if (delta) animateScroll(main, delta, air.fly);
+      flyTourGoat(air.fly);
+    }, air.takeoff);
+    return { distance: delta, duration: air.fly, delay: air.takeoff };
+  }
+  // No jump: the goat idles again where it lands (if it is mounted yet).
+  armTourGoat();
+  if (!delta) return NO_SCROLL;
+  animateScroll(main, delta, GLIDE_MS);
+  return { distance: delta, duration: GLIDE_MS };
 }

@@ -427,30 +427,33 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
           </p>
         </If>
 
-        <div className={css.row} data-tour="form-yaxis">
-          <OverrideField
-            metric={metric}
-            isTime={isTime}
-            id="mo-ytop"
-            label="Y-axis top (optional)"
-            value={yTopRaw}
-            onChange={setYTopRaw}
-            placeholderValue={base.yTopRaw}
-            secondsDecimals={base.avgDecimals ?? 2}
-            onErrorChange={(hasError) => setTimeFieldError("mo-ytop", hasError)}
-          />
-          <OverrideField
-            metric={metric}
-            isTime={isTime}
-            id="mo-ybot"
-            label="Y-axis bottom (optional)"
-            value={yBottomRaw}
-            onChange={setYBottomRaw}
-            placeholderValue={base.yBottomRaw}
-            secondsDecimals={base.avgDecimals ?? 2}
-            onErrorChange={(hasError) => setTimeFieldError("mo-ybot", hasError)}
-          />
-        </div>
+        {/* Yes/No bars go up or down from a fixed center line, so an axis range would do nothing. */}
+        <If condition={!base.isYesNo}>
+          <div className={css.row} data-tour="form-yaxis">
+            <OverrideField
+              metric={metric}
+              isTime={isTime}
+              id="mo-ytop"
+              label="Y-axis top (optional)"
+              value={yTopRaw}
+              onChange={setYTopRaw}
+              placeholderValue={base.yTopRaw}
+              secondsDecimals={base.avgDecimals ?? 2}
+              onErrorChange={(hasError) => setTimeFieldError("mo-ytop", hasError)}
+            />
+            <OverrideField
+              metric={metric}
+              isTime={isTime}
+              id="mo-ybot"
+              label="Y-axis bottom (optional)"
+              value={yBottomRaw}
+              onChange={setYBottomRaw}
+              placeholderValue={base.yBottomRaw}
+              secondsDecimals={base.avgDecimals ?? 2}
+              onErrorChange={(hasError) => setTimeFieldError("mo-ybot", hasError)}
+            />
+          </div>
+        </If>
 
         <ChartTypeField
           name="mo-chart-type"

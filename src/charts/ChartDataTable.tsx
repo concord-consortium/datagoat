@@ -1,5 +1,6 @@
 import common from "../components/common.module.css";
 import { formatMetricValue, isPaired, type SeriesPoint } from "./chartSeries";
+import { answerWord, getMetricChartConfig } from "./metricChartConfig";
 import css from "./ChartDataTable.module.css";
 
 export interface ChartDataTableProps {
@@ -40,8 +41,9 @@ export function ChartDataTable({
   loading = false,
   gameLabel = "Game",
 }: ChartDataTableProps) {
+  const config = metricId ? getMetricChartConfig(metricId) : undefined;
   const formatCell = (v: number) =>
-    metricId ? formatMetricValue(metricId, v) : `${v}`;
+    !metricId ? `${v}` : config?.isYesNo ? answerWord(config, v) : formatMetricValue(metricId, v);
   const paired = isPaired(data);
   const cell = (v: number | null | undefined) =>
     v === null || v === undefined ? "—" : formatCell(v);

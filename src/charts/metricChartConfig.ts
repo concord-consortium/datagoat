@@ -50,6 +50,11 @@ export function yesNoWords(config: Pick<MetricChartConfig, "answerWords">): [str
   return config.answerWords ?? ["Yes", "No"];
 }
 
+export function answerWord(config: Pick<MetricChartConfig, "answerWords">, value: number): string {
+  const [yes, no] = yesNoWords(config);
+  return isYesAnswer(value) ? yes : no;
+}
+
 export interface MetricChartConfig {
   chartType: "bar" | "line" | "donut";
   yTopRaw: number;

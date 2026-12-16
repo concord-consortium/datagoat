@@ -274,4 +274,19 @@ describe("Bars, Yes/No", () => {
       "barBelowGoal",
     ]);
   });
+
+  it("names the answer in each tooltip", () => {
+    const tips = [
+      ...renderInSvg(
+        <Bars
+          data={[{ date: "2026-05-01", value: 100, gameValue: 0 }]}
+          config={getMetricChartConfig("availability")}
+          yScale={yScalePct}
+          geom={geom}
+          gameLabel="Match"
+        />,
+      ).container.querySelectorAll("title"),
+    ].map((t) => t.textContent);
+    expect(tips).toEqual([expect.stringMatching(/^Practice: Yes on /), expect.stringMatching(/^Match: No on /)]);
+  });
 });

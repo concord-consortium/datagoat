@@ -19,7 +19,7 @@ describe("ChartDataTable", () => {
     expect(cells()).toEqual(["2026-05-01", "65 kg", "2026-05-02", "—"]);
   });
 
-  it("gives a pair Practice and game columns: a dash for not logged, 0% for didn't participate", () => {
+  it("gives a pair Practice and game columns: a dash for not logged, No for didn't participate", () => {
     render(
       <ChartDataTable
         title="Availability"
@@ -32,6 +32,6 @@ describe("ChartDataTable", () => {
       />,
     );
     expect(headers()).toEqual(["Date", "Practice", "Match"]);
-    expect(cells()).toEqual(["2026-05-01", "100%", "0%", "2026-05-02", "—", "100%"]);
+    expect(cells()).toEqual(["2026-05-01", "Yes", "No", "2026-05-02", "—", "Yes"]);
   });
 });

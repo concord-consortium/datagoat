@@ -1,4 +1,4 @@
-import { isYesAnswer, meetsGoal, type MetricChartConfig } from "./metricChartConfig";
+import { answerWord, isYesAnswer, meetsGoal, type MetricChartConfig } from "./metricChartConfig";
 import { isPaired, type SeriesPoint } from "./chartSeries";
 import { yesNoBaseline, type ChartGeom } from "./chartGeom";
 import css from "./MetricBarChart.module.css";
@@ -66,9 +66,11 @@ export function Bars({ data, goalRaw, config, yScale, geom, gameLabel = "Game" }
     // the tooltip never leaks an unrounded float (e.g. 8.283333…).
     const decimals = config.avgDecimals ?? 1;
     const rounded = config.timeLayout ? value : Number(value.toFixed(decimals));
-    const valueLabel = config.unit
-      ? `${config.formatValue(rounded)} ${config.unit}`
-      : config.formatValue(rounded);
+    const valueLabel = config.isYesNo
+      ? answerWord(config, value)
+      : config.unit
+        ? `${config.formatValue(rounded)} ${config.unit}`
+        : config.formatValue(rounded);
     const tooltip = `${side ? `${side}: ` : ""}${valueLabel} on ${formatTooltipDate(date)}`;
     return (
       <rect

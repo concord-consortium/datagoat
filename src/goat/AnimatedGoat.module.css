@@ -2,6 +2,7 @@
 .goat {
   display: block;
   line-height: 0;
+  width: fit-content;
 }
 
 /* The rig's SVG, white. 56.25px is 75% of the 75px coach-card circle; the

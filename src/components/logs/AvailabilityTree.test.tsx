@@ -56,6 +56,11 @@ describe("AvailabilityTree", () => {
     expect(onChange).toHaveBeenCalledWith({ practiceHeld: undefined, practiceParticipation: undefined });
   });
 
+  it("tells the athlete how to clear an answer", () => {
+    const { getByRole } = renderTree(EMPTY);
+    expect(getByRole("group")).toHaveAccessibleDescription("To clear an answer, select it again.");
+  });
+
   it("shows no answer for an older entry that says the event was not held", () => {
     const { radios } = renderTree({ practiceHeld: false, gameHeld: true });
     expect(radios.some((r) => r.checked)).toBe(false);

@@ -20,6 +20,7 @@ type Side = "practice" | "game";
 export function AvailabilityTree({ competitionTerm, value, onChange, labelledBy }: AvailabilityTreeProps) {
   const reactId = useId();
   const gameLower = getCompTermLowerLabel(competitionTerm);
+  const hintId = `${reactId}-hint`;
 
   // Both events recorded as not held: the day is logged with no reading.
   const restDay = value.practiceHeld === false && value.gameHeld === false;
@@ -55,7 +56,7 @@ export function AvailabilityTree({ competitionTerm, value, onChange, labelledBy 
   ];
 
   return (
-    <div className={css.availGroup} role="group" aria-labelledby={labelledBy}>
+    <div className={css.availGroup} role="group" aria-labelledby={labelledBy} aria-describedby={hintId}>
       {questions.map(({ side, text }) => {
         const promptId = `${reactId}-${side}`;
         const held = side === "practice" ? value.practiceHeld : value.gameHeld;
@@ -84,6 +85,9 @@ export function AvailabilityTree({ competitionTerm, value, onChange, labelledBy 
           </div>
         );
       })}
+      <p id={hintId} className={css.availHint}>
+        To clear an answer, select it again.
+      </p>
       <label className={css.availYnLabel}>
         <input
           type="checkbox"

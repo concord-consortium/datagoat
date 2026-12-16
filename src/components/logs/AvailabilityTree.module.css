@@ -36,6 +36,13 @@
   width: 100%;
 }
 
+.availHint {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--subtext);
+}
+
 .availRadio {
   appearance: none;
   -webkit-appearance: none;

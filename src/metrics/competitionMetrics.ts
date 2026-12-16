@@ -22,9 +22,7 @@ export const COMPETITION_METRICS: MetricDefinition[] = [
     id: "winningPercentage",
     name: "Winning Percentage",
     // Per-competition input is Win or Loss; the percentage is
-    // derived in the Total cell. unit / min / max are intentionally
-    // omitted to keep MetricDetail's Estimated Range honest about
-    // the stored shape.
+    // derived in the Total cell, so unit / min / max are omitted.
     unit: "",
     type: "competition",
     whoCollects: "Self",
@@ -34,7 +32,6 @@ export const COMPETITION_METRICS: MetricDefinition[] = [
     inputType: "ordinal",
     levels: WIN_LOSS_LEVELS,
     Icon: TrophyIcon,
-    estimatedRange: "Win or Loss per competition",
   },
   {
     id: "scores",

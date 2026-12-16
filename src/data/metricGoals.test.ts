@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { goalDeterminationText, resolveGoalText } from "./metricGoals";
+import { goalGuidanceText, resolveGoalText } from "./metricGoals";
 
 describe("resolveGoalText", () => {
   it("substitutes {compTermPlural} into the availability template", () => {
@@ -21,13 +21,18 @@ describe("resolveGoalText", () => {
   });
 
   it("returns the mapped string for a known profile key", () => {
-    expect(resolveGoalText("sleepEfficiency", "Male/Strength and Power")).toBe(
-      "to aim for 75-95% sleep efficiency",
+    expect(resolveGoalText("protein", "Male/Endurance")).toBe(
+      "to get 1.3-1.6 g of protein per kg of body weight each day (0.6-0.7 g/lb)",
     );
   });
 
   it("renders the literal '[n]' placeholder for an unknown profile key", () => {
-    expect(resolveGoalText("sleepEfficiency", "Non-binary/Endurance")).toBe("[n]");
+    expect(resolveGoalText("protein", "Non-binary/Endurance")).toBe("[n]");
+  });
+
+  it("has no recommended goal for lean mass or sleep efficiency", () => {
+    expect(resolveGoalText("leanMass", "Male/Endurance")).toBeNull();
+    expect(resolveGoalText("sleepEfficiency", "Male/Endurance")).toBeNull();
   });
 
   it("returns null for a metric id with no goal mapping", () => {
@@ -35,9 +40,9 @@ describe("resolveGoalText", () => {
   });
 });
 
-describe("goalDeterminationText", () => {
+describe("goalGuidanceText", () => {
   it("renders the DataGoat guidance with 'an' before a vowel-initial athlete type", () => {
-    expect(goalDeterminationText("Endurance", "Lean Mass")).toBe(
+    expect(goalGuidanceText("leanMass", "Endurance", "Lean Mass")).toBe(
       "As an Endurance athlete, your Lean Mass target should be tailored " +
         "to your sport-specific demands, performance goals, and individual " +
         "health. Look at your current numbers and discuss your goals with " +
@@ -48,14 +53,20 @@ describe("goalDeterminationText", () => {
   });
 
   it("uses 'a' before a consonant-initial athlete type", () => {
-    expect(goalDeterminationText("Strength and Power", "Lean Mass")).toMatch(
+    expect(goalGuidanceText("leanMass", "Strength and Power", "Lean Mass")).toMatch(
       /^As a Strength and Power athlete, your Lean Mass target/,
     );
   });
 
   it("substitutes the metric name verbatim so acronyms keep their casing", () => {
-    expect(goalDeterminationText("Endurance", "VO2 Max")).toContain(
+    expect(goalGuidanceText("vo2Max", "Endurance", "VO2 Max")).toContain(
       "your VO2 Max target",
+    );
+  });
+
+  it("uses a metric's own guidance in place of the template", () => {
+    expect(goalGuidanceText("distance", "Endurance", "Distance")).toMatch(
+      /^Total distance may vary depending on the phase/,
     );
   });
 });

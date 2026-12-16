@@ -161,7 +161,7 @@ export function DashboardHeaderSlide() {
             </span>
           </button>
           <p className={css.tagline}>
-            Empowering Student Athletes through Data
+            Empowering Athletes through Data
           </p>
         </div>
         <div

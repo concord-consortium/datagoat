@@ -72,7 +72,7 @@ export function AuthLayout({ heading, children }: AuthLayoutProps) {
               <span className={css.goatG}>G</span>OA<span className={css.goatT}>T</span>
             </span>
           </div>
-          <p className={css.tagline}>Empowering Student Athletes through Data</p>
+          <p className={css.tagline}>Empowering Athletes through Data</p>
         </div>
       </header>
 

@@ -86,6 +86,12 @@
   gap: 2px;
 }
 
+/* Fills the input's height under the stand-in label. */
+.pairedTrack {
+  min-height: 44px;
+  justify-content: center;
+}
+
 .pairedLabel {
   font-size: 16px;
   color: var(--subtext);

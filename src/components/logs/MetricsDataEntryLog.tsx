@@ -7,7 +7,7 @@ import { DayNote } from "./DayNote";
 import { competitionTotal, winningPercentageRate } from "./CompetitionTotals";
 import { isTimeMetric } from "./timeMetrics";
 import { useChartConfigSync } from "../../charts/metricChartConfig";
-import { useHealthSummaries } from "./useHealthSummaries";
+import { useHealthSummaries, usePairedSummaries } from "./useHealthSummaries";
 import { useMetricWriter } from "./useMetricWriter";
 import { metricRendersRow, useTrackedMetrics, type TrackedMetric } from "./useTrackedMetrics";
 import { capitalizeAthleteType, capitalizeGender, formatMetricValue } from "../../charts/chartSeries";
@@ -24,7 +24,7 @@ import {
 import { HISTORY, dateAtOffset, historyOffsetFromISO, toISO } from "../../utils/dates";
 import { buildWasLogged, dayChipState, type ChipState } from "../../utils/healthCompleteness";
 import { CoachCard } from "../../onboarding/CoachCard";
-import { gameMetricId } from "../../metrics/metricAccessor";
+import { gameMetricId, isRelatedMetric } from "../../metrics/metricAccessor";
 import css from "./MetricsDataEntryLog.module.css";
 
 // Unified data-entry log. Renders every tracked metric, from all three
@@ -115,6 +115,11 @@ export function MetricsDataEntryLog() {
     [tracked],
   );
   const summaryFor = useHealthSummaries(trackedHealthIds, healthEntries, profileKey);
+  const relatedPerformanceIds = useMemo(
+    () => tracked.filter((m) => m.type === "performance" && isRelatedMetric(m.id)).map((m) => m.id),
+    [tracked],
+  );
+  const pairedFor = usePairedSummaries(relatedPerformanceIds, performanceEntries, profileKey);
 
   // Same on-pace rule as the dashboard calendar and header.
   const chipMetrics = tracked.filter(metricRendersRow);
@@ -179,7 +184,8 @@ export function MetricsDataEntryLog() {
                   healthEntry={healthEntry}
                   performanceEntry={performanceEntry}
                   competitionEntry={competitionEntry}
-                  summary={summaryFor(m.id)}
+                  summary={pairedFor(m.id)?.practice ?? summaryFor(m.id)}
+                  gameSummary={pairedFor(m.id)?.game}
                   summaryCell={summaryCellFor(m)}
                   competitionTerm={competitionTerm}
                   setValue={(value) => setMetricValue(m, dateIso, value)}

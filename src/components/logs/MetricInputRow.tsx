@@ -1,4 +1,5 @@
 import { useId, useMemo } from "react";
+import clsx from "clsx";
 import { Link } from "react-router-dom";
 import type { MetricDefinition } from "../../metrics/types";
 import { AvailabilityTree } from "./AvailabilityTree";
@@ -16,6 +17,7 @@ import { MoodFace } from "../../icons/MoodFace";
 import { If } from "../common/If";
 import { MetricSparkline } from "../../charts/MetricSparkline";
 import { gameMetricId } from "../../metrics/metricAccessor";
+import common from "../common.module.css";
 import css from "./MetricInputRow.module.css";
 
 interface BaseProps {
@@ -40,9 +42,13 @@ export interface NumericMetricInputRowProps extends BaseProps {
   allowNegative?: boolean;
 }
 
+type Summary = Pick<BaseProps, "avgLabel" | "sparklineData" | "sparklineGoal">;
+
 export interface PairedNumericMetricInputRowProps extends BaseProps {
   inputType: "pairedNumeric";
   gameLabel: string;
+  // The base summary props are the practice side's.
+  gameSummary?: Summary;
   value: string;
   gameValue: string;
   onChange: (next: string) => void;
@@ -93,6 +99,19 @@ export function MetricInputRow(props: MetricInputRowProps) {
   // Hydration (colorScale) renders through ScaleCards with synthetic 1..max
   // levels; the numeric labels double as the card text and drive the default
   // "<i+1> of <n>" aria-label.
+  const renderSummary = (summary: Summary, hiddenLead?: string) => (
+    <>
+      <If condition={summary.sparklineData !== undefined}>
+        <MetricSparkline metricId={metric.id} data={summary.sparklineData!} goalRaw={summary.sparklineGoal} />
+      </If>
+      <span className={css.avgValue}>
+        <If condition={hiddenLead !== undefined}>
+          <span className={common.visuallyHidden}>{hiddenLead}</span>
+        </If>
+        {summary.avgLabel ?? "—"}
+      </span>
+    </>
+  );
   const hydrationLevels = useMemo<CustomMetricLevel[]>(
     () =>
       Array.from({ length: metric.max ?? 8 }, (_, i) => ({
@@ -108,16 +127,26 @@ export function MetricInputRow(props: MetricInputRowProps) {
     // sparkline; other rows show a total or today's value there.
     <tr className={css.metricInputRow} data-metric-row={metric.id}>
       <td data-tour={sparklineData !== undefined ? "log-avg" : undefined}>
-        <div className={css.trackCell}>
-          <If condition={sparklineData !== undefined}>
-            <MetricSparkline
-              metricId={metric.id}
-              data={sparklineData!}
-              goalRaw={sparklineGoal}
-            />
-          </If>
-          <span className={css.avgValue}>{avgLabel ?? "—"}</span>
-        </div>
+        {props.inputType === "pairedNumeric" ? (
+          <div className={css.pairedInputs}>
+            {[
+              { key: "practice", label: "Practice", summary: { avgLabel, sparklineData, sparklineGoal } },
+              { key: "game", label: props.gameLabel, summary: props.gameSummary ?? {} },
+            ].map((side) => (
+              <div key={side.key} className={css.pairedSide}>
+                {/* Stands in for the input's label, so each summary lines up with its input. */}
+                <span className={css.pairedLabel} aria-hidden="true">
+                  {"\u00a0"}
+                </span>
+                <div className={clsx(css.trackCell, css.pairedTrack)}>
+                  {renderSummary(side.summary, `${side.label} average: `)}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className={css.trackCell}>{renderSummary({ avgLabel, sparklineData, sparklineGoal })}</div>
+        )}
       </td>
       <td id={nameId} className={css.metricName} data-tour="log-metric-name">
         {detailHref ? (

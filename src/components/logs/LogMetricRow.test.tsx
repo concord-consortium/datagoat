@@ -19,7 +19,7 @@ const DATE = "2026-07-06";
 type Overrides = Partial<
   Pick<
     LogMetricRowProps,
-    "healthEntry" | "performanceEntry" | "competitionEntry" | "summary" | "summaryCell"
+    "healthEntry" | "performanceEntry" | "competitionEntry" | "summary" | "gameSummary" | "summaryCell"
   >
 > & {
   setValue?: LogMetricRowProps["setValue"];
@@ -41,6 +41,7 @@ function renderRow(tracked: TrackedMetric, o: Overrides = {}) {
             performanceEntry={o.performanceEntry ?? emptyPerformanceEntry(DATE)}
             competitionEntry={o.competitionEntry ?? emptyCompetitionEntry(DATE)}
             summary={o.summary ?? {}}
+            gameSummary={o.gameSummary}
             summaryCell={o.summaryCell ?? ""}
             competitionTerm="game"
             setValue={setValue}
@@ -261,6 +262,17 @@ describe("related performance metrics", () => {
     renderRow(tracked, { performanceEntry });
     expect(screen.getByRole("textbox", { name: /Practice/ })).toHaveValue("7");
     expect(screen.getByRole("textbox", { name: /Game/ })).toHaveValue("8");
+  });
+
+  it("show a summary for each side, named for screen readers", () => {
+    const { container } = renderRow(tracked, {
+      summary: { avgLabel: "7 m/s", sparklineData: [{ date: DATE, value: 7 }] },
+      gameSummary: { avgLabel: "9 m/s", sparklineData: [{ date: DATE, value: 9 }] },
+    });
+    const cell = container.querySelector("td")!;
+    expect(cell.querySelectorAll("svg")).toHaveLength(2);
+    expect(cell).toHaveTextContent("Practice average: 7 m/s");
+    expect(cell).toHaveTextContent("Game average: 9 m/s");
   });
 
   it("save each input to its own side", () => {

@@ -14,6 +14,8 @@ export interface LogMetricRowProps {
   performanceEntry: PerformanceEntry;
   competitionEntry: CompetitionEntry;
   summary: HealthSummary;
+  // A related metric's game side; `summary` is then its practice side.
+  gameSummary?: HealthSummary;
   summaryCell: string;
   competitionTerm: string;
   // Scalar write for every metric type (already date-bound by the parent).
@@ -47,7 +49,8 @@ export function LogMetricRow(props: LogMetricRowProps) {
   const numberValue = typeof value === "number" && Number.isFinite(value) ? value : undefined;
 
   // First cell: health shows its sparkline + 7-day average; perf/comp show the
-  // pre-formatted summaryCell string with no sparkline. The two per-type looks
+  // pre-formatted summaryCell string with no sparkline, except a related
+  // metric, which shows a sparkline + average per side. The two per-type looks
   // are intentionally preserved as-is - unifying their semantics is a separate,
   // deferred design decision.
   const firstCell: HealthSummary =
@@ -117,9 +120,10 @@ export function LogMetricRow(props: LogMetricRowProps) {
   if (isRelatedMetric(tracked.id) && metric.inputType === "numeric") {
     return (
       <MetricInputRow
-        {...firstCell}
+        {...summary}
         metric={metric}
         inputType="pairedNumeric"
+        gameSummary={props.gameSummary}
         gameLabel={getCompTermLabel(competitionTerm)}
         value={asInputText(value)}
         gameValue={asInputText(getMetricValue({ ...tracked, id: gameMetricId(tracked.id) }, entry))}

@@ -6,12 +6,26 @@ import {
   lookupGoalLine,
 } from "../../charts/chartSeries";
 import { useChartConfigSync } from "../../charts/metricChartConfig";
-import type { HealthEntry } from "../../types/data";
+import { gameMetricId } from "../../metrics/metricAccessor";
+import type { HealthEntry, PerformanceEntry } from "../../types/data";
 
 export interface HealthSummary {
   sparklineData?: Array<{ date: string; value: number | null }>;
   sparklineGoal?: number;
   avgLabel?: string;
+}
+
+function summarize(
+  metricId: string,
+  data: Array<{ date: string; value: number | null }>,
+  profileKey: string,
+): HealthSummary {
+  const avg = computeAverage(data);
+  return {
+    sparklineData: data,
+    sparklineGoal: lookupGoalLine(metricId, profileKey),
+    avgLabel: avg !== undefined ? formatMetricValue(metricId, avg) : undefined,
+  };
 }
 
 // Per-metric 7-day summary (sparkline series + goal + formatted average) for
@@ -37,12 +51,7 @@ export function useHealthSummaries(
         competitionEntries: [],
         rangeDays: 7,
       });
-      const avg = computeAverage(data);
-      map.set(mid, {
-        sparklineData: data,
-        sparklineGoal: lookupGoalLine(mid, profileKey),
-        avgLabel: avg !== undefined ? formatMetricValue(mid, avg) : undefined,
-      });
+      map.set(mid, summarize(mid, data, profileKey));
     }
     return map;
   }, [entries, trackedHealthIds, profileKey, overlayVersion]);
@@ -50,4 +59,42 @@ export function useHealthSummaries(
   // The stored value is already a HealthSummary; return it directly rather
   // than copying its three fields into a fresh object on every row per render.
   return (id: string) => summaries.get(id) ?? {};
+}
+
+export interface PairedSummary {
+  practice: HealthSummary;
+  game: HealthSummary;
+}
+
+// The same 7-day summary for each side of a related performance metric, so
+// the Practice and game inputs each get their own.
+export function usePairedSummaries(
+  relatedIds: string[],
+  entries: PerformanceEntry[],
+  profileKey: string,
+): (id: string) => PairedSummary | undefined {
+  const overlayVersion = useChartConfigSync();
+
+  const summaries = useMemo(() => {
+    const map = new Map<string, PairedSummary>();
+    const side = (seriesId: string, configId: string) =>
+      summarize(
+        configId,
+        buildAlignedSeries({
+          type: "performance",
+          metricId: seriesId,
+          healthEntries: [],
+          performanceEntries: entries,
+          competitionEntries: [],
+          rangeDays: 7,
+        }),
+        profileKey,
+      );
+    for (const mid of relatedIds) {
+      map.set(mid, { practice: side(mid, mid), game: side(gameMetricId(mid), mid) });
+    }
+    return map;
+  }, [entries, relatedIds, profileKey, overlayVersion]);
+
+  return (id: string) => summaries.get(id);
 }

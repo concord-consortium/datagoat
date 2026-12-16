@@ -71,6 +71,8 @@ export function LogMetricRow(props: LogMetricRowProps) {
   if (tracked.type === "health" && tracked.id === "availability") {
     return (
       <MetricInputRow
+        {...summary}
+        gameSummary={props.gameSummary}
         metric={metric}
         inputType="tree"
         competitionTerm={competitionTerm}

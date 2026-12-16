@@ -230,6 +230,17 @@ describe("LogMetricRow", () => {
     expect(setAvailability).not.toHaveBeenCalled();
   });
 
+  it("shows a goal-met summary for each side of Availability", () => {
+    const { container } = renderRow(healthTracked("availability"), {
+      summary: { avgLabel: "80%", sparklineData: [{ date: DATE, value: 100 }] },
+      gameSummary: { avgLabel: "50%", sparklineData: [{ date: DATE, value: 0 }] },
+    });
+    const cell = container.querySelector("td")!;
+    expect(cell.querySelectorAll("svg")).toHaveLength(2);
+    expect(cell).toHaveTextContent("Practice goal met: 80%");
+    expect(cell).toHaveTextContent("Game goal met: 50%");
+  });
+
   it("renders nothing for a nominal custom", () => {
     const def: CustomMetricDef = {
       id: "label",

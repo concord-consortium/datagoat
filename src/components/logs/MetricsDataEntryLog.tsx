@@ -115,11 +115,14 @@ export function MetricsDataEntryLog() {
     [tracked],
   );
   const summaryFor = useHealthSummaries(trackedHealthIds, healthEntries, profileKey);
-  const relatedPerformanceIds = useMemo(
-    () => tracked.filter((m) => m.type === "performance" && isRelatedMetric(m.id)).map((m) => m.id),
+  const relatedTracked = useMemo(
+    () =>
+      tracked.flatMap((m) =>
+        (m.type === "health" || m.type === "performance") && isRelatedMetric(m.id) ? [{ id: m.id, type: m.type }] : [],
+      ),
     [tracked],
   );
-  const pairedFor = usePairedSummaries(relatedPerformanceIds, performanceEntries, profileKey);
+  const pairedFor = usePairedSummaries(relatedTracked, healthEntries, performanceEntries, profileKey);
 
   // Same on-pace rule as the dashboard calendar and header.
   const chipMetrics = tracked.filter(metricRendersRow);

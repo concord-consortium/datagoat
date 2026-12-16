@@ -66,7 +66,7 @@ export function AvailabilityTree({ competitionTerm, value, onChange, labelledBy 
             <span id={promptId} className={css.availSubPrompt}>
               {text}
             </span>
-            <div className={css.availRow}>
+            <div className={css.availRow} data-side-anchor={side}>
               {[true, false].map((p) => (
                 <label key={String(p)} className={css.availYnLabel}>
                   <input

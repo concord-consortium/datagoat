@@ -86,9 +86,16 @@
   gap: 2px;
 }
 
-/* Fills the input's height under the stand-in label. */
+/* Each side's summary is placed level with its input (top and height set
+   from the measured input). */
+.pairedSummaryCell {
+  position: relative;
+}
+
 .pairedTrack {
-  min-height: 44px;
+  position: absolute;
+  left: 0;
+  right: 0;
   justify-content: center;
 }
 

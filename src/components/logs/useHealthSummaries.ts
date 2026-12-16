@@ -3,9 +3,10 @@ import {
   buildAlignedSeries,
   computeAverage,
   formatMetricValue,
+  goalAttainment,
   lookupGoalLine,
 } from "../../charts/chartSeries";
-import { useChartConfigSync } from "../../charts/metricChartConfig";
+import { getMetricChartConfig, useChartConfigSync } from "../../charts/metricChartConfig";
 import { gameMetricId } from "../../metrics/metricAccessor";
 import type { HealthEntry, PerformanceEntry } from "../../types/data";
 
@@ -20,10 +21,21 @@ function summarize(
   data: Array<{ date: string; value: number | null }>,
   profileKey: string,
 ): HealthSummary {
+  const goal = lookupGoalLine(metricId, profileKey);
+  const config = getMetricChartConfig(metricId);
+  // A Yes/No metric's average is neither answer; show the donut's goal-met share.
+  if (config.isYesNo) {
+    const attained = goalAttainment(data, goal, config);
+    return {
+      sparklineData: data,
+      sparklineGoal: goal,
+      avgLabel: attained.status === "ok" ? `${attained.percent}%` : undefined,
+    };
+  }
   const avg = computeAverage(data);
   return {
     sparklineData: data,
-    sparklineGoal: lookupGoalLine(metricId, profileKey),
+    sparklineGoal: goal,
     avgLabel: avg !== undefined ? formatMetricValue(metricId, avg) : undefined,
   };
 }
@@ -66,35 +78,36 @@ export interface PairedSummary {
   game: HealthSummary;
 }
 
-// The same 7-day summary for each side of a related performance metric, so
-// the Practice and game inputs each get their own.
+// The same 7-day summary for each side of a related metric, so the practice
+// and game inputs each get their own.
 export function usePairedSummaries(
-  relatedIds: string[],
-  entries: PerformanceEntry[],
+  related: Array<{ id: string; type: "health" | "performance" }>,
+  healthEntries: HealthEntry[],
+  performanceEntries: PerformanceEntry[],
   profileKey: string,
 ): (id: string) => PairedSummary | undefined {
   const overlayVersion = useChartConfigSync();
 
   const summaries = useMemo(() => {
     const map = new Map<string, PairedSummary>();
-    const side = (seriesId: string, configId: string) =>
-      summarize(
-        configId,
-        buildAlignedSeries({
-          type: "performance",
-          metricId: seriesId,
-          healthEntries: [],
-          performanceEntries: entries,
-          competitionEntries: [],
-          rangeDays: 7,
-        }),
-        profileKey,
-      );
-    for (const mid of relatedIds) {
-      map.set(mid, { practice: side(mid, mid), game: side(gameMetricId(mid), mid) });
+    for (const { id, type } of related) {
+      const side = (seriesId: string) =>
+        summarize(
+          id,
+          buildAlignedSeries({
+            type,
+            metricId: seriesId,
+            healthEntries,
+            performanceEntries,
+            competitionEntries: [],
+            rangeDays: 7,
+          }),
+          profileKey,
+        );
+      map.set(id, { practice: side(id), game: side(gameMetricId(id)) });
     }
     return map;
-  }, [entries, relatedIds, profileKey, overlayVersion]);
+  }, [healthEntries, performanceEntries, related, profileKey, overlayVersion]);
 
   return (id: string) => summaries.get(id);
 }

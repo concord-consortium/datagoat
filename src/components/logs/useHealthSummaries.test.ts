@@ -44,7 +44,7 @@ describe("usePairedSummaries", () => {
       { date: todayIso(), metrics: { peakVelocity: 6, peakVelocityGame: 9 } },
       { date: daysAgoIso(1), metrics: { peakVelocity: 8 } },
     ] as unknown as PerformanceEntry[];
-    const { result } = renderHook(() => usePairedSummaries(["peakVelocity"], entries, DEFAULT_PROFILE_KEY));
+    const { result } = renderHook(() => usePairedSummaries([{ id: "peakVelocity", type: "performance" }], [], entries, DEFAULT_PROFILE_KEY));
     const paired = result.current("peakVelocity")!;
     expect(paired.practice.avgLabel).toBe(formatMetricValue("peakVelocity", 7));
     expect(paired.game.avgLabel).toBe(formatMetricValue("peakVelocity", 9));
@@ -53,8 +53,23 @@ describe("usePairedSummaries", () => {
 
   it("has no average for a side with no readings", () => {
     const entries = [{ date: todayIso(), metrics: { peakVelocityGame: 9 } }] as unknown as PerformanceEntry[];
-    const { result } = renderHook(() => usePairedSummaries(["peakVelocity"], entries, DEFAULT_PROFILE_KEY));
+    const { result } = renderHook(() => usePairedSummaries([{ id: "peakVelocity", type: "performance" }], [], entries, DEFAULT_PROFILE_KEY));
     expect(result.current("peakVelocity")!.practice.avgLabel).toBeUndefined();
+  });
+});
+
+describe("Yes/No summaries", () => {
+  it("show the goal-met share for each side of Availability, as the donut does", () => {
+    const entries = [
+      { date: todayIso(), availability: { practiceHeld: true, practiceParticipation: true, gameHeld: true, gameParticipation: false } },
+      { date: daysAgoIso(1), availability: { practiceHeld: true, practiceParticipation: false } },
+    ] as unknown as HealthEntry[];
+    const { result } = renderHook(() =>
+      usePairedSummaries([{ id: "availability", type: "health" }], entries, [], DEFAULT_PROFILE_KEY),
+    );
+    const paired = result.current("availability")!;
+    expect(paired.practice.avgLabel).toBe("50%");
+    expect(paired.game.avgLabel).toBe("0%");
   });
 });
 

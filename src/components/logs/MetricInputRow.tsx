@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import clsx from "clsx";
 import { Link } from "react-router-dom";
 import type { MetricDefinition } from "../../metrics/types";
@@ -17,6 +17,7 @@ import { MoodFace } from "../../icons/MoodFace";
 import { If } from "../common/If";
 import { MetricSparkline } from "../../charts/MetricSparkline";
 import { gameMetricId } from "../../metrics/metricAccessor";
+import { getCompTermLabel } from "../../data/competitionTerms";
 import common from "../common.module.css";
 import css from "./MetricInputRow.module.css";
 
@@ -33,6 +34,8 @@ interface BaseProps {
   sparklineGoal?: number;
 }
 
+type Summary = Pick<BaseProps, "avgLabel" | "sparklineData" | "sparklineGoal">;
+
 export interface NumericMetricInputRowProps extends BaseProps {
   inputType: "numeric";
   value: string;
@@ -41,8 +44,6 @@ export interface NumericMetricInputRowProps extends BaseProps {
   // goes below 0 (custom metrics with `yBottomRaw < 0`).
   allowNegative?: boolean;
 }
-
-type Summary = Pick<BaseProps, "avgLabel" | "sparklineData" | "sparklineGoal">;
 
 export interface PairedNumericMetricInputRowProps extends BaseProps {
   inputType: "pairedNumeric";
@@ -64,6 +65,8 @@ export interface ColorScaleMetricInputRowProps extends BaseProps {
 export interface TreeMetricInputRowProps extends BaseProps {
   inputType: "tree";
   competitionTerm: string;
+  // The base summary props are the practice side's.
+  gameSummary?: Summary;
   value: HealthEntry["availability"];
   onChange: (next: HealthEntry["availability"]) => void;
 }
@@ -91,14 +94,53 @@ export type MetricInputRowProps =
   | OrdinalMetricInputRowProps
   | RadioMetricInputRowProps;
 
+type Side = "practice" | "game";
+
+// A practice/game row shows one summary per side.
+function pairedSummaries(props: MetricInputRowProps) {
+  if (props.inputType !== "pairedNumeric" && props.inputType !== "tree") return undefined;
+  const gameLabel = props.inputType === "tree" ? getCompTermLabel(props.competitionTerm) : props.gameLabel;
+  const lead = props.inputType === "tree" ? "goal met" : "average";
+  const { avgLabel, sparklineData, sparklineGoal } = props;
+  return [
+    { key: "practice" as Side, summary: { avgLabel, sparklineData, sparklineGoal }, hiddenLead: `Practice ${lead}: ` },
+    { key: "game" as Side, summary: props.gameSummary ?? {}, hiddenLead: `${gameLabel} ${lead}: ` },
+  ];
+}
+
+// Where each side's input sits within the row, so its summary can sit level
+// with it however the questions beside it wrap.
+function useSideAnchors(rowRef: RefObject<HTMLTableRowElement | null>, enabled: boolean) {
+  const [anchors, setAnchors] = useState<Partial<Record<Side, CSSProperties>>>({});
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    if (!enabled || !row) return;
+    const measure = () => {
+      const cellTop = row.cells[0].getBoundingClientRect().top;
+      const next: Partial<Record<Side, CSSProperties>> = {};
+      for (const el of row.querySelectorAll<HTMLElement>("[data-side-anchor]")) {
+        const r = el.getBoundingClientRect();
+        next[el.dataset.sideAnchor as Side] = { top: r.top - cellTop, height: r.height };
+      }
+      setAnchors(next);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [rowRef, enabled]);
+  return anchors;
+}
+
 // Single row for a tracked health metric. Switches on props.inputType (the
 // discriminated-union tag), not metric.inputType.
 export function MetricInputRow(props: MetricInputRowProps) {
   const { metric, avgLabel, detailHref, sparklineData, sparklineGoal } = props;
   const nameId = useId();
-  // Hydration (colorScale) renders through ScaleCards with synthetic 1..max
-  // levels; the numeric labels double as the card text and drive the default
-  // "<i+1> of <n>" aria-label.
+  const rowRef = useRef<HTMLTableRowElement>(null);
+  const sideSummaries = pairedSummaries(props);
+  const anchors = useSideAnchors(rowRef, sideSummaries !== undefined);
   const renderSummary = (summary: Summary, hiddenLead?: string) => (
     <>
       <If condition={summary.sparklineData !== undefined}>
@@ -112,6 +154,9 @@ export function MetricInputRow(props: MetricInputRowProps) {
       </span>
     </>
   );
+  // Hydration (colorScale) renders through ScaleCards with synthetic 1..max
+  // levels; the numeric labels double as the card text and drive the default
+  // "<i+1> of <n>" aria-label.
   const hydrationLevels = useMemo<CustomMetricLevel[]>(
     () =>
       Array.from({ length: metric.max ?? 8 }, (_, i) => ({
@@ -125,25 +170,21 @@ export function MetricInputRow(props: MetricInputRowProps) {
     // their rows, so the tour finds the first row of the first open section.
     // The "Recent Average" hook goes only on cells that show an average and a
     // sparkline; other rows show a total or today's value there.
-    <tr className={css.metricInputRow} data-metric-row={metric.id}>
-      <td data-tour={sparklineData !== undefined ? "log-avg" : undefined}>
-        {props.inputType === "pairedNumeric" ? (
-          <div className={css.pairedInputs}>
-            {[
-              { key: "practice", label: "Practice", summary: { avgLabel, sparklineData, sparklineGoal } },
-              { key: "game", label: props.gameLabel, summary: props.gameSummary ?? {} },
-            ].map((side) => (
-              <div key={side.key} className={css.pairedSide}>
-                {/* Stands in for the input's label, so each summary lines up with its input. */}
-                <span className={css.pairedLabel} aria-hidden="true">
-                  {"\u00a0"}
-                </span>
-                <div className={clsx(css.trackCell, css.pairedTrack)}>
-                  {renderSummary(side.summary, `${side.label} average: `)}
-                </div>
-              </div>
-            ))}
-          </div>
+    <tr ref={rowRef} className={css.metricInputRow} data-metric-row={metric.id}>
+      <td
+        className={clsx(sideSummaries && css.pairedSummaryCell)}
+        data-tour={sparklineData !== undefined ? "log-avg" : undefined}
+      >
+        {sideSummaries ? (
+          sideSummaries.map((side) => (
+            <div
+              key={side.key}
+              className={clsx(css.trackCell, css.pairedTrack)}
+              style={anchors[side.key]}
+            >
+              {renderSummary(side.summary, side.hiddenLead)}
+            </div>
+          ))
         ) : (
           <div className={css.trackCell}>{renderSummary({ avgLabel, sparklineData, sparklineGoal })}</div>
         )}
@@ -186,12 +227,14 @@ export function MetricInputRow(props: MetricInputRowProps) {
                 <span id={`${nameId}-${side.key}`} className={css.pairedLabel}>
                   {side.label}
                 </span>
-                <NumericInput
-                  metric={{ ...metric, id: side.id, hint: undefined }}
-                  value={side.value}
-                  onChange={side.onChange}
-                  labelledBy={`${nameId} ${nameId}-${side.key}`}
-                />
+                <div data-side-anchor={side.key}>
+                  <NumericInput
+                    metric={{ ...metric, id: side.id, hint: undefined }}
+                    value={side.value}
+                    onChange={side.onChange}
+                    labelledBy={`${nameId} ${nameId}-${side.key}`}
+                  />
+                </div>
               </div>
             ))}
           </div>

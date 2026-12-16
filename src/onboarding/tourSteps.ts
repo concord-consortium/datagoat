@@ -2,8 +2,7 @@ import type { CoachScreen } from "./coachCardContent";
 
 // The guided tour behind each coach card's "More" button, one list per
 // screen. The source of truth is the Onboarding tab of the DataGOAT spec
-// sheet. Em dashes in the sheet are written here as hyphens (CLAUDE.md); the
-// curly apostrophes are kept.
+// sheet, with its em dashes and curly apostrophes.
 //
 // Each step points at an element by its data-tour attribute. When a tour
 // starts, a step whose element isn't on screen is left out (see
@@ -54,7 +53,7 @@ const FORM_STEPS: FormStep[] = [
     target: "form-name",
     edit: {
       title: "Metric Name",
-      body: "A padlock means the field is locked - built-in metrics keep their names. A metric you add yourself can be called whatever you like.",
+      body: "A padlock means the field is locked — built-in metrics keep their names. A metric you add yourself can be called whatever you like.",
     },
     add: {
       title: "Name your metric",
@@ -80,7 +79,7 @@ const FORM_STEPS: FormStep[] = [
     },
     add: {
       title: "Unit",
-      body: "What it’s measured in - reps, kilograms, a level. Leave it blank if a bare number says it.",
+      body: "What it’s measured in — reps, kilograms, a level. Leave it blank if a bare number says it.",
     },
   },
   {
@@ -98,14 +97,14 @@ const FORM_STEPS: FormStep[] = [
     target: "form-schedule",
     edit: {
       title: "Schedule",
-      body: "How often you plan to log it - every day, now and then, or only when it happens.",
+      body: "How often you plan to log it — every day, now and then, or only when it happens.",
     },
   },
   {
     target: "form-times",
     edit: {
-      title: "Times per Day",
-      body: "Recording it more than once a day? Say how many times and you’ll get a row for each.",
+      title: "Number of Times",
+      body: "Recording it more than once per day, week, or month? Say how many times and you’ll get a row for each.",
     },
   },
   {
@@ -163,22 +162,22 @@ const FORM_STEPS: FormStep[] = [
     target: "form-display-style",
     edit: {
       title: "Display Style",
-      body: "How the levels are offered when you log one - as color cards, or as a dropdown.",
+      body: "How the levels are offered when you log one — as color cards, or as a dropdown.",
     },
     add: {
       title: "Display Style",
-      body: "How those levels are offered when you log one - as color cards, or as a dropdown.",
+      body: "How those levels are offered when you log one — as color cards, or as a dropdown.",
     },
   },
   {
     target: "form-log-preview",
     edit: {
       title: "Data Entry Log Preview",
-      body: "Exactly how this metric will look when you log it, updating as you change the settings above. Try it here - don’t worry, nothing you enter here is saved.",
+      body: "Exactly how this metric will look when you log it, updating as you change the settings above. Try it here — don’t worry, nothing you enter here is saved.",
     },
     add: {
       title: "Data Entry Log Preview",
-      body: "Your metric as it will look when you log it, changing as you change the settings above. Try it here - don’t worry, nothing you enter here is saved.",
+      body: "Your metric as it will look when you log it, changing as you change the settings above. Try it here — don’t worry, nothing you enter here is saved.",
     },
   },
   {
@@ -192,7 +191,7 @@ const FORM_STEPS: FormStep[] = [
     target: "form-decimals",
     edit: {
       title: "Decimals",
-      body: "How many decimal places to keep when you log a value.",
+      body: "How many decimal places to show in your averages. For a time metric, it also sets how precise the seconds are.",
     },
   },
   {
@@ -206,7 +205,7 @@ const FORM_STEPS: FormStep[] = [
     target: "form-chart-preview",
     edit: {
       title: "Chart Preview",
-      body: "How your chart will look once you’ve logged a few entries - goal line and all.",
+      body: "How your chart will look once you’ve logged a few entries — goal line and all.",
     },
   },
   {
@@ -261,7 +260,7 @@ export const TOUR_STEPS: Record<CoachScreen, TourStep[]> = {
       target: "profile-setup-tracking",
       firstVisitOnly: true,
       title: "Choose What to Track",
-      body: "Tap here to go pick the metrics you want to log - things like hydration (urine color), sleep and practice time. You can come back and change your picks whenever you like.",
+      body: "Tap here to go pick the metrics you want to log — things like hydration (urine color), sleep and practice time. You can come back and change your picks whenever you like.",
     },
   ],
 
@@ -275,7 +274,7 @@ export const TOUR_STEPS: Record<CoachScreen, TourStep[]> = {
     {
       target: "setup-section-header",
       title: "Metrics Grouped by Category",
-      body: "Metrics are grouped into Wellness, Performance, and Competition. Each group header shows how many metrics you’re currently tracking - and you can hide or show a group by tapping its header.",
+      body: "Metrics are grouped into Wellness, Performance, and Competition. Each group header shows how many metrics you’re currently tracking — and you can hide or show a group by tapping its header.",
     },
     {
       target: "setup-drag-handle",
@@ -285,7 +284,7 @@ export const TOUR_STEPS: Record<CoachScreen, TourStep[]> = {
     {
       target: "setup-track-check",
       title: "Track a metric",
-      body: "Check a box to track a metric - uncheck it anytime to stop.",
+      body: "Check a box to track a metric — uncheck it anytime to stop.",
     },
     {
       target: "setup-metric-name",
@@ -329,7 +328,7 @@ export const TOUR_STEPS: Record<CoachScreen, TourStep[]> = {
     {
       target: "dash-calendar",
       title: "Your Activity Calendar",
-      body: "The calendar shows which days you logged data - a filled square means every metric was entered, a darker one means some, and an empty one means none. Tap on a date to enter or review that day’s data in your Data Entry Log.",
+      body: "The calendar shows which days you logged data — a filled square means every metric was entered, a darker one means some, and an empty one means none. Tap on a date to enter or review that day’s data in your Data Entry Log.",
     },
     {
       target: "dash-log-today",
@@ -356,7 +355,7 @@ export const TOUR_STEPS: Record<CoachScreen, TourStep[]> = {
     {
       target: "dash-quick-view",
       title: "Quick View",
-      body: "Every metric you track gets a mini card like this - showing its average and a sparkline.",
+      body: "Every metric you track gets a mini card like this — showing its average and a sparkline.",
     },
     {
       target: "dash-codap",
@@ -370,18 +369,18 @@ export const TOUR_STEPS: Record<CoachScreen, TourStep[]> = {
     {
       target: "log-date-nav",
       title: "Choose the Day",
-      body: "The square next to the date shows how much you logged that day - filled means every metric was entered, a darker shade means some, and empty means none. Use the arrows to log or review another date.",
+      body: "The square next to the date shows how much you logged that day — filled means every metric was entered, a darker shade means some, and empty means none. Use the arrows to log or review another date.",
       ringRect: { kind: "inset", px: 12 },
     },
     {
       target: "log-section-header",
       title: "Grouped by Schedule",
-      body: "Your metrics are grouped by how often you log them - daily metrics here, others in their own sections below. Tap a header to collapse or expand its group.",
+      body: "Your metrics are grouped by how often you log them — daily metrics here, others in their own sections below. Tap a header to collapse or expand its group.",
     },
     {
       target: "log-avg",
       title: "Recent Average",
-      body: "The Avg column shows your recent average for each metric, so you can see today’s entry in context - with a sparkline above it for a quick view of the trend.",
+      body: "The Avg column shows your recent average for each metric, so you can see today’s entry in context — with a sparkline above it for a quick view of the trend.",
       ringRect: { kind: "tightRight", px: 3 },
     },
     {
@@ -393,7 +392,7 @@ export const TOUR_STEPS: Record<CoachScreen, TourStep[]> = {
     {
       target: "log-record",
       title: "Record Your Value",
-      body: "Enter today’s value with the control that fits the metric - a color scale, a number field, or a simple Yes/No.",
+      body: "Enter today’s value with the control that fits the metric — a color scale, a number field, or a simple Yes/No.",
     },
   ],
 
@@ -417,7 +416,7 @@ export const TOUR_STEPS: Record<CoachScreen, TourStep[]> = {
     {
       target: "info-category",
       title: "Which Group It Is In",
-      body: "Wellness, Performance or Competition - the same groups as your Tracked Metrics Setup.",
+      body: "Wellness, Performance or Competition — the same groups as your Tracked Metrics Setup.",
     },
     {
       target: "info-who",
@@ -437,12 +436,12 @@ export const TOUR_STEPS: Record<CoachScreen, TourStep[]> = {
     {
       target: "info-schedule",
       title: "How Often",
-      body: "How often this one is logged - daily, a few times a year, or whenever it happens.",
+      body: "How often this one is logged — daily, a few times a year, or whenever it happens.",
     },
     {
       target: "info-questions",
       title: "Questions to Explore",
-      body: "Ideas worth investigating with your own data - and a link to open it in CODAP.",
+      body: "Ideas worth investigating with your own data — and a link to open it in CODAP.",
     },
     {
       target: "info-reference",

@@ -31,11 +31,11 @@ const PROFILE_GOALS: Record<string, Record<string, string>> = {
     "Male/Strength and Power":
       "to get 1.4-2.2 g of protein per kg of body weight each day (0.6-1.0 g/lb)",
     "Male/Endurance":
-      "to get 1.2-1.6 g of protein per kg of body weight each day (0.5-0.7 g/lb)",
+      "to get 1.3-1.6 g of protein per kg of body weight each day (0.6-0.7 g/lb)",
     "Female/Strength and Power":
       "to get 1.4-2.2 g of protein per kg of body weight each day (0.6-1.0 g/lb)",
     "Female/Endurance":
-      "to get 1.2-1.6 g of protein per kg of body weight each day (0.5-0.7 g/lb)",
+      "to get 1.3-1.6 g of protein per kg of body weight each day (0.6-0.7 g/lb)",
   },
 };
 

@@ -22,7 +22,7 @@ describe("resolveGoalText", () => {
 
   it("returns the mapped string for a known profile key", () => {
     expect(resolveGoalText("protein", "Male/Endurance")).toBe(
-      "to get 1.2-1.6 g of protein per kg of body weight each day (0.5-0.7 g/lb)",
+      "to get 1.3-1.6 g of protein per kg of body weight each day (0.6-0.7 g/lb)",
     );
   });
 

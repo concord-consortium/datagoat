@@ -16,12 +16,10 @@ import { emptyHealthEntry, type HealthEntry, type PerformanceEntry } from "../ty
 import { isoAtDaysAgo } from "../utils/dates";
 
 describe("lookupGoalLine", () => {
-  it("returns the per-profile goal for sleepEfficiency", () => {
-    expect(lookupGoalLine("sleepEfficiency", "Male/Strength and Power")).toBe(
-      75
-    );
-    expect(lookupGoalLine("sleepEfficiency", "Female/Endurance")).toBe(75);
-    expect(lookupGoalLine("sleepEfficiency", "Male/Endurance")).toBe(80);
+  it("returns the recommended 85% sleepEfficiency goal for every profile", () => {
+    expect(lookupGoalLine("sleepEfficiency", "Male/Strength and Power")).toBe(85);
+    expect(lookupGoalLine("sleepEfficiency", "Female/Endurance")).toBe(85);
+    expect(lookupGoalLine("sleepEfficiency", "Male/Endurance")).toBe(85);
   });
 
   it("falls back to the static config goal for hydration", () => {

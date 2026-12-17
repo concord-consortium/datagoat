@@ -8,10 +8,27 @@
 // link, all strings) in a nested "data" object inside the push payload:
 //   { data: { title, body, link }, from, fcmMessageId, priority }
 
+// Fallbacks, used only when a push can't be read. The server sends the real
+// text. DEFAULT_BODY must match the body in
+// functions/src/reminders/reminderMessage.ts; this file can't import it,
+// since the browser loads it outside the app's build.
 const DEFAULT_TITLE = "DataGOAT";
 const DEFAULT_BODY =
   "Don't forget to fill out your daily metrics — consistency is the key to improvement!";
 const DEFAULT_LINK = "/log";
+
+// Returns the link as a path on this site, or null. Checking the origin
+// after parsing also rejects forms like "//host" and "/\host", which
+// browsers treat as another site.
+function sameSitePath(link) {
+  if (!link.startsWith("/")) return null;
+  try {
+    const url = new URL(link, self.location.origin);
+    return url.origin === self.location.origin ? url.pathname + url.search + url.hash : null;
+  } catch {
+    return null;
+  }
+}
 
 function readReminderPayload(raw) {
   const data = raw && typeof raw === "object" ? raw.data : undefined;
@@ -21,8 +38,7 @@ function readReminderPayload(raw) {
   return {
     title: field("title") || DEFAULT_TITLE,
     body: field("body") || DEFAULT_BODY,
-    // Only same-site paths. "//host" is another site, so it is not allowed.
-    link: link && link.startsWith("/") && !link.startsWith("//") ? link : DEFAULT_LINK,
+    link: (link && sameSitePath(link)) || DEFAULT_LINK,
   };
 }
 

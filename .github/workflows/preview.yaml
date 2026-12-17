@@ -39,6 +39,7 @@ jobs:
       FIREBASE_STAGING_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_STAGING_MESSAGING_SENDER_ID }}
       FIREBASE_STAGING_APP_ID: ${{ vars.FIREBASE_STAGING_APP_ID }}
       FIREBASE_STAGING_MEASUREMENT_ID: ${{ vars.FIREBASE_STAGING_MEASUREMENT_ID }}
+      FIREBASE_STAGING_VAPID_KEY: ${{ vars.FIREBASE_STAGING_VAPID_KEY }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,7 +54,8 @@ jobs:
       - run: npm ci
       # .env.staging expands ${FIREBASE_STAGING_*}; a missing value silently
       # becomes "" and ships a config-less bundle. Fail loudly instead.
-      # MEASUREMENT_ID is optional (Analytics), matching ci.yaml.
+      # MEASUREMENT_ID is optional (Analytics), matching ci.yaml. VAPID_KEY is
+      # optional too: without it the preview shows reminders as not available.
       - name: Check staging Firebase config is set
         run: |
           missing=0

@@ -1,0 +1,325 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+type PushDeviceModule = typeof import("./pushDevice");
+
+const state = vi.hoisted(() => ({
+  // Firestore docs by path.
+  docs: new Map<string, Record<string, unknown>>(),
+  setDocError: null as Error | null,
+  deleteDocError: null as Error | null,
+  // The fake SDK keeps one onRegistered callback, like the real one.
+  callback: null as ((fid: string) => void) | null,
+  fid: "fid-1",
+  messaging: {} as object | null,
+  calls: [] as string[],
+}));
+
+vi.mock("firebase/firestore", () => ({
+  doc: (_db: unknown, ...parts: string[]) => parts.join("/"),
+  serverTimestamp: () => "SERVER_TIME",
+  setDoc: vi.fn(async (path: string, data: Record<string, unknown>) => {
+    if (state.setDocError) throw state.setDocError;
+    state.docs.set(path, { ...state.docs.get(path), ...data });
+  }),
+  deleteDoc: vi.fn(async (path: string) => {
+    if (state.deleteDocError) throw state.deleteDocError;
+    state.docs.delete(path);
+  }),
+}));
+
+vi.mock("firebase/messaging", () => ({
+  onRegistered: (_messaging: unknown, callback: (fid: string) => void) => {
+    state.calls.push("onRegistered");
+    state.callback = callback;
+    return () => {
+      if (state.callback === callback) state.callback = null;
+    };
+  },
+  // Like the real register(): fails without a callback, and calls it with
+  // the current FID before it finishes.
+  register: vi.fn(async () => {
+    state.calls.push("register");
+    if (!state.callback) throw new Error("messaging/invalid-on-registered-handler");
+    state.callback(state.fid);
+  }),
+  unregister: vi.fn(async () => {
+    state.calls.push("unregister");
+  }),
+}));
+
+vi.mock("../firebase", () => ({
+  db: {},
+  VAPID_KEY: "test-vapid-key",
+  getMessagingLazy: () => Promise.resolve(state.messaging),
+}));
+
+vi.mock("../utils/logError", () => ({ logError: vi.fn() }));
+
+const DAY = 24 * 60 * 60 * 1000;
+const UID = "athlete-1";
+
+function fakeStorage({ throws = false } = {}) {
+  const items = new Map<string, string>();
+  const fail = () => {
+    throw new DOMException("The operation is insecure.", "SecurityError");
+  };
+  return {
+    items,
+    getItem: (key: string) => (throws ? fail() : (items.get(key) ?? null)),
+    setItem: (key: string, value: string) => (throws ? fail() : items.set(key, value)),
+    removeItem: (key: string) => (throws ? fail() : items.delete(key)),
+  };
+}
+
+let mod: PushDeviceModule;
+let storage: ReturnType<typeof fakeStorage>;
+
+function setUpGlobals({
+  storageThrows = false,
+  swReady = Promise.resolve({ scope: "/" }),
+  permission = "granted",
+}: { storageThrows?: boolean; swReady?: Promise<unknown>; permission?: string } = {}) {
+  storage = fakeStorage({ throws: storageThrows });
+  vi.stubGlobal("localStorage", storage);
+  vi.stubGlobal("navigator", { userAgent: "test-agent", serviceWorker: { ready: swReady } });
+  vi.stubGlobal("Notification", { permission });
+}
+
+beforeEach(async () => {
+  state.docs.clear();
+  state.setDocError = null;
+  state.deleteDocError = null;
+  state.callback = null;
+  state.fid = "fid-1";
+  state.messaging = {};
+  state.calls = [];
+  vi.clearAllMocks();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-17T12:00:00Z"));
+  setUpGlobals();
+  // A fresh module for each test, so its saved callback state starts empty.
+  vi.resetModules();
+  mod = await import("./pushDevice");
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const docPath = (fid: string, uid = UID) => `users/${uid}/pushDevices/${fid}`;
+
+describe("registerThisDevice", () => {
+  it("writes the device doc and saves the local record on first registration", async () => {
+    expect(await mod.registerThisDevice(UID)).toBe("fid-1");
+
+    expect(state.docs.get(docPath("fid-1"))).toEqual({
+      fid: "fid-1",
+      createdAt: "SERVER_TIME",
+      lastSeenAt: "SERVER_TIME",
+      userAgent: "test-agent",
+    });
+    expect(mod.readLocalDevice()).toEqual({
+      uid: UID,
+      fid: "fid-1",
+      lastUploadAt: Date.now(),
+    });
+  });
+
+  it("sets the onRegistered callback before calling register()", async () => {
+    await mod.registerThisDevice(UID);
+    expect(state.calls).toEqual(["onRegistered", "register"]);
+  });
+
+  it("passes the VAPID key and the app's service worker to register()", async () => {
+    const { register } = await import("firebase/messaging");
+    const swReg = { scope: "/" };
+    setUpGlobals({ swReady: Promise.resolve(swReg) });
+    await mod.registerThisDevice(UID);
+    expect(register).toHaveBeenCalledWith(state.messaging, {
+      vapidKey: "test-vapid-key",
+      serviceWorkerRegistration: swReg,
+    });
+  });
+
+  it("skips the upload when the same FID was uploaded less than a day ago", async () => {
+    const { setDoc } = await import("firebase/firestore");
+    await mod.registerThisDevice(UID);
+    vi.setSystemTime(Date.now() + DAY - 1);
+    await mod.registerThisDevice(UID);
+    expect(setDoc).toHaveBeenCalledTimes(1);
+  });
+
+  it("uploads the same FID again after a day, putting back a removed doc", async () => {
+    await mod.registerThisDevice(UID);
+    state.docs.delete(docPath("fid-1"));
+    vi.setSystemTime(Date.now() + DAY);
+
+    await mod.registerThisDevice(UID);
+
+    // No createdAt: this device already uploaded this FID.
+    expect(state.docs.get(docPath("fid-1"))).toEqual({
+      fid: "fid-1",
+      lastSeenAt: "SERVER_TIME",
+      userAgent: "test-agent",
+    });
+    expect(mod.readLocalDevice()?.lastUploadAt).toBe(Date.now());
+  });
+
+  it("uploads the same FID within a day when forced", async () => {
+    const { setDoc } = await import("firebase/firestore");
+    await mod.registerThisDevice(UID);
+    await mod.registerThisDevice(UID, { force: true });
+    expect(setDoc).toHaveBeenCalledTimes(2);
+  });
+
+  it("writes the new doc and deletes the old one when the FID changes", async () => {
+    await mod.registerThisDevice(UID);
+    state.fid = "fid-2";
+
+    expect(await mod.registerThisDevice(UID)).toBe("fid-2");
+
+    expect(state.docs.has(docPath("fid-1"))).toBe(false);
+    expect(state.docs.get(docPath("fid-2"))).toMatchObject({ createdAt: "SERVER_TIME" });
+    expect(mod.readLocalDevice()?.fid).toBe("fid-2");
+  });
+
+  it("uploads a new FID that the SDK reports by itself, with no caller", async () => {
+    await mod.registerThisDevice(UID);
+    state.fid = "fid-2";
+
+    state.callback?.("fid-2");
+    await vi.waitFor(() => expect(mod.readLocalDevice()?.fid).toBe("fid-2"));
+
+    expect(state.docs.has(docPath("fid-2"))).toBe(true);
+    expect(state.docs.has(docPath("fid-1"))).toBe(false);
+  });
+
+  it("doesn't delete a doc saved locally for another athlete", async () => {
+    mod.writeLocalDevice({ uid: "athlete-2", fid: "old-fid", lastUploadAt: Date.now() });
+    state.docs.set(docPath("old-fid", "athlete-2"), { fid: "old-fid" });
+
+    await mod.registerThisDevice(UID);
+
+    expect(state.docs.has(docPath("old-fid", "athlete-2"))).toBe(true);
+    expect(mod.readLocalDevice()).toMatchObject({ uid: UID, fid: "fid-1" });
+  });
+
+  it("still registers when browser storage throws, uploading every time", async () => {
+    const { setDoc } = await import("firebase/firestore");
+    setUpGlobals({ storageThrows: true });
+
+    expect(await mod.registerThisDevice(UID)).toBe("fid-1");
+    await mod.registerThisDevice(UID);
+
+    expect(setDoc).toHaveBeenCalledTimes(2);
+    expect(mod.readLocalDevice()).toBeNull();
+  });
+
+  it("rejects, without saving the local record, when the upload fails", async () => {
+    state.setDocError = new Error("permission-denied");
+    await expect(mod.registerThisDevice(UID)).rejects.toThrow("permission-denied");
+    expect(mod.readLocalDevice()).toBeNull();
+  });
+
+  it("rejects when push isn't available on this device", async () => {
+    state.messaging = null;
+    await expect(mod.registerThisDevice(UID)).rejects.toThrow("aren't available");
+  });
+
+  it("rejects after a timeout when the service worker never becomes ready", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    setUpGlobals({ swReady: new Promise(() => {}) });
+
+    const result = mod.registerThisDevice(UID);
+    const check = expect(result).rejects.toThrow("timed out");
+    await vi.advanceTimersByTimeAsync(mod.REGISTER_TIMEOUT_MS);
+    await check;
+  });
+});
+
+describe("isThisDeviceRegistered", () => {
+  it("is true when the local record is this athlete's and permission is granted", async () => {
+    await mod.registerThisDevice(UID);
+    expect(mod.isThisDeviceRegistered(UID)).toBe(true);
+  });
+
+  it("is false for another athlete", async () => {
+    await mod.registerThisDevice(UID);
+    expect(mod.isThisDeviceRegistered("athlete-2")).toBe(false);
+  });
+
+  it("is false when permission was taken away", async () => {
+    await mod.registerThisDevice(UID);
+    vi.stubGlobal("Notification", { permission: "denied" });
+    expect(mod.isThisDeviceRegistered(UID)).toBe(false);
+  });
+
+  it("is false with no local record", () => {
+    expect(mod.isThisDeviceRegistered(UID)).toBe(false);
+  });
+});
+
+describe("unregisterThisDevice", () => {
+  it("deletes the doc, unregisters from FCM, and clears the local record", async () => {
+    await mod.registerThisDevice(UID);
+
+    await mod.unregisterThisDevice(UID);
+
+    expect(state.docs.has(docPath("fid-1"))).toBe(false);
+    expect(state.calls).toContain("unregister");
+    expect(mod.readLocalDevice()).toBeNull();
+  });
+
+  it("still unregisters and clears the record when the doc delete fails", async () => {
+    const { logError } = await import("../utils/logError");
+    await mod.registerThisDevice(UID);
+    state.deleteDocError = new Error("offline");
+
+    await expect(mod.unregisterThisDevice(UID)).resolves.toBeUndefined();
+
+    expect(state.calls).toContain("unregister");
+    expect(mod.readLocalDevice()).toBeNull();
+    expect(logError).toHaveBeenCalledWith(state.deleteDocError, {
+      stage: "pushDevice.deleteDevice",
+    });
+  });
+
+  it("doesn't throw when unregister() fails", async () => {
+    const { unregister } = await import("firebase/messaging");
+    vi.mocked(unregister).mockRejectedValueOnce(new Error("network"));
+    await mod.registerThisDevice(UID);
+
+    await expect(mod.unregisterThisDevice(UID)).resolves.toBeUndefined();
+    expect(mod.readLocalDevice()).toBeNull();
+  });
+
+  it("only unregisters and clears a record that belongs to another athlete", async () => {
+    mod.writeLocalDevice({ uid: "athlete-2", fid: "old-fid", lastUploadAt: Date.now() });
+    state.docs.set(docPath("old-fid", "athlete-2"), { fid: "old-fid" });
+
+    await mod.unregisterThisDevice(UID);
+
+    expect(state.docs.has(docPath("old-fid", "athlete-2"))).toBe(true);
+    expect(state.calls).toContain("unregister");
+    expect(mod.readLocalDevice()).toBeNull();
+  });
+
+  it("stops uploading FIDs the SDK reports after it", async () => {
+    await mod.registerThisDevice(UID);
+    await mod.unregisterThisDevice(UID);
+    expect(state.callback).toBeNull();
+  });
+});
+
+describe("readLocalDevice", () => {
+  it("ignores a saved value with the wrong shape", () => {
+    storage.items.set("datagoat:pushDevice", JSON.stringify({ uid: UID }));
+    expect(mod.readLocalDevice()).toBeNull();
+  });
+
+  it("ignores a saved value that isn't JSON", () => {
+    storage.items.set("datagoat:pushDevice", "{not json");
+    expect(mod.readLocalDevice()).toBeNull();
+  });
+});

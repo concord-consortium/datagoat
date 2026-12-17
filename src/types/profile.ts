@@ -8,6 +8,20 @@ export interface DashboardChartSettings {
   range?: string;
 }
 
+// Daily reminder times, in the athlete's local time zone.
+export type ReminderTime = "09:00" | "18:00";
+
+// Daily reminder settings. The scheduled reminders function reads this.
+// Each delivery method has its own part, so email reminders can later add
+// `email` beside `push`.
+export interface ReminderSettings {
+  // IANA time zone name, e.g. "America/New_York". The app updates it on
+  // start when the device's zone changed, so reminders follow the device
+  // that last opened the app.
+  timeZone: string;
+  push?: { enabled: boolean; times: ReminderTime[] };
+}
+
 export interface UserProfile {
   version: number;
   fullName: string;
@@ -41,6 +55,10 @@ export interface UserProfile {
     performance?: DashboardChartSettings;
     competition?: DashboardChartSettings;
   };
+  // Daily reminders. Optional, like dashboardCharts: absent on
+  // existing docs, written the first time the athlete turns reminders on.
+  // Absent means off.
+  reminders?: ReminderSettings;
   profileComplete: boolean;
   trackingSetupComplete: boolean;
 }

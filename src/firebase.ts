@@ -7,6 +7,11 @@ import {
   connectFirestoreEmulator,
 } from "firebase/firestore";
 import { getAnalytics, isSupported, type Analytics } from "firebase/analytics";
+import {
+  getMessaging,
+  isSupported as isMessagingSupported,
+  type Messaging,
+} from "firebase/messaging";
 
 const app = initializeApp({
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -55,4 +60,24 @@ export function getAnalyticsLazy(): Promise<Analytics | null> {
       .catch(() => null);
   }
   return analyticsPromise;
+}
+
+// Public "Web Push certificate" key for push reminders. Empty in the emulator
+// and test modes (Firebase Cloud Messaging has no emulator), and in any build
+// whose project has no key yet. Empty means reminders aren't available.
+export const VAPID_KEY: string = import.meta.env.VITE_FIREBASE_VAPID_KEY ?? "";
+
+let messagingPromise: Promise<Messaging | null> | null = null;
+
+// Null when this browser can't receive web push or no VAPID key is set.
+export function getMessagingLazy(): Promise<Messaging | null> {
+  if (messagingPromise === null) {
+    messagingPromise =
+      VAPID_KEY === ""
+        ? Promise.resolve(null)
+        : isMessagingSupported()
+            .then((supported) => (supported ? getMessaging(app) : null))
+            .catch(() => null);
+  }
+  return messagingPromise;
 }

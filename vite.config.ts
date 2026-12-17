@@ -46,6 +46,10 @@ export default defineConfig({
         // files out of the precache so PWA installs don't balloon.
         globIgnores: ["**/*.map"],
         navigateFallback: null,
+        // Push handlers live in public/push-sw.js. Loading them into the
+        // generated sw.js keeps the app to one service worker, which Firebase
+        // Cloud Messaging uses through register()'s serviceWorkerRegistration.
+        importScripts: ["push-sw.js"],
         skipWaiting: true,
         clientsClaim: true,
         runtimeCaching: [

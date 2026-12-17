@@ -50,10 +50,13 @@ function fakeDevice({
 beforeEach(() => {
   state.vapidKey = "test-vapid-key";
   state.supported = true;
+  // Vitest runs as a dev build. These tests are about built apps.
+  vi.stubEnv("DEV", false);
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("isIosDevice", () => {
@@ -125,6 +128,12 @@ describe("pushAvailability", () => {
 
   it("is unsupported when the support check fails", async () => {
     state.supported = new Error("IndexedDB is not available");
+    fakeDevice({ userAgent: UA.mac });
+    expect(await pushAvailability()).toBe("unsupported");
+  });
+
+  it("is unsupported on the dev server, which runs no service worker", async () => {
+    vi.stubEnv("DEV", true);
     fakeDevice({ userAgent: UA.mac });
     expect(await pushAvailability()).toBe("unsupported");
   });

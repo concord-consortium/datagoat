@@ -6,8 +6,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { onAuthStateChanged, signOut as firebaseSignOut, type User } from "firebase/auth";
+import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "../firebase";
+import { signOutUser } from "../auth/signOutUser";
 import { isEmailVerifiedOrTrustedProvider } from "../components/auth/authProviders";
 import { markReturningUser } from "../components/auth/returningUser";
 
@@ -45,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isEmailVerifiedOrTrusted: user
         ? isEmailVerifiedOrTrustedProvider(user)
         : false,
-      signOut: () => firebaseSignOut(auth),
+      signOut: signOutUser,
     }),
     [user, loading],
   );

@@ -2,12 +2,9 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import clsx from "clsx";
-import {
-  signInWithEmailAndPassword,
-  signOut,
-  type User,
-} from "firebase/auth";
+import { signInWithEmailAndPassword, type User } from "firebase/auth";
 import { auth } from "../firebase";
+import { signOutUser } from "../auth/signOutUser";
 import { logError } from "../utils/logError";
 import { SocialButtons } from "../components/auth/SocialButtons";
 import { PasswordField } from "../components/auth/PasswordField";
@@ -60,7 +57,7 @@ export function CodapPluginSignIn() {
 
   async function gateOnVerified(user: User): Promise<void> {
     if (isEmailVerifiedOrTrustedProvider(user)) return;
-    await signOut(auth);
+    await signOutUser();
     setNeedsVerify(true);
   }
 

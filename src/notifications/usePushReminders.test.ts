@@ -1,0 +1,273 @@
+// @vitest-environment jsdom
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReminderSettings } from "../types/profile";
+
+const state = vi.hoisted(() => ({
+  reminders: undefined as ReminderSettings | undefined,
+  registeredHere: false,
+  calls: [] as string[],
+}));
+
+const updateProfile = vi.hoisted(() =>
+  vi.fn(async (_partial: unknown) => {
+    state.calls.push("updateProfile");
+  }),
+);
+const registerThisDevice = vi.hoisted(() =>
+  vi.fn(async (_uid: string, _options?: { force?: boolean }) => {
+    state.calls.push("register");
+    return "fid-1";
+  }),
+);
+
+vi.mock("../contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { uid: "athlete-1" } }),
+}));
+
+vi.mock("../contexts/UserContext", () => ({
+  useUser: () => ({
+    loadState: { status: "loaded", profile: { reminders: state.reminders } },
+    updateProfile,
+  }),
+}));
+
+vi.mock("./pushDevice", () => ({
+  registerThisDevice,
+  isThisDeviceRegistered: () => state.registeredHere,
+}));
+
+vi.mock("./pushSupport", () => ({
+  pushAvailability: () => Promise.resolve("available"),
+}));
+
+vi.mock("../utils/logError", () => ({ logError: vi.fn() }));
+
+import { usePushReminders } from "./usePushReminders";
+
+const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+function fakeNotification(permission: NotificationPermission, answer = permission) {
+  const fake = {
+    permission,
+    requestPermission: vi.fn(async () => {
+      state.calls.push("requestPermission");
+      fake.permission = answer;
+      return answer;
+    }),
+  };
+  vi.stubGlobal("Notification", fake);
+  return fake;
+}
+
+beforeEach(() => {
+  state.reminders = undefined;
+  state.registeredHere = false;
+  state.calls = [];
+  vi.clearAllMocks();
+  fakeNotification("default", "granted");
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("usePushReminders state", () => {
+  it("is off with 6 PM as the default time when nothing is saved", async () => {
+    const { result } = renderHook(() => usePushReminders());
+    await waitFor(() => expect(result.current.availability).toBe("available"));
+    expect(result.current.state).toBe("off");
+    expect(result.current.times).toEqual(["18:00"]);
+    expect(result.current.timeZone).toBe(ZONE);
+  });
+
+  it("is on-here when reminders are on and this device is registered", () => {
+    fakeNotification("granted");
+    state.reminders = { timeZone: "America/Chicago", push: { enabled: true, times: ["09:00"] } };
+    state.registeredHere = true;
+    const { result } = renderHook(() => usePushReminders());
+    expect(result.current.state).toBe("on-here");
+    expect(result.current.times).toEqual(["09:00"]);
+    expect(result.current.timeZone).toBe("America/Chicago");
+  });
+
+  it("is on-elsewhere when reminders are on but this device isn't registered", () => {
+    state.reminders = { timeZone: ZONE, push: { enabled: true, times: ["18:00"] } };
+    const { result } = renderHook(() => usePushReminders());
+    expect(result.current.state).toBe("on-elsewhere");
+  });
+
+  it("is blocked when notifications are denied, whatever the profile says", () => {
+    fakeNotification("denied");
+    state.reminders = { timeZone: ZONE, push: { enabled: true, times: ["18:00"] } };
+    state.registeredHere = true;
+    const { result } = renderHook(() => usePushReminders());
+    expect(result.current.state).toBe("blocked");
+  });
+
+  it("reads the permission again when the app becomes visible", () => {
+    const fake = fakeNotification("default");
+    const { result } = renderHook(() => usePushReminders());
+    expect(result.current.state).toBe("off");
+    fake.permission = "denied";
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(result.current.state).toBe("blocked");
+  });
+});
+
+describe("usePushReminders.enable", () => {
+  it("asks for permission at once, then registers, then saves the default time", async () => {
+    const { result } = renderHook(() => usePushReminders());
+    let pending!: Promise<unknown>;
+    act(() => {
+      pending = result.current.enable();
+    });
+    // Asked before the first await, while the tap is still being handled.
+    expect(Notification.requestPermission).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      expect(await pending).toBe("enabled");
+    });
+
+    expect(state.calls).toEqual(["requestPermission", "register", "updateProfile"]);
+    expect(registerThisDevice).toHaveBeenCalledWith("athlete-1", { force: true });
+    expect(updateProfile).toHaveBeenCalledWith({
+      reminders: { timeZone: ZONE, push: { enabled: true, times: ["18:00"] } },
+    });
+  });
+
+  it("brings back the saved times when turned on again", async () => {
+    state.reminders = {
+      timeZone: ZONE,
+      push: { enabled: false, times: ["09:00", "18:00"] },
+    };
+    const { result } = renderHook(() => usePushReminders());
+    await act(async () => {
+      await result.current.enable();
+    });
+    expect(updateProfile).toHaveBeenCalledWith({
+      reminders: { timeZone: ZONE, push: { enabled: true, times: ["09:00", "18:00"] } },
+    });
+  });
+
+  it("saves nothing and reports it when permission is denied", async () => {
+    fakeNotification("default", "denied");
+    const { result } = renderHook(() => usePushReminders());
+    await act(async () => {
+      expect(await result.current.enable()).toBe("denied");
+    });
+    expect(registerThisDevice).not.toHaveBeenCalled();
+    expect(updateProfile).not.toHaveBeenCalled();
+    expect(result.current.state).toBe("blocked");
+  });
+
+  it("saves nothing when the prompt is dismissed", async () => {
+    fakeNotification("default", "default");
+    const { result } = renderHook(() => usePushReminders());
+    await act(async () => {
+      expect(await result.current.enable()).toBe("dismissed");
+    });
+    expect(updateProfile).not.toHaveBeenCalled();
+    expect(result.current.state).toBe("off");
+  });
+
+  it("doesn't turn reminders on when registration fails", async () => {
+    registerThisDevice.mockRejectedValueOnce(new Error("timed out"));
+    const { result } = renderHook(() => usePushReminders());
+    await act(async () => {
+      expect(await result.current.enable()).toBe("failed");
+    });
+    expect(updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("ignores a second tap while the first is running", async () => {
+    const { result } = renderHook(() => usePushReminders());
+    let first!: Promise<unknown>;
+    let second!: Promise<unknown>;
+    act(() => {
+      first = result.current.enable();
+      second = result.current.enable();
+    });
+    await act(async () => {
+      expect(await first).toBe("enabled");
+      expect(await second).toBe("failed");
+    });
+    expect(Notification.requestPermission).toHaveBeenCalledTimes(1);
+    expect(registerThisDevice).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("usePushReminders.addThisDevice", () => {
+  it("registers this device without changing the saved settings", async () => {
+    state.reminders = { timeZone: ZONE, push: { enabled: true, times: ["09:00"] } };
+    const { result } = renderHook(() => usePushReminders());
+    await act(async () => {
+      expect(await result.current.addThisDevice()).toBe("enabled");
+    });
+    expect(registerThisDevice).toHaveBeenCalledWith("athlete-1", { force: true });
+    expect(updateProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe("usePushReminders.disable and setTimes", () => {
+  beforeEach(() => {
+    fakeNotification("granted");
+    state.reminders = {
+      timeZone: "America/Chicago",
+      push: { enabled: true, times: ["09:00", "18:00"] },
+    };
+    state.registeredHere = true;
+  });
+
+  it("disable turns reminders off and keeps the times", async () => {
+    const { result } = renderHook(() => usePushReminders());
+    act(() => result.current.disable());
+    expect(updateProfile).toHaveBeenCalledWith({
+      reminders: {
+        timeZone: "America/Chicago",
+        push: { enabled: false, times: ["09:00", "18:00"] },
+      },
+    });
+  });
+
+  it("setTimes saves the times in order", async () => {
+    const { result } = renderHook(() => usePushReminders());
+    act(() => result.current.setTimes(["18:00", "09:00"]));
+    expect(updateProfile).toHaveBeenCalledWith({
+      reminders: {
+        timeZone: "America/Chicago",
+        push: { enabled: true, times: ["09:00", "18:00"] },
+      },
+    });
+  });
+
+  it("setTimes with no times turns reminders off", async () => {
+    const { result } = renderHook(() => usePushReminders());
+    act(() => result.current.setTimes([]));
+    expect(updateProfile).toHaveBeenCalledWith({
+      reminders: {
+        timeZone: "America/Chicago",
+        push: { enabled: false, times: ["09:00", "18:00"] },
+      },
+    });
+  });
+
+  it("logs a failed save", async () => {
+    const { logError } = await import("../utils/logError");
+    const error = new Error("permission-denied");
+    updateProfile.mockRejectedValueOnce(error);
+    const { result } = renderHook(() => usePushReminders());
+    act(() => result.current.disable());
+    await waitFor(() =>
+      expect(logError).toHaveBeenCalledWith(error, { stage: "pushReminders.disable" }),
+    );
+  });
+
+  it("doesn't wait for the server, so a slow save doesn't keep the controls busy", () => {
+    updateProfile.mockReturnValueOnce(new Promise(() => {}));
+    const { result } = renderHook(() => usePushReminders());
+    act(() => result.current.setTimes(["09:00"]));
+    expect(result.current.busy).toBe(false);
+  });
+});

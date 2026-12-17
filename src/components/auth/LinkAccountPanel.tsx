@@ -2,12 +2,12 @@ import { useState, type FormEvent } from "react";
 import {
   signInWithPopup,
   signInWithEmailAndPassword,
-  signOut,
   linkWithCredential,
   type AuthCredential,
   type User,
 } from "firebase/auth";
 import { auth } from "../../firebase";
+import { signOutUser } from "../../auth/signOutUser";
 import { logError } from "../../utils/logError";
 import { authErrorMessageFor, getAuthErrorCode } from "./authErrorMessages";
 import { googleProvider } from "./authProviders";
@@ -54,7 +54,7 @@ export function LinkAccountPanel({
       // before showing the error so we don't leave a dangling session for
       // an account they didn't actually intend to enter.
       try {
-        await signOut(auth);
+        await signOutUser();
       } catch (signOutErr) {
         logError(signOutErr, { stage: "linkWithCredential.signOutAfterMismatch" });
       }
@@ -77,7 +77,7 @@ export function LinkAccountPanel({
       // error so RedirectIfAuthed doesn't whisk them off /login on the
       // next nav while the panel still claims linking failed.
       try {
-        await signOut(auth);
+        await signOutUser();
       } catch (signOutErr) {
         logError(signOutErr, { stage: "linkWithCredential.signOutAfterLinkFailure" });
       }

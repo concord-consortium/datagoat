@@ -9,7 +9,7 @@ export type PushAvailability =
   // iPhone or iPad in a browser tab. Web push works only in a Home Screen
   // web app there, so show how to add one.
   | "needs-home-screen"
-  // This browser can't get web push.
+  // This browser can't get web push, or the page has no service worker.
   | "unsupported"
   // The build has no VAPID key, so reminders are off for every device.
   | "not-configured";
@@ -35,6 +35,10 @@ export function isStandalone(): boolean {
 
 export async function pushAvailability(): Promise<PushAvailability> {
   if (VAPID_KEY === "") return "not-configured";
+  // The Vite dev server doesn't run the service worker, and registering
+  // waits for it. Without this check the switch would fail after the
+  // registration time limit.
+  if (import.meta.env.DEV) return "unsupported";
   // Checked before isSupported(): in an iOS browser tab, push isn't
   // supported, but the athlete can still get it from the Home Screen.
   if (isIosDevice() && !isStandalone()) return "needs-home-screen";

@@ -8,6 +8,7 @@ import { VerificationBanner } from "../components/auth/VerificationBanner";
 import { useAuth } from "../contexts/AuthContext";
 import { useCustomMetrics } from "../contexts/CustomMetricsContext";
 import { useOnboardingGate } from "../hooks/useOnboardingGate";
+import { useKeepPushDeviceFresh } from "../notifications/useKeepPushDeviceFresh";
 import { NavMenuProvider, useNavMenu } from "../contexts/NavMenuContext";
 import { OverlayProvider } from "../contexts/OverlayContext";
 import { CoachMarkProvider } from "../onboarding/CoachMarkContext";
@@ -72,6 +73,9 @@ export function AppShell() {
 function AppShellInner() {
   const { isOpen: menuOpen, setIsOpen: setMenuOpen } = useNavMenu();
   const { user } = useAuth();
+  // Once per app start: refresh this device's push registration and the
+  // reminder time zone. /codap is outside the AppShell, so it never runs there.
+  useKeepPushDeviceFresh();
   const { pathname: rawPathname, state: locationState } = useLocation();
   // Shadow pathname with its normalized form so every pathname-keyed
   // check below (isAuthRoute, isDashboard, AUTH_TITLES, resolveRouteMeta,

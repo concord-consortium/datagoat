@@ -1,0 +1,160 @@
+// The Daily Reminders section of the Profile form. It sits inside the form
+// for its place on the screen, but isn't part of it: none of its controls are
+// registered with the form, so autosave and the onboarding submit never see
+// them. It saves through usePushReminders, and every button is type="button".
+import { useId, useState, type ChangeEvent } from "react";
+import clsx from "clsx";
+import type { ReminderTime } from "../../types/profile";
+import { usePushReminders, type EnableResult } from "../../notifications/usePushReminders";
+import common from "../common.module.css";
+import buttons from "../form/buttons.module.css";
+import fields from "../form/fields.module.css";
+import css from "./ReminderSettings.module.css";
+
+const TIME_OPTIONS: { value: ReminderTime; label: string }[] = [
+  { value: "09:00", label: "9:00 AM" },
+  { value: "18:00", label: "6:00 PM" },
+];
+
+// "America/New_York" reads better as "America/New York".
+function readableTimeZone(timeZone: string): string {
+  return timeZone.replace(/_/g, " ");
+}
+
+export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
+  const reminders = usePushReminders();
+  const { availability, state, times, timeZone, busy } = reminders;
+  const [failed, setFailed] = useState(false);
+  // True from the tap until enable or addThisDevice finishes. Registering
+  // can take a while on a slow connection, so the section shows it's working.
+  const [turningOn, setTurningOn] = useState(false);
+  const headingId = useId();
+
+  // While turning on, the switch already shows on.
+  const on = state === "on-here" || state === "on-elsewhere" || turningOn;
+
+  // Only failures need a message: "denied" shows the blocked message through
+  // `state`, and a dismissed prompt just leaves reminders off.
+  function turnOn(action: () => Promise<EnableResult>) {
+    setFailed(false);
+    setTurningOn(true);
+    void action().then((result) => {
+      setTurningOn(false);
+      setFailed(result === "failed");
+    });
+  }
+
+  function onToggle(event: ChangeEvent<HTMLInputElement>) {
+    if (event.target.checked) {
+      turnOn(reminders.enable);
+    } else {
+      setFailed(false);
+      reminders.disable();
+    }
+  }
+
+  function onTimeChange(time: ReminderTime, checked: boolean) {
+    reminders.setTimes(checked ? [...times, time] : times.filter((t) => t !== time));
+  }
+
+  return (
+    <div
+      role="group"
+      className={clsx(fields.fieldWrap, css.section)}
+      aria-labelledby={headingId}
+    >
+      <h2 id={headingId} className={clsx(fields.fieldLabel, css.heading)}>
+        Daily Reminders
+      </h2>
+      <p className={css.text}>Get a reminder to log your metrics.</p>
+
+      {availability === "needs-home-screen" && (
+        <p className={css.text}>
+          To get reminders on iPhone or iPad, add DataGOAT to your Home Screen (Share,
+          then Add to Home Screen), then open it from there.
+          {onboarding && " You can do this after you finish setting up."}
+        </p>
+      )}
+
+      {(availability === "unsupported" || availability === "not-configured") && (
+        <p className={css.text}>Reminders aren't available in this browser.</p>
+      )}
+
+      {availability === "available" && (
+        <>
+          {onboarding && (
+            <p className={css.text}>Reminders start once you finish setting up.</p>
+          )}
+
+          <label className={css.switchRow}>
+            <input
+              type="checkbox"
+              role="switch"
+              className={css.switch}
+              checked={on}
+              disabled={busy || state === "blocked"}
+              onChange={onToggle}
+            />
+            <span>Send me reminders</span>
+          </label>
+
+          {turningOn && (
+            <p className={css.text} role="status">
+              Turning on reminders…
+            </p>
+          )}
+
+          {state === "blocked" && (
+            <p className={css.text} role="status">
+              Notifications are blocked for DataGOAT. Turn them on in your device or
+              browser settings, then try again.
+            </p>
+          )}
+
+          {failed && state !== "blocked" && (
+            <p className={css.text} role="status">
+              Reminders couldn't be turned on. Check your connection, then try again.
+            </p>
+          )}
+
+          <fieldset className={css.times} disabled={!on || busy}>
+            <legend className={common.visuallyHidden}>Reminder times</legend>
+            <div className={css.timesRow}>
+              {TIME_OPTIONS.map((option) => (
+                <label key={option.value} className={css.checkRow}>
+                  <input
+                    type="checkbox"
+                    className={css.check}
+                    checked={on && times.includes(option.value)}
+                    onChange={(event) => onTimeChange(option.value, event.target.checked)}
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          {on && !turningOn && (
+            <p className={css.note}>Times are in {readableTimeZone(timeZone)}.</p>
+          )}
+
+          {state === "on-elsewhere" && !turningOn && (
+            <div className={css.elsewhere}>
+              <p className={css.text}>
+                Reminders are on for another device. Get them on this device too?
+              </p>
+              <button
+                type="button"
+                className={clsx(buttons.ctaBtn, buttons.ctaBtnSecondary)}
+                disabled={busy}
+                onClick={() => turnOn(reminders.addThisDevice)}
+              >
+                Get them on this device too
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

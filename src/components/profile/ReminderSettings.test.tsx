@@ -1,0 +1,232 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { PushReminders } from "../../notifications/usePushReminders";
+
+const hook = vi.hoisted(() => ({ value: null as unknown as PushReminders }));
+
+vi.mock("../../notifications/usePushReminders", () => ({
+  usePushReminders: () => hook.value,
+}));
+
+import { ReminderSettings } from "./ReminderSettings";
+
+function setHook(overrides: Partial<PushReminders> = {}) {
+  hook.value = {
+    availability: "available",
+    state: "off",
+    times: ["18:00"],
+    timeZone: "America/New_York",
+    busy: false,
+    enable: vi.fn(async () => "enabled" as const),
+    addThisDevice: vi.fn(async () => "enabled" as const),
+    disable: vi.fn(),
+    setTimes: vi.fn(),
+    ...overrides,
+  };
+}
+
+const onSubmit = vi.fn((event: Event) => event.preventDefault());
+
+function renderSection({ onboarding = false } = {}) {
+  // Inside a form, like on the Profile screen, to check nothing submits it.
+  return render(
+    <form onSubmit={(event) => onSubmit(event.nativeEvent)}>
+      <ReminderSettings onboarding={onboarding} />
+    </form>,
+  );
+}
+
+const reminderSwitch = () => screen.getByRole("switch", { name: "Send me reminders" });
+const timeBox = (name: string) => screen.getByRole("checkbox", { name });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  setHook();
+});
+
+describe("ReminderSettings by availability", () => {
+  it("shows the switch and times when push is available", () => {
+    renderSection();
+    expect(screen.getByRole("group", { name: "Daily Reminders" })).toBeInTheDocument();
+    expect(screen.getByText("Get a reminder to log your metrics.")).toBeInTheDocument();
+    expect(reminderSwitch()).toBeInTheDocument();
+    expect(timeBox("9:00 AM")).toBeInTheDocument();
+    expect(timeBox("6:00 PM")).toBeInTheDocument();
+  });
+
+  it("shows the Home Screen how-to on an iPhone or iPad browser tab, with no switch", () => {
+    setHook({ availability: "needs-home-screen" });
+    renderSection();
+    expect(screen.getByText(/add DataGOAT to your Home Screen/)).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+
+  it.each(["unsupported", "not-configured"] as const)(
+    "says reminders aren't available when %s",
+    (availability) => {
+      setHook({ availability });
+      renderSection();
+      expect(screen.getByText("Reminders aren't available in this browser.")).toBeInTheDocument();
+      expect(screen.queryByRole("switch")).toBeNull();
+    },
+  );
+
+  it("shows only the heading while the check runs", () => {
+    setHook({ availability: null });
+    renderSection();
+    expect(screen.getByRole("group", { name: "Daily Reminders" })).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByText(/aren't available/)).toBeNull();
+  });
+});
+
+describe("ReminderSettings onboarding lines", () => {
+  it("says reminders start after setup, during onboarding only", () => {
+    const { unmount } = renderSection({ onboarding: true });
+    expect(screen.getByText("Reminders start once you finish setting up.")).toBeInTheDocument();
+    unmount();
+    renderSection({ onboarding: false });
+    expect(screen.queryByText("Reminders start once you finish setting up.")).toBeNull();
+  });
+
+  it("adds 'after you finish setting up' to the iPhone how-to during onboarding", () => {
+    setHook({ availability: "needs-home-screen" });
+    renderSection({ onboarding: true });
+    expect(screen.getByText(/You can do this after you finish setting up\./)).toBeInTheDocument();
+  });
+});
+
+describe("ReminderSettings states", () => {
+  it("off: the switch is off and the times are disabled", () => {
+    renderSection();
+    expect(reminderSwitch()).not.toBeChecked();
+    expect(timeBox("9:00 AM")).toBeDisabled();
+    expect(timeBox("6:00 PM")).toBeDisabled();
+    expect(screen.queryByText(/Times are in/)).toBeNull();
+  });
+
+  it("on-here: the switch is on, the saved times are checked, and the time zone shows", () => {
+    setHook({ state: "on-here", times: ["09:00"] });
+    renderSection();
+    expect(reminderSwitch()).toBeChecked();
+    expect(timeBox("9:00 AM")).toBeChecked();
+    expect(timeBox("6:00 PM")).not.toBeChecked();
+    expect(timeBox("6:00 PM")).toBeEnabled();
+    expect(screen.getByText("Times are in America/New York.")).toBeInTheDocument();
+  });
+
+  it("on-elsewhere: the switch is on, and a button adds this device", () => {
+    const addThisDevice = vi.fn(async () => "enabled" as const);
+    setHook({ state: "on-elsewhere", addThisDevice });
+    renderSection();
+    expect(reminderSwitch()).toBeChecked();
+    expect(screen.getByText(/Reminders are on for another device/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Get them on this device too" }));
+
+    expect(addThisDevice).toHaveBeenCalledTimes(1);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("blocked: explains how to unblock, with the switch off and disabled", () => {
+    setHook({ state: "blocked" });
+    renderSection();
+    expect(screen.getByText(/Notifications are blocked for DataGOAT/)).toBeInTheDocument();
+    expect(reminderSwitch()).not.toBeChecked();
+    expect(reminderSwitch()).toBeDisabled();
+  });
+
+  it("disables the switch while an action runs", () => {
+    setHook({ busy: true });
+    renderSection();
+    expect(reminderSwitch()).toBeDisabled();
+  });
+});
+
+describe("ReminderSettings actions", () => {
+  it("turning the switch on calls enable, without submitting the form", async () => {
+    renderSection();
+    fireEvent.click(reminderSwitch());
+    expect(hook.value.enable).toHaveBeenCalledTimes(1);
+    expect(onSubmit).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByText(/couldn't be turned on/)).toBeNull());
+  });
+
+  it("shows the switch on and says it's working until enable finishes", async () => {
+    let finish!: (result: "enabled") => void;
+    const enable = vi.fn(() => new Promise<"enabled">((resolve) => (finish = resolve)));
+    setHook({ enable });
+    const { rerender } = renderSection();
+
+    fireEvent.click(reminderSwitch());
+    setHook({ enable, busy: true });
+    rerender(
+      <form onSubmit={(event) => onSubmit(event.nativeEvent)}>
+        <ReminderSettings onboarding={false} />
+      </form>,
+    );
+
+    expect(reminderSwitch()).toBeChecked();
+    expect(screen.getByText("Turning on reminders…")).toBeInTheDocument();
+    expect(screen.queryByText(/Times are in/)).toBeNull();
+
+    finish("enabled");
+    await waitFor(() => expect(screen.queryByText("Turning on reminders…")).toBeNull());
+  });
+
+  it("says it's working while adding this device, and hides the button", async () => {
+    let finish!: (result: "enabled") => void;
+    const addThisDevice = vi.fn(() => new Promise<"enabled">((resolve) => (finish = resolve)));
+    setHook({ state: "on-elsewhere", addThisDevice });
+    renderSection();
+
+    fireEvent.click(screen.getByRole("button", { name: "Get them on this device too" }));
+
+    expect(screen.getByText("Turning on reminders…")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Get them on this device too" })).toBeNull();
+
+    finish("enabled");
+    await waitFor(() => expect(screen.queryByText("Turning on reminders…")).toBeNull());
+  });
+
+  it("goes back to off with the failure message when turning on fails", async () => {
+    setHook({ enable: vi.fn(async () => "failed" as const) });
+    renderSection();
+    fireEvent.click(reminderSwitch());
+    expect(await screen.findByText(/couldn't be turned on/)).toBeInTheDocument();
+    expect(reminderSwitch()).not.toBeChecked();
+    expect(screen.queryByText("Turning on reminders…")).toBeNull();
+  });
+
+  it("shows no failure message when permission is denied", async () => {
+    const enable = vi.fn(async () => "denied" as const);
+    setHook({ enable });
+    renderSection();
+    fireEvent.click(reminderSwitch());
+    await waitFor(() => expect(enable).toHaveBeenCalled());
+    expect(screen.queryByText(/couldn't be turned on/)).toBeNull();
+  });
+
+  it("turning the switch off calls disable", () => {
+    setHook({ state: "on-here" });
+    renderSection();
+    fireEvent.click(reminderSwitch());
+    expect(hook.value.disable).toHaveBeenCalledTimes(1);
+  });
+
+  it("checking a time adds it", () => {
+    setHook({ state: "on-here", times: ["18:00"] });
+    renderSection();
+    fireEvent.click(timeBox("9:00 AM"));
+    expect(hook.value.setTimes).toHaveBeenCalledWith(["18:00", "09:00"]);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("unchecking the last time sends an empty list, which turns reminders off", () => {
+    setHook({ state: "on-here", times: ["18:00"] });
+    renderSection();
+    fireEvent.click(timeBox("6:00 PM"));
+    expect(hook.value.setTimes).toHaveBeenCalledWith([]);
+  });
+});

@@ -22,6 +22,7 @@ import buttons from "../form/buttons.module.css";
 import fields from "../form/fields.module.css";
 import css from "./ProfileForm.module.css";
 import { CoachCard } from "../../onboarding/CoachCard";
+import { ReminderSettings } from "./ReminderSettings";
 
 // Profile screen. Two derived modes: 'onboarding' when no Firestore profile
 // exists yet, 'edit' when one is loaded. Mode is derived inline from
@@ -467,6 +468,9 @@ export function ProfileForm() {
           error={errors.competitionTerm?.message}
           {...register("competitionTerm")}
         />
+
+        {/* Optional and not part of the form's values: it saves on its own. */}
+        <ReminderSettings onboarding={mode === "onboarding"} />
 
         {/* Edit mode has no bottom action button: saving is automatic, so
             return users leave via the Home button or hamburger menu (the old

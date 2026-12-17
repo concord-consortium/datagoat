@@ -1,0 +1,157 @@
+// @vitest-environment jsdom
+import { renderHook, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { UserProfile } from "../types/profile";
+
+const m = vi.hoisted(() => ({
+  uid: "athlete-1" as string | null,
+  loadState: { status: "loading" } as { status: string; profile?: Partial<UserProfile> },
+  updateProfile: vi.fn(),
+  readLocalDevice: vi.fn(),
+  isThisDeviceRegistered: vi.fn(),
+  registerThisDevice: vi.fn(),
+  unregisterThisDevice: vi.fn(),
+  pushAvailability: vi.fn(),
+  logError: vi.fn(),
+}));
+
+vi.mock("../contexts/AuthContext", () => ({
+  useAuth: () => ({ user: m.uid === null ? null : { uid: m.uid } }),
+}));
+vi.mock("../contexts/UserContext", () => ({
+  useUser: () => ({ loadState: m.loadState, updateProfile: m.updateProfile }),
+}));
+vi.mock("./pushDevice", () => ({
+  readLocalDevice: m.readLocalDevice,
+  isThisDeviceRegistered: m.isThisDeviceRegistered,
+  registerThisDevice: m.registerThisDevice,
+  unregisterThisDevice: m.unregisterThisDevice,
+}));
+vi.mock("./pushSupport", () => ({ pushAvailability: m.pushAvailability }));
+vi.mock("../utils/logError", () => ({ logError: m.logError }));
+
+import { useKeepPushDeviceFresh } from "./useKeepPushDeviceFresh";
+
+const HERE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const ELSEWHERE = HERE === "Asia/Tokyo" ? "Europe/Paris" : "Asia/Tokyo";
+
+function loaded(reminders?: UserProfile["reminders"]) {
+  m.loadState = { status: "loaded", profile: { reminders } };
+}
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.uid = "athlete-1";
+  loaded({ timeZone: HERE, push: { enabled: true, times: ["18:00"] } });
+  m.updateProfile.mockResolvedValue(undefined);
+  m.readLocalDevice.mockReturnValue({ uid: "athlete-1", fid: "fid-1", lastUploadAt: 0 });
+  m.isThisDeviceRegistered.mockReturnValue(true);
+  m.registerThisDevice.mockResolvedValue("fid-1");
+  m.unregisterThisDevice.mockResolvedValue(undefined);
+  m.pushAvailability.mockResolvedValue("available");
+});
+
+describe("useKeepPushDeviceFresh", () => {
+  it("registers an enrolled device again, without forcing the upload", async () => {
+    renderHook(() => useKeepPushDeviceFresh());
+    await waitFor(() => expect(m.registerThisDevice).toHaveBeenCalledWith("athlete-1"));
+    expect(m.unregisterThisDevice).not.toHaveBeenCalled();
+  });
+
+  it("runs once per app start, not on every render or profile change", async () => {
+    const { rerender } = renderHook(() => useKeepPushDeviceFresh());
+    await waitFor(() => expect(m.registerThisDevice).toHaveBeenCalledTimes(1));
+    loaded({ timeZone: HERE, push: { enabled: true, times: ["09:00"] } });
+    rerender();
+    await flush();
+    expect(m.registerThisDevice).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the profile to load", async () => {
+    m.loadState = { status: "loading" };
+    const { rerender } = renderHook(() => useKeepPushDeviceFresh());
+    await flush();
+    expect(m.registerThisDevice).not.toHaveBeenCalled();
+    loaded({ timeZone: HERE, push: { enabled: true, times: ["18:00"] } });
+    rerender();
+    await waitFor(() => expect(m.registerThisDevice).toHaveBeenCalledTimes(1));
+  });
+
+  it("does nothing when signed out", async () => {
+    m.uid = null;
+    renderHook(() => useKeepPushDeviceFresh());
+    await flush();
+    expect(m.registerThisDevice).not.toHaveBeenCalled();
+    expect(m.unregisterThisDevice).not.toHaveBeenCalled();
+    expect(m.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("doesn't register when reminders are off", async () => {
+    loaded({ timeZone: HERE, push: { enabled: false, times: ["18:00"] } });
+    renderHook(() => useKeepPushDeviceFresh());
+    await flush();
+    expect(m.registerThisDevice).not.toHaveBeenCalled();
+  });
+
+  it("doesn't register a device that isn't enrolled", async () => {
+    m.isThisDeviceRegistered.mockReturnValue(false);
+    renderHook(() => useKeepPushDeviceFresh());
+    await flush();
+    expect(m.registerThisDevice).not.toHaveBeenCalled();
+  });
+
+  it("doesn't register where push isn't available", async () => {
+    m.pushAvailability.mockResolvedValue("unsupported");
+    renderHook(() => useKeepPushDeviceFresh());
+    await flush();
+    expect(m.registerThisDevice).not.toHaveBeenCalled();
+  });
+
+  it("clears another athlete's record first, and doesn't register", async () => {
+    m.readLocalDevice.mockReturnValue({ uid: "athlete-2", fid: "fid-2", lastUploadAt: 0 });
+    renderHook(() => useKeepPushDeviceFresh());
+    await waitFor(() => expect(m.unregisterThisDevice).toHaveBeenCalledWith("athlete-1"));
+    expect(m.registerThisDevice).not.toHaveBeenCalled();
+  });
+
+  it("logs a failed registration", async () => {
+    const error = new Error("Push registration timed out");
+    m.registerThisDevice.mockRejectedValue(error);
+    renderHook(() => useKeepPushDeviceFresh());
+    await waitFor(() =>
+      expect(m.logError).toHaveBeenCalledWith(error, { stage: "pushDevice.refresh" }),
+    );
+  });
+
+  it("saves the new time zone when reminders are on and it changed", async () => {
+    loaded({ timeZone: ELSEWHERE, push: { enabled: true, times: ["18:00"] } });
+    renderHook(() => useKeepPushDeviceFresh());
+    await waitFor(() =>
+      expect(m.updateProfile).toHaveBeenCalledWith({ reminders: { timeZone: HERE } }),
+    );
+  });
+
+  it("leaves the time zone alone when it hasn't changed", async () => {
+    renderHook(() => useKeepPushDeviceFresh());
+    await waitFor(() => expect(m.registerThisDevice).toHaveBeenCalled());
+    expect(m.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("leaves the time zone alone when reminders are off", async () => {
+    loaded({ timeZone: ELSEWHERE, push: { enabled: false, times: ["18:00"] } });
+    renderHook(() => useKeepPushDeviceFresh());
+    await flush();
+    expect(m.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("runs again for a different athlete who signs in later", async () => {
+    const { rerender } = renderHook(() => useKeepPushDeviceFresh());
+    await waitFor(() => expect(m.registerThisDevice).toHaveBeenCalledTimes(1));
+    m.uid = "athlete-3";
+    m.readLocalDevice.mockReturnValue({ uid: "athlete-3", fid: "fid-3", lastUploadAt: 0 });
+    rerender();
+    await waitFor(() => expect(m.registerThisDevice).toHaveBeenCalledWith("athlete-3"));
+  });
+});

@@ -293,9 +293,13 @@ function resetCloser(card: CardSubject) {
   var svg = card.svg(); if (svg) svg.style.transform = '';
   var kn = knocks[card.key];
   if (kn) { kn.target.classList.remove(kn.knocked, kn.soft); kn.target.style.removeProperty('--shove'); }
-  if (hitRaf) { cancelAnimationFrame(hitRaf); clearTimeout(hitRaf); hitRaf = 0; }
+  if (hitTimer) { clearTimeout(hitTimer); hitTimer = 0; }
+  if (hitRaf) { cancelAnimationFrame(hitRaf); hitRaf = 0; }
 }
-var hitRaf = 0;
+// The closing move's pending wait (a timer) and its pending frame. They are
+// kept apart because timer ids and frame ids can be the same number: each must
+// be cancelled only with its own function.
+var hitTimer = 0, hitRaf = 0;
 
 // Where a label's letters are. A block label's box starts at the card's content
 // edge, left of the floated goat, while its words start after the goat.
@@ -384,7 +388,7 @@ function runCloser(svg: SVGSVGElement, seq: SeqStep[], done: () => void, knock?:
     if (i >= seq.length) { done(); return; }
     var e = seq[i];
     if (e.flip) { face = -face; put(fx, fy, face); play(i + 1); return; }
-    if (e.wait) { hitRaf = window.setTimeout(function () { play(i + 1); }, e.wait); return; }
+    if (e.wait) { hitTimer = window.setTimeout(function () { hitTimer = 0; play(i + 1); }, e.wait); return; }
     var name = e.move!, dur = GoatRig.moves[name].dur;
     var isStrike = (name === strike && i === seq.lastIndexOf(e));
     var carries = (i < carriers) && (dx !== 0 || dy !== 0);
@@ -393,7 +397,11 @@ function runCloser(svg: SVGSVGElement, seq: SeqStep[], done: () => void, knock?:
     var span = isStrike && con ? con.at : dur;
     var t0 = performance.now(), hit = false;
     GoatRig.play(name, function () { fx = bx; fy = by; play(i + 1); }, svg);
+    // The last move's final frame can still be pending. It would only place the
+    // goat where this move starts, so it is dropped: one frame is pending at most.
+    if (hitRaf) { cancelAnimationFrame(hitRaf); hitRaf = 0; }
     (function step(now: number) {
+      hitRaf = 0;
       var t = now - t0, p;
       if (!carries) p = 1;
       else if (air && air.flies) p = t <= air.takeoff ? 0

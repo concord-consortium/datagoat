@@ -280,6 +280,67 @@ describe("abort", () => {
     vi.advanceTimersByTime(10_000);
     expect(done).not.toHaveBeenCalled();
   });
+
+  // Timer ids and frame ids can be the same number, so each must be cancelled
+  // only with its own function.
+  it("cancels a pending wait only as a timer", () => {
+    const { card } = makeCard();
+    D.exit(card, { closing: "jump1 1s headbutt1" }, () => {});
+    const setTimer = vi.spyOn(window, "setTimeout");
+    finishMove(); // the jump ends; the wait starts
+    const timer = setTimer.mock.results[setTimer.mock.results.length - 1].value;
+    const clearTimer = vi.spyOn(window, "clearTimeout");
+    const cancelFrame = vi.spyOn(window, "cancelAnimationFrame");
+    D.abort(card);
+    expect(clearTimer).toHaveBeenCalledWith(timer);
+    expect(cancelFrame).not.toHaveBeenCalledWith(timer);
+  });
+
+  it("cancels a pending frame only as a frame", () => {
+    const { card } = makeCard();
+    const requestFrame = vi.spyOn(window, "requestAnimationFrame");
+    D.exit(card, { closing: "jump1 headbutt1" }, () => {});
+    vi.advanceTimersByTime(100);
+    const frame = requestFrame.mock.results[requestFrame.mock.results.length - 1].value;
+    const clearTimer = vi.spyOn(window, "clearTimeout");
+    const cancelFrame = vi.spyOn(window, "cancelAnimationFrame");
+    D.abort(card);
+    expect(cancelFrame).toHaveBeenCalledWith(frame);
+    expect(clearTimer).not.toHaveBeenCalledWith(frame);
+  });
+
+  it("keeps one frame pending at most, so abort can always cancel it", () => {
+    const { card, svg } = makeCard();
+    const requestFrame = vi.spyOn(window, "requestAnimationFrame");
+    D.exit(card, { closing: "jump1 headbutt1" }, () => {});
+    vi.advanceTimersByTime(100);
+    const jumpFrame = requestFrame.mock.results[requestFrame.mock.results.length - 1].value;
+    const cancelFrame = vi.spyOn(window, "cancelAnimationFrame");
+    finishMove(); // the headbutt starts while the jump's next frame is pending
+    expect(cancelFrame).toHaveBeenCalledWith(jumpFrame);
+    D.abort(card);
+    vi.advanceTimersByTime(1000);
+    expect(svg.style.transform).toBe(""); // no frame ran after the abort
+  });
+
+  it("cancels nothing of a closing move that has finished", () => {
+    const { card } = makeCard();
+    const setTimer = vi.spyOn(window, "setTimeout");
+    const requestFrame = vi.spyOn(window, "requestAnimationFrame");
+    D.exit(card, { closing: "jump1 1s headbutt1" }, () => {});
+    finishMove();
+    vi.advanceTimersByTime(1000); // the wait
+    finishMove();
+    vi.advanceTimersByTime(2000); // the last move's frames run out
+    const ids = [...setTimer.mock.results, ...requestFrame.mock.results].map((r) => r.value);
+    const clearTimer = vi.spyOn(window, "clearTimeout");
+    const cancelFrame = vi.spyOn(window, "cancelAnimationFrame");
+    D.enter(card, { opening: "yes2" });
+    for (const id of ids) {
+      expect(clearTimer).not.toHaveBeenCalledWith(id);
+      expect(cancelFrame).not.toHaveBeenCalledWith(id);
+    }
+  });
 });
 
 describe("reduced motion", () => {

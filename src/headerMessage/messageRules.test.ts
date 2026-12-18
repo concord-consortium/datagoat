@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect } from "vitest";
-import { findRuleMessage } from "./messageRules";
+import { findRuleMessage, type RuleMessage } from "./messageRules";
 import { customDefToChartConfig, setCustomChartConfigs } from "../charts/metricChartConfig";
 import type { CustomMetricDef } from "../types/customMetrics";
 import type { SummaryEntries, SummaryMetric } from "./weeklySummary";
@@ -25,8 +25,13 @@ function entries(e: Partial<SummaryEntries>): SummaryEntries {
   return { healthEntries: [], performanceEntries: [], competitionEntries: [], ...e };
 }
 
-function find(metrics: SummaryMetric[], e: Partial<SummaryEntries>, lastChosen: string | null = "2026-12-15") {
-  return findRuleMessage({ metrics, entries: entries(e), today: TODAY, lastChosen });
+function find(
+  metrics: SummaryMetric[],
+  e: Partial<SummaryEntries>,
+  lastChosen: string | null = "2026-12-15",
+  skip?: RuleMessage["kind"],
+) {
+  return findRuleMessage({ metrics, entries: entries(e), today: TODAY, lastChosen, skip });
 }
 
 const TIMES: SummaryMetric = { id: "times", name: "Times", type: "competition" };
@@ -217,5 +222,24 @@ describe("findRuleMessage", () => {
     const healthEntries = ["2026-12-13", "2026-12-14", "2026-12-15"].map((d) => health(d, 80));
     const competitionEntries = [comp("2026-12-15", { winningPercentage: 1, scores: 3 })];
     expect(find([SLEEP, WINS, SCORES], { healthEntries, competitionEntries }, "2026-12-15")).toEqual({ kind: "bigWin" });
+  });
+
+  describe("skipping the previous choice's rule", () => {
+    const comebackEntries = [health("2026-12-01", 80), health("2026-12-15", 80)];
+
+    it("falls through to the next rule that fires", () => {
+      const competitionEntries = [comp("2026-12-15", { scores: 3 })];
+      expect(find([SLEEP, SCORES], { healthEntries: comebackEntries, competitionEntries }, "2026-12-14", "comeback"))
+        .toEqual({ kind: "scoreboard" });
+    });
+
+    it("finds nothing when no other rule fires", () => {
+      expect(find([SLEEP], { healthEntries: comebackEntries }, "2026-12-14", "comeback")).toBeNull();
+    });
+
+    it("never skips a streak", () => {
+      const healthEntries = ["2026-12-13", "2026-12-14", "2026-12-15"].map((d) => health(d, 80));
+      expect(find([SLEEP], { healthEntries }, "2026-12-15", "streak")).toEqual({ kind: "streak", days: 3 });
+    });
   });
 });

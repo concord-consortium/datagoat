@@ -39,7 +39,8 @@ export function MotivationMessage({ message }: MotivationMessageProps) {
   const profile = loadState.status === "loaded" ? loadState.profile : null;
   const name = getMotivationName(profile?.nickname, profile?.fullName);
   const shown = message ?? { kind: "welcome" as const };
-  const template = MESSAGE_TEMPLATES[shown.kind].replace("{days}", shown.kind === "streak" ? String(shown.days) : "");
+  const template =
+    shown.kind === "streak" ? MESSAGE_TEMPLATES.streak.replace("{days}", String(shown.days)) : MESSAGE_TEMPLATES[shown.kind];
   const RuleIcon = shown.kind === "summary" || shown.kind === "welcome" ? null : RULE_ICONS[shown.kind];
 
   return (

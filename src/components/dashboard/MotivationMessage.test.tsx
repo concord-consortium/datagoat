@@ -31,6 +31,18 @@ vi.mock("../../contexts/UserContext", () => ({
   useUser: () => ({ loadState: ctx.loadState }),
 }));
 
+// Each icon renders as an svg naming its file, so the test pins which icon goes with which message.
+const iconMock = vi.hoisted(() => (name: string) => async () => {
+  const { createElement } = await import("react");
+  return { default: () => createElement("svg", { "data-icon": name }) };
+});
+vi.mock("@/icons/motivation-streak.svg?react", iconMock("streak"));
+vi.mock("@/icons/motivation-pb.svg?react", iconMock("pb"));
+vi.mock("@/icons/motivation-comeback.svg?react", iconMock("comeback"));
+vi.mock("@/icons/motivation-pb-clock.svg?react", iconMock("pb-clock"));
+vi.mock("@/icons/motivation-trophy.svg?react", iconMock("trophy"));
+vi.mock("@/icons/motivation-scoreboard.svg?react", iconMock("scoreboard"));
+
 import type { HeaderMessage } from "../../headerMessage/headerMessage";
 import { MotivationMessage } from "./MotivationMessage";
 
@@ -77,18 +89,18 @@ describe("MotivationMessage", () => {
 
   it("shows each data message with its icon", () => {
     withProfile({ nickname: "Slick", fullName: "Jordan Patel" });
-    const cases: Array<[HeaderMessage, string]> = [
-      [{ kind: "comeback" }, "Welcome back! Every step counts, Slick."],
-      [{ kind: "pb" }, "New personal best! Keep pushing, Slick!"],
-      [{ kind: "timePb" }, "Slick, that’s a personal best! Keep it up."],
-      [{ kind: "bigWin" }, "Big win - your effort showed out there."],
-      [{ kind: "scoreboard" }, "On the scoreboard this week. Nice job."],
-      [{ kind: "streak", days: 4 }, "You’re on a 4-day streak. Keep going!"],
+    const cases: Array<[HeaderMessage, string, string]> = [
+      [{ kind: "comeback" }, "Welcome back! Every step counts, Slick.", "comeback"],
+      [{ kind: "pb" }, "New personal best! Keep pushing, Slick!", "pb"],
+      [{ kind: "timePb" }, "Slick, that’s a personal best! Keep it up.", "pb-clock"],
+      [{ kind: "bigWin" }, "Big win - your effort showed out there.", "trophy"],
+      [{ kind: "scoreboard" }, "On the scoreboard this week. Nice job.", "scoreboard"],
+      [{ kind: "streak", days: 4 }, "You’re on a 4-day streak. Keep going!", "streak"],
     ];
-    for (const [message, text] of cases) {
+    for (const [message, text, icon] of cases) {
       const { container, unmount } = render(<MotivationMessage message={message} />);
       expect(container.textContent).toBe(text);
-      expect(container.querySelector("svg")).not.toBeNull();
+      expect(container.querySelector("svg")?.getAttribute("data-icon")).toBe(icon);
       unmount();
     }
   });

@@ -1,13 +1,8 @@
 import { SPORTS_BALLS, type SportsBall } from "../data/motivationMessages";
-import { toISO } from "../utils/dates";
-import type { RuleMessage } from "./messageRules";
+import { addDaysISO } from "../utils/dates";
+import { RULE_KINDS, type RuleMessage } from "./messageRules";
 
 export type HeaderMessage = { kind: "summary"; ball: SportsBall } | { kind: "welcome" } | RuleMessage;
-
-function addDays(iso: string, n: number): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return toISO(new Date(y, m - 1, d + n));
-}
 
 // A summary leads on the first visit after its week ends. After that a data
 // message takes the day if one fires; the summary still beats the welcome.
@@ -26,7 +21,7 @@ export function chooseHeaderMessage({
     kind: "summary",
     ball: SPORTS_BALLS[Math.floor(random() * SPORTS_BALLS.length)],
   });
-  if (summaryWeekStart && (lastChosen === null || lastChosen < addDays(summaryWeekStart, 7))) return summary();
+  if (summaryWeekStart && (lastChosen === null || lastChosen < addDaysISO(summaryWeekStart, 7))) return summary();
   if (rule) return rule;
   if (summaryWeekStart) return summary();
   return { kind: "welcome" };
@@ -75,7 +70,7 @@ export interface SavedChoice {
   message: HeaderMessage;
 }
 
-const PLAIN_KINDS: readonly string[] = ["welcome", "comeback", "pb", "timePb", "bigWin", "scoreboard"];
+const PLAIN_KINDS: readonly string[] = ["welcome", ...RULE_KINDS.filter((kind) => kind !== "streak")];
 
 function isHeaderMessage(value: unknown): value is HeaderMessage {
   if (!value || typeof value !== "object") return false;

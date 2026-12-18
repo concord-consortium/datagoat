@@ -90,3 +90,10 @@ export function isoAtDaysAgo(n: number): string {
   d.setDate(d.getDate() - n);
   return toISO(d);
 }
+
+// The ISO date `n` calendar days after `iso` (negative n goes back), counted
+// on the local calendar so a DST change never shifts the day.
+export function addDaysISO(iso: string, n: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return toISO(new Date(y, m - 1, d + n));
+}

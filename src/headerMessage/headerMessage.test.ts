@@ -17,13 +17,28 @@ afterEach(() => {
 });
 
 describe("chooseHeaderMessage", () => {
-  it("chooses the summary with a ball picked at random when there is one", () => {
-    expect(chooseHeaderMessage({ hasSummary: true, random: () => 0 })).toEqual({ kind: "summary", ball: "soccer" });
-    expect(chooseHeaderMessage({ hasSummary: true, random: () => 0.99 })).toEqual({ kind: "summary", ball: "volleyball" });
+  const WEEK = "2026-12-06";
+  const STREAK = { kind: "streak", days: 4 } as const;
+
+  it("chooses the summary on its first day, with a ball picked at random", () => {
+    expect(chooseHeaderMessage({ summaryWeekStart: WEEK, lastChosen: null, rule: STREAK, random: () => 0 }))
+      .toEqual({ kind: "summary", ball: "soccer" });
+    expect(chooseHeaderMessage({ summaryWeekStart: WEEK, lastChosen: "2026-12-12", rule: STREAK, random: () => 0.99 }))
+      .toEqual({ kind: "summary", ball: "volleyball" });
   });
 
-  it("chooses the welcome when there is no summary", () => {
-    expect(chooseHeaderMessage({ hasSummary: false })).toEqual({ kind: "welcome" });
+  it("chooses the rule after the summary's first day", () => {
+    expect(chooseHeaderMessage({ summaryWeekStart: WEEK, lastChosen: "2026-12-13", rule: STREAK })).toEqual(STREAK);
+  });
+
+  it("keeps showing the summary when no rule fires", () => {
+    expect(chooseHeaderMessage({ summaryWeekStart: WEEK, lastChosen: "2026-12-14", rule: null, random: () => 0 }))
+      .toEqual({ kind: "summary", ball: "soccer" });
+  });
+
+  it("chooses the rule, else the welcome, when there is no summary", () => {
+    expect(chooseHeaderMessage({ summaryWeekStart: null, lastChosen: null, rule: STREAK })).toEqual(STREAK);
+    expect(chooseHeaderMessage({ summaryWeekStart: null, lastChosen: null, rule: null })).toEqual({ kind: "welcome" });
   });
 });
 
@@ -45,6 +60,16 @@ describe("the saved choice", () => {
     localStorage.setItem(
       `datagoat:headerMessage:${UID}:choice`,
       JSON.stringify({ date: "2026-12-16", message: { kind: "summary", ball: "curling" } }),
+    );
+    expect(readChoice(UID)).toBeNull();
+  });
+
+  it("reads back a rule message, and rejects a streak with no day count", () => {
+    saveChoice(UID, { date: "2026-12-16", message: { kind: "streak", days: 4 } });
+    expect(readChoice(UID)?.message).toEqual({ kind: "streak", days: 4 });
+    localStorage.setItem(
+      `datagoat:headerMessage:${UID}:choice`,
+      JSON.stringify({ date: "2026-12-16", message: { kind: "streak" } }),
     );
     expect(readChoice(UID)).toBeNull();
   });

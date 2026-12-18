@@ -1,15 +1,34 @@
 import { SPORTS_BALLS, type SportsBall } from "../data/motivationMessages";
+import { toISO } from "../utils/dates";
+import type { RuleMessage } from "./messageRules";
 
-export type HeaderMessage = { kind: "summary"; ball: SportsBall } | { kind: "welcome" };
+export type HeaderMessage = { kind: "summary"; ball: SportsBall } | { kind: "welcome" } | RuleMessage;
 
+function addDays(iso: string, n: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return toISO(new Date(y, m - 1, d + n));
+}
+
+// A summary leads on the first visit after its week ends. After that a data
+// message takes the day if one fires; the summary still beats the welcome.
 export function chooseHeaderMessage({
-  hasSummary,
+  summaryWeekStart,
+  lastChosen,
+  rule,
   random = Math.random,
 }: {
-  hasSummary: boolean;
+  summaryWeekStart: string | null;
+  lastChosen: string | null;
+  rule: RuleMessage | null;
   random?: () => number;
 }): HeaderMessage {
-  if (hasSummary) return { kind: "summary", ball: SPORTS_BALLS[Math.floor(random() * SPORTS_BALLS.length)] };
+  const summary = (): HeaderMessage => ({
+    kind: "summary",
+    ball: SPORTS_BALLS[Math.floor(random() * SPORTS_BALLS.length)],
+  });
+  if (summaryWeekStart && (lastChosen === null || lastChosen < addDays(summaryWeekStart, 7))) return summary();
+  if (rule) return rule;
+  if (summaryWeekStart) return summary();
   return { kind: "welcome" };
 }
 
@@ -56,10 +75,14 @@ export interface SavedChoice {
   message: HeaderMessage;
 }
 
+const PLAIN_KINDS: readonly string[] = ["welcome", "comeback", "pb", "timePb", "bigWin", "scoreboard"];
+
 function isHeaderMessage(value: unknown): value is HeaderMessage {
   if (!value || typeof value !== "object") return false;
-  const { kind, ball } = value as { kind?: unknown; ball?: unknown };
-  return kind === "welcome" || (kind === "summary" && (SPORTS_BALLS as readonly unknown[]).includes(ball));
+  const { kind, ball, days } = value as { kind?: unknown; ball?: unknown; days?: unknown };
+  if (kind === "summary") return (SPORTS_BALLS as readonly unknown[]).includes(ball);
+  if (kind === "streak") return typeof days === "number" && Number.isInteger(days) && days > 0;
+  return typeof kind === "string" && PLAIN_KINDS.includes(kind);
 }
 
 export function readChoice(uid: string): SavedChoice | null {

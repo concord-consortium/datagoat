@@ -142,7 +142,7 @@ describe("scrollDeltaFor", () => {
 
 describe("scrollToTourTarget", () => {
   const card = document.createElement("div");
-  const withCard = (smooth: boolean) => ({ smooth, getPopover: () => card });
+  const withCard = (smooth: boolean) => ({ smooth, getPopover: () => card, canDelay: true });
 
   it("scrolls at once when not smooth, and says so", () => {
     const main = makeMain();
@@ -193,6 +193,7 @@ describe("scrollToTourTarget", () => {
     const result = scrollToTourTarget(addTarget(main, 900, 500), {
       smooth: false,
       getPopover: () => tall,
+      canDelay: true,
     });
     expect(result.distance).toBe(900 - 330);
   });
@@ -225,7 +226,7 @@ describe("scrollToTourTarget", () => {
 
 describe("scrollToTourTarget with a jump", () => {
   const card = document.createElement("div");
-  const smooth = { smooth: true, getPopover: () => card };
+  const smooth = { smooth: true, getPopover: () => card, canDelay: true };
   const JUMP = { takeoff: 280, fly: 450 };
 
   beforeEach(() => {
@@ -277,6 +278,14 @@ describe("scrollToTourTarget with a jump", () => {
   it("doesn't jump when not asked to, and the goat idles again", () => {
     const main = makeMain();
     const result = scrollToTourTarget(addTarget(main, 5000, 40), smooth);
+    expect(result).toEqual({ distance: 1000, duration: 420 });
+    expect(goat.crouchTourGoat).not.toHaveBeenCalled();
+    expect(goat.armTourGoat).toHaveBeenCalled();
+  });
+
+  it("doesn't jump when the engine won't honor a delay, and glides instead", () => {
+    const main = makeMain();
+    const result = scrollToTourTarget(addTarget(main, 5000, 40), { ...smooth, canDelay: false }, { jump: true });
     expect(result).toEqual({ distance: 1000, duration: 420 });
     expect(goat.crouchTourGoat).not.toHaveBeenCalled();
     expect(goat.armTourGoat).toHaveBeenCalled();

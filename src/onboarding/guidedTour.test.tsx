@@ -58,12 +58,14 @@ vi.mock("@concord-consortium/coachmarks", () => ({
       },
       show(i) {
         // Like the engine: the step left is deselected, and a step with a
-        // target is scrolled to first.
+        // target is scrolled to first. A delay is honored once a step has
+        // been shown.
+        const canDelay = e.shown;
         if (e.shown) args.onDeselected?.();
         e.shown = true;
         e.index = i;
         if (e.steps[i].element) {
-          args.scrollToTarget?.(e.steps[i].element, { smooth: fake.smooth, getPopover: () => null });
+          args.scrollToTarget?.(e.steps[i].element, { smooth: fake.smooth, getPopover: () => null, canDelay });
         }
         e.flushHighlight = () =>
           args.onHighlightStarted?.(e.steps[i].element, e.steps[i], {

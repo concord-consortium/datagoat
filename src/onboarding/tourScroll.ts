@@ -155,7 +155,9 @@ export function scrollToTourTarget(
     armTourGoat();
     return delta ? { distance: delta, duration: 0 } : NO_SCROLL;
   }
-  const air = jump ? crouchTourGoat() : null;
+  // The engine ignores a delay when canDelay is false, so the goat would
+  // still be crouching while the spotlight and the card move on.
+  const air = jump && ctx.canDelay ? crouchTourGoat() : null;
   if (air) {
     takeoff = window.setTimeout(() => {
       takeoff = null;

@@ -301,6 +301,16 @@ describe("CoachCard", () => {
       expect(ctx.startTour).toHaveBeenCalledOnce();
     });
 
+    it("ignores ✕ while the card collapses, and still starts the tour", () => {
+      setReducedMotion(false);
+      renderInMain("dash-calendar");
+      fireEvent.click(more()!);
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));
+      expect(ctx.close).not.toHaveBeenCalled();
+      fireEvent.transitionEnd(section(), { propertyName: "max-height" });
+      expect(ctx.startTour).toHaveBeenCalledOnce();
+    });
+
     it("starts the tour when the collapse transition ends", () => {
       setReducedMotion(false);
       renderInMain("dash-calendar");

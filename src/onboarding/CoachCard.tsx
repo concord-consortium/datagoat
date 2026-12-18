@@ -114,7 +114,9 @@ export function CoachCard({ screen, tightBottom, onboarding }: CoachCardProps) {
         type="button"
         className={css.close}
         aria-label="Dismiss tip"
-        onClick={close}
+        onClick={() => {
+          if (!collapsing) close();
+        }}
         data-skip-link-exclude
         data-coach-close
       >

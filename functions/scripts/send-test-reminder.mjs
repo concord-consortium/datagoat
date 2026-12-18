@@ -6,6 +6,9 @@
 // metrics-export.mjs:
 //   gcloud auth application-default login
 //
+// The message comes from the built functions code, so build them first:
+//   npm --prefix functions run build
+//
 // Usage (from repo root):
 //   node functions/scripts/send-test-reminder.mjs <uid> -P staging
 //   node functions/scripts/send-test-reminder.mjs <uid> -P production
@@ -25,15 +28,24 @@ const PROJECT_ALIASES = {
   production: "datagoat-b07dd",
 };
 
-// Keep in step with the scheduled function's message.
+// The same message and "device gone" code as the scheduled function, from
+// its build output.
+let reminderMessage;
+let sendDailyReminders;
+try {
+  reminderMessage = await import("../lib/reminders/reminderMessage.js");
+  sendDailyReminders = await import("../lib/reminders/sendDailyReminders.js");
+} catch (err) {
+  if (err?.code !== "ERR_MODULE_NOT_FOUND") throw err;
+  console.error("The functions aren't built. Run: npm --prefix functions run build");
+  process.exit(2);
+}
 const MESSAGE = {
-  title: "DataGOAT",
-  body: "Don't forget to fill out your daily metrics — consistency is the key to improvement!",
-  link: "/log",
+  title: reminderMessage.REMINDER_TITLE,
+  body: reminderMessage.REMINDER_BODY,
+  link: reminderMessage.REMINDER_LINK,
 };
-
-// The Admin SDK's error code for an FID that FCM no longer knows.
-const FID_GONE = "messaging/installation-id-not-registered";
+const { FID_GONE } = sendDailyReminders;
 
 function parseArgs(argv) {
   let uid;

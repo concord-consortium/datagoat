@@ -72,6 +72,13 @@ const FORM_STEPS: FormStep[] = [
     },
   },
   {
+    target: "form-hero",
+    edit: {
+      title: "Hero Goal",
+      body: "Add the name and the performance of your favorite athlete or coach for this metric and shoot for the stars!",
+    },
+  },
+  {
     target: "form-unit",
     edit: {
       title: "Unit",
@@ -350,6 +357,12 @@ export const TOUR_STEPS: Record<CoachScreen, TourStep[]> = {
       target: "dash-range",
       title: "Change the Time Range",
       body: "Zoom from the last 7 days out to a full year to see short- and long-term trends.",
+      ringRect: { kind: "pill" },
+    },
+    {
+      target: "dash-chart-type",
+      title: "Bar or Pie",
+      body: "Choose between a daily bar graph that shows goals or a summary pie chart that shows % of days you have achieved that goal.",
       ringRect: { kind: "pill" },
     },
     {

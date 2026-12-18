@@ -866,21 +866,23 @@ function CustomMetricFormBody({ editing }: BodyProps) {
         />
 
         <If condition={draft.topLevel === "numeric"}>
-          <TextField
-            id="cm-hero"
-            label="Hero (optional)"
-            value={draft.heroName}
-            maxLength={HERO_NAME_MAX}
-            onChange={(e) => update("heroName", e.target.value)}
-          />
-          <TextField
-            id="cm-hero-goal"
-            label="Hero goal (optional)"
-            type="number"
-            inputMode="decimal"
-            value={draft.heroGoalRaw}
-            onChange={(e) => update("heroGoalRaw", e.target.value)}
-          />
+          <div data-tour="form-hero">
+            <TextField
+              id="cm-hero"
+              label="Hero (optional)"
+              value={draft.heroName}
+              maxLength={HERO_NAME_MAX}
+              onChange={(e) => update("heroName", e.target.value)}
+            />
+            <TextField
+              id="cm-hero-goal"
+              label="Hero goal (optional)"
+              type="number"
+              inputMode="decimal"
+              value={draft.heroGoalRaw}
+              onChange={(e) => update("heroGoalRaw", e.target.value)}
+            />
+          </div>
         </If>
 
         <TextField

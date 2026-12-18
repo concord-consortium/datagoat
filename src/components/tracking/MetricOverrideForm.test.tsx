@@ -834,6 +834,7 @@ describe("MetricOverrideForm guided-tour hooks", () => {
       expect.arrayContaining([
         "form-name",
         "form-goal",
+        "form-hero",
         "form-unit",
         "form-schedule",
         "form-yaxis",

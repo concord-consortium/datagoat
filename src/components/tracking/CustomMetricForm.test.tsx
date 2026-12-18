@@ -2251,7 +2251,7 @@ describe("CustomMetricForm guided-tour hooks", () => {
   it("marks the fields of a new Numeric metric, and only those", () => {
     renderCreateForm("health");
     const ids = tourTargetIds();
-    expect(ids).toEqual(expect.arrayContaining([...ALWAYS, "form-format"]));
+    expect(ids).toEqual(expect.arrayContaining([...ALWAYS, "form-format", "form-hero"]));
     for (const absent of ["form-time-row", "form-levels", "form-display-style", "form-delete"]) {
       expect(ids).not.toContain(absent);
     }

@@ -381,23 +381,25 @@ export function MetricOverrideForm({ metric }: MetricOverrideFormProps) {
           tourTarget="form-goal"
         />
         <If condition={allowsHero}>
-          <TextField
-            id="mo-hero"
-            label="Hero (optional)"
-            value={heroName}
-            maxLength={HERO_NAME_MAX}
-            onChange={(e) => setHeroName(e.target.value)}
-          />
-          <OverrideField
-            metric={metric}
-            isTime={isTime}
-            id="mo-hero-goal"
-            label="Hero goal (optional)"
-            value={heroGoalRaw}
-            onChange={setHeroGoalRaw}
-            secondsDecimals={base.avgDecimals ?? 2}
-            onErrorChange={(hasError) => setTimeFieldError("mo-hero-goal", hasError)}
-          />
+          <div data-tour="form-hero">
+            <TextField
+              id="mo-hero"
+              label="Hero (optional)"
+              value={heroName}
+              maxLength={HERO_NAME_MAX}
+              onChange={(e) => setHeroName(e.target.value)}
+            />
+            <OverrideField
+              metric={metric}
+              isTime={isTime}
+              id="mo-hero-goal"
+              label="Hero goal (optional)"
+              value={heroGoalRaw}
+              onChange={setHeroGoalRaw}
+              secondsDecimals={base.avgDecimals ?? 2}
+              onErrorChange={(hasError) => setTimeFieldError("mo-hero-goal", hasError)}
+            />
+          </div>
         </If>
         <TextField
           id="mo-unit"

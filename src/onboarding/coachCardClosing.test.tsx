@@ -43,6 +43,7 @@ function Shell() {
       <main id="main-content">
         <Outlet />
         <Link to="/about">to about</Link>
+        <Link to="/dashboard">to dashboard</Link>
       </main>
     </CoachMarkProvider>
   );
@@ -122,6 +123,8 @@ describe("closing a coach card with ✕", () => {
     await userEvent.click(screen.getByRole("link", { name: "to about" }));
     expect(goat.abort).toHaveBeenCalled();
     expect(isClosed("u1", "dashboard")).toBe(true);
+    await userEvent.click(screen.getByRole("link", { name: "to dashboard" }));
+    expect(card()).toBeNull();
   });
 
   it("closes at once under reduced motion, with no closing move", async () => {

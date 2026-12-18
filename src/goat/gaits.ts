@@ -168,7 +168,12 @@ export function gaitStride(mv: GoatMove, L: Leg) { // how far this foot travels 
   }
   return hi - lo;
 }
+// The windows are the same for every clip of a gait, and only read, so they
+// are worked out once per gait, like gaitEntry.
+var footWindowsCache: Record<string, Record<string, any>> = {};
 export function footWindows(mv: GoatMove) { // each foot's ONE swing in the first cycle
+  var key = mv.group + mv.v;
+  if (footWindowsCache[key]) return footWindowsCache[key];
   var rest = restPose(), ph = gaitEntry(mv), N = 240, win: Record<string, any> = {};
   ALL4.forEach(function (L) {
     var lo: any = null, hi: any = null, was = false;
@@ -194,6 +199,7 @@ export function footWindows(mv: GoatMove) { // each foot's ONE swing in the firs
       ? Math.max(0.18, Math.min(1, boost * Math.abs(land - REST_FET[L][0]) / span)) : 1,
       lift0, land];
   });
+  footWindowsCache[key] = win;
   return win;
 }
 // Body channels: these get their own, leading ramp (bamp) in the intro.

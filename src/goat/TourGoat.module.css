@@ -1,0 +1,29 @@
+/* The tour goat, in the spotlight's perch: a strip along the spotlight's top
+   edge that bottom-aligns its content. The hooves, not the drawing's box, stand
+   on the edge. They are at 0.9096 of the drawing's height, so the goat is
+   lowered by the rest. */
+.goat {
+  display: block;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+  margin-bottom: calc(var(--goat-height) * (0.9096 - 1));
+}
+
+/* Turning round for a step Back takes a short moment. */
+.goat svg {
+  transition: transform 0.2s ease;
+}
+
+.faceLeft svg {
+  transform: scaleX(-1);
+}
+
+/* While walking, a turn at the end of the edge is instant. */
+.walking svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goat svg {
+    transition: none;
+  }
+}

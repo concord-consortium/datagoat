@@ -7,6 +7,7 @@ import { coachCardText, type CoachScreen } from "./coachCardContent";
 import { coachCardKey } from "./coachSession";
 import { useCoachMark } from "./CoachMarkContext";
 import { resolveTourSteps } from "./resolveTourSteps";
+import { useCardGoat } from "./useCardGoat";
 import common from "../components/common.module.css";
 import css from "./CoachCard.module.css";
 
@@ -27,13 +28,19 @@ interface CoachCardProps {
 //
 // "More" starts the screen's guided tour. It shows only while at least one
 // tour step's target is on screen.
+//
+// The goat plays the card's opening move when the card opens, then idles.
+// After ✕ it plays the closing move, which knocks the title, and the card
+// closes when the move ends.
 export function CoachCard({ screen, tightBottom, onboarding }: CoachCardProps) {
-  const { register, unregister, openKey, close, firstVisit, startTour } = useCoachMark();
+  const { register, unregister, openKey, closingKey, close, finishClose, firstVisit, startTour } =
+    useCoachMark();
   const cardKey = coachCardKey(screen);
   const [instance] = useState(() => ({}));
   const domId = `coach-card-${screen}`;
   const headingId = `${domId}-heading`;
   const isOpen = openKey === cardKey;
+  const closing = isOpen && closingKey === cardKey;
 
   useLayoutEffect(() => {
     register({ cardKey, screen, domId, instance });
@@ -42,6 +49,9 @@ export function CoachCard({ screen, tightBottom, onboarding }: CoachCardProps) {
 
   const hasTour = useHasTourSteps(isOpen, screen, firstVisit);
   const sectionRef = useRef<HTMLElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const onClosed = useCallback(() => finishClose(cardKey), [finishClose, cardKey]);
+  const goat = useCardGoat({ screen, cardKey, isOpen, closing, sectionRef, titleRef, onClosed });
   const [collapsing, setCollapsing] = useState(false);
   // Cancels the wait for the collapse to end. The tour must not start if the
   // card closed or the screen changed in the meantime: startTour() would
@@ -60,16 +70,26 @@ export function CoachCard({ screen, tightBottom, onboarding }: CoachCardProps) {
   const onMore = () => {
     const card = sectionRef.current;
     if (!card || collapsing) return;
+    // The goat finishes the move it is playing and starts nothing new. A
+    // closing move stops and is undone.
+    goat.stop();
     // Set first: under reduced motion the callback below runs at once, and
     // its reset must be the last write.
     setCollapsing(true);
     cancelCollapseRef.current = collapseCard(card, () => {
       cancelCollapseRef.current = null;
       // The steps are found again here, so the tour shows what is on
-      // screen now. If nothing is, the card comes back as it was.
+      // screen now. If nothing is, the card and its goat come back as they
+      // were, unless ✕ was clicked before "More": then the card closes as
+      // asked.
       if (!startTour()) {
+        if (closing) {
+          onClosed();
+          return;
+        }
         resetCollapse(card);
         setCollapsing(false);
+        goat.resume();
       }
     });
   };
@@ -86,7 +106,7 @@ export function CoachCard({ screen, tightBottom, onboarding }: CoachCardProps) {
       aria-labelledby={headingId}
     >
       <CoachGoatBadge />
-      <h2 id={headingId} className={css.title}>
+      <h2 ref={titleRef} id={headingId} className={css.title}>
         {heading}
       </h2>
       <p className={css.body}>{body}</p>
@@ -96,7 +116,9 @@ export function CoachCard({ screen, tightBottom, onboarding }: CoachCardProps) {
         type="button"
         className={css.close}
         aria-label="Dismiss tip"
-        onClick={close}
+        onClick={() => {
+          if (!collapsing) close();
+        }}
         data-skip-link-exclude
         data-coach-close
       >

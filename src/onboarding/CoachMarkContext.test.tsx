@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { StrictMode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Outlet, Route, Routes, useLocation } from "react-router-dom";
@@ -22,6 +22,7 @@ import { CoachCard } from "./CoachCard";
 import { CoachMarkProvider } from "./CoachMarkContext";
 import { isClosed } from "./coachSession";
 import { SCREEN_TEXT } from "./coachCardContent";
+import { setReducedMotion } from "../test/motion";
 
 const COMPLETE: ProfileLoadState = {
   status: "loaded",
@@ -87,6 +88,13 @@ beforeEach(() => {
   sessionStorage.clear();
   ctx.loadState = { status: "missing" };
   onceScreen = "metricInfo";
+  // ✕ closes the card at once, so these tests see what it records. The goat's
+  // closing move is tested in coachCardClosing.test.tsx.
+  setReducedMotion(true);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("CoachMarkProvider", () => {

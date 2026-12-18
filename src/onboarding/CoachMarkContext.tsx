@@ -9,6 +9,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { reduced as reducedMotion } from "../goat/coachGoat";
 import { useAuth } from "../contexts/AuthContext";
 import { useUser } from "../contexts/UserContext";
 import type { CoachScreen } from "./coachCardContent";
@@ -44,6 +45,11 @@ import { useGuidedTour, type TourEnding } from "./useGuidedTour";
 // Guided tours: the card's "More" starts the screen's tour (startTour). A
 // tour closed partway through is saved as paused, and the logo resumes it
 // before it opens the card.
+//
+// Closing with ✕: the card is recorded as closed at once, but stays on
+// screen while its goat plays a closing move (closingKey). The card calls
+// finishClose when the move ends. A second ✕, the logo, or leaving the
+// screen closes it at once. Under reduced motion, ✕ closes it at once.
 
 const SHOW_ONCE: ReadonlySet<CoachScreen> = new Set(["metricInfo", "editMetric", "addMetric"]);
 
@@ -71,6 +77,8 @@ export interface CoachMarkContextValue {
   // The key of the open card, or null. A card is open only when this equals
   // its own key, so an earlier screen's open state never shows on the next.
   openKey: string | null;
+  // The key of the open card whose goat is playing its closing move, or null.
+  closingKey: string | null;
   // undefined until the profile has loaded once in this session.
   firstVisit: boolean | undefined;
   register: (card: CoachCardRegistration) => void;
@@ -85,6 +93,8 @@ export interface CoachMarkContextValue {
   activateFromLogo: () => void;
   // The card's ✕.
   close: () => void;
+  // The card's closing move has ended: close the card.
+  finishClose: (cardKey: string) => void;
   logoButtonRef: RefObject<HTMLButtonElement | null>;
 }
 
@@ -93,6 +103,7 @@ export interface CoachMarkContextValue {
 const NO_COACH: CoachMarkContextValue = {
   registered: null,
   openKey: null,
+  closingKey: null,
   firstVisit: undefined,
   register: () => {},
   unregister: () => {},
@@ -100,6 +111,7 @@ const NO_COACH: CoachMarkContextValue = {
   startTour: () => false,
   activateFromLogo: () => {},
   close: () => {},
+  finishClose: () => {},
   logoButtonRef: { current: null },
 };
 
@@ -115,6 +127,13 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
 
   const [registered, setRegistered] = useState<CoachCardRegistration | null>(null);
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const [closingKey, setClosingKeyState] = useState<string | null>(null);
+  // Read by callbacks that run before the provider re-renders.
+  const closingKeyRef = useRef<string | null>(null);
+  const setClosingKey = useCallback((key: string | null) => {
+    closingKeyRef.current = key;
+    setClosingKeyState(key);
+  }, []);
   const logoButtonRef = useRef<HTMLButtonElement | null>(null);
   const tour = useGuidedTour();
 
@@ -153,9 +172,10 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
       // Apply the opening rule on every registration, even for the key that
       // was registered before (returning to a screen). Never reuse an old
       // openKey.
+      if (closingKeyRef.current === card.cardKey) setClosingKey(null);
       setOpenKey(shouldOpen(card) ? card.cardKey : null);
     },
-    [shouldOpen],
+    [shouldOpen, setClosingKey],
   );
 
   // The card key of the open tour, so leaving its screen can end it.
@@ -173,7 +193,8 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
     // No open state outlives its card. This isn't a close, so nothing is
     // recorded.
     setOpenKey((key) => (key === cardKey ? null : key));
-  }, [leaveTour]);
+    if (closingKeyRef.current === cardKey) setClosingKey(null);
+  }, [leaveTour, setClosingKey]);
 
   // Apply the opening rule again when the first-visit answer is decided
   // (or the athlete changes) while a card is registered. For the same
@@ -217,6 +238,7 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
       if (steps.length === 0 || index < 0) return false;
       // Hidden, not closed: the opening rule still applies on the next visit.
       setOpenKey(null);
+      setClosingKey(null);
       tourCardKeyRef.current = card.cardKey;
       const onEnd = (ending: TourEnding, stepId: string) => {
         tourCardKeyRef.current = null;
@@ -238,7 +260,7 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
       startGuidedTour(steps, index, onEnd, { entrance: !fromStepId });
       return true;
     },
-    [startGuidedTour, reopenCardAfterTour],
+    [startGuidedTour, reopenCardAfterTour, setClosingKey],
   );
 
   const activateFromLogo = useCallback(() => {
@@ -252,8 +274,11 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
       if (uid) clearPausedTour(uid, card.cardKey);
     }
     if (openKey === card.cardKey) {
+      // Closing from the logo plays no closing move, and ends one that is
+      // playing.
       if (uid) markClosed(uid, card.cardKey);
       setOpenKey(null);
+      setClosingKey(null);
       return;
     }
     // Reopening clears the closed record, so on a first visit the card
@@ -264,21 +289,40 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
     // The card is always first on the screen; bring it into view.
     const main = document.getElementById("main-content");
     if (main) main.scrollTop = 0;
-  }, [openKey, uid, startTour]);
+  }, [openKey, uid, startTour, setClosingKey]);
 
   const close = useCallback(() => {
     const card = registeredRef.current;
     if (!card) return;
+    // A second ✕ during the closing move closes the card at once.
+    if (closingKeyRef.current === card.cardKey) {
+      setClosingKey(null);
+      setOpenKey(null);
+      logoButtonRef.current?.focus();
+      return;
+    }
     if (uid) markClosed(uid, card.cardKey);
-    setOpenKey(null);
-    // ✕ is removed with the card; move focus to the logo so it isn't lost.
+    if (reducedMotion()) setOpenKey(null);
+    else setClosingKey(card.cardKey);
+    // ✕ is on its way out with the card; move focus to the logo so it isn't
+    // lost.
     logoButtonRef.current?.focus();
-  }, [uid]);
+  }, [uid, setClosingKey]);
+
+  const finishClose = useCallback(
+    (cardKey: string) => {
+      if (closingKeyRef.current !== cardKey) return;
+      setClosingKey(null);
+      setOpenKey((key) => (key === cardKey ? null : key));
+    },
+    [setClosingKey],
+  );
 
   const value = useMemo<CoachMarkContextValue>(
     () => ({
       registered,
       openKey,
+      closingKey,
       firstVisit,
       register,
       unregister,
@@ -286,11 +330,13 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
       startTour,
       activateFromLogo,
       close,
+      finishClose,
       logoButtonRef,
     }),
     [
       registered,
       openKey,
+      closingKey,
       firstVisit,
       register,
       unregister,
@@ -298,6 +344,7 @@ export function CoachMarkProvider({ children }: { children: ReactNode }) {
       startTour,
       activateFromLogo,
       close,
+      finishClose,
     ],
   );
 

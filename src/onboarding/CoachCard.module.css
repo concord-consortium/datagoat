@@ -41,6 +41,57 @@
   text-transform: uppercase;
 }
 
+/* While a goat move needs to leave the card (the opening and closing moves),
+   the card stops clipping its content. */
+.leaping {
+  overflow: visible;
+}
+
+/* The title, when the goat's closing strike hits it. The goat code sets
+   --shove to how hard the strike was. The title is thrown in a couple of
+   frames, springs back a little and stays over until the card closes. */
+.knocked {
+  --shove: 17px;
+  animation: titleShove 0.52s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+
+/* A soft strike pushes the title over and lets it drift back slowly. */
+.knocked.soft {
+  animation-duration: 0.72s;
+  animation-name: titleShoveSoft;
+  animation-timing-function: cubic-bezier(0.25, 0.6, 0.3, 1);
+}
+
+@keyframes titleShove {
+  0% {
+    transform: translateX(0);
+  }
+  8% {
+    transform: translateX(var(--shove));
+  }
+  30% {
+    transform: translateX(calc(var(--shove) * 0.647));
+  }
+  100% {
+    transform: translateX(calc(var(--shove) * 0.824));
+  }
+}
+
+@keyframes titleShoveSoft {
+  0% {
+    transform: translateX(0);
+  }
+  14% {
+    transform: translateX(var(--shove));
+  }
+  62% {
+    transform: translateX(calc(var(--shove) * 0.72));
+  }
+  100% {
+    transform: translateX(calc(var(--shove) * 0.86));
+  }
+}
+
 .body {
   color: var(--subtext);
   font-size: 16px;
@@ -94,6 +145,11 @@
 @media (prefers-reduced-motion: reduce) {
   .close:active {
     transform: none;
+  }
+
+  .knocked,
+  .knocked.soft {
+    animation: none;
   }
 }
 

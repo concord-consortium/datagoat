@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { ProfileLoadState, UserProfile } from "../../types/profile";
 import { countTourTarget } from "../../test/tourTargets";
+import { setReducedMotion } from "../../test/motion";
 
 // CustomMetricsProvider's useAuth is mocked via the auth-context stub
 // so the provider renders without exercising Firestore. We rely on the
@@ -221,6 +222,7 @@ describe("TrackedDataSetup — custom-metric integration", () => {
 describe("TrackedDataSetup — Add Personal Metric top margin", () => {
   afterEach(() => {
     userMock.loadState = { status: "missing" };
+    vi.restoreAllMocks();
   });
 
   function addButton() {
@@ -243,6 +245,8 @@ describe("TrackedDataSetup — Add Personal Metric top margin", () => {
 
   it("tightens the button's top margin once the coach card is closed on a first visit", () => {
     userMock.loadState = loadedProfileFirstTimer();
+    // ✕ closes the card at once, with no goat move.
+    setReducedMotion(true);
     renderWith();
     fireEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));
     expect(screen.queryByRole("region", { name: "Choose What to Track" })).toBeNull();

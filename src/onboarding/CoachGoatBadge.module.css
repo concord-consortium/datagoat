@@ -21,13 +21,9 @@
   z-index: 1;
 }
 
-/* 75% of the circle's width; the height keeps the drawing's 140:116 shape. */
-.goat {
-  display: block;
-  fill: #FFFFFF;
-  height: 46.607px;
-  overflow: visible;
-  width: 56.25px;
+/* The goat turns and grows into place as the circle pops in. */
+.badge svg {
+  animation: goatEnter 0.55s ease both;
 }
 
 @keyframes badgePop {
@@ -44,8 +40,18 @@
   }
 }
 
+@keyframes goatEnter {
+  0% {
+    transform: scale(0.6) rotate(-14deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .badge {
+  .badge,
+  .badge svg {
     animation: none;
   }
 }

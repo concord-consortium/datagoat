@@ -1,0 +1,15 @@
+/* The span the rig mounts into. It is only as big as the goat. */
+.goat {
+  display: block;
+  line-height: 0;
+  width: fit-content;
+}
+
+/* The rig's SVG, white. */
+.goat svg {
+  display: block;
+  fill: #FFFFFF;
+  height: var(--goat-height);
+  overflow: visible;
+  width: var(--goat-width);
+}

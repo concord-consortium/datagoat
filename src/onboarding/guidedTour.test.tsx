@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { isValidElement, useState } from "react";
 import { Link, MemoryRouter, Outlet, Route, Routes, useParams } from "react-router-dom";
 import type { ProfileLoadState } from "../types/profile";
 
@@ -13,6 +13,8 @@ interface FakeEngine {
   steps: { element: HTMLElement; popover?: { title?: string } }[];
   index: number;
   destroyed: boolean;
+  shown: boolean;
+  flushHighlight: () => void;
   drive: (steps: FakeEngine["steps"]) => void;
   moveTo: (i: number) => void;
   destroy: () => void;
@@ -22,7 +24,14 @@ interface FakeEngine {
   cancel: () => void;
   backFromFirst: () => void;
 }
-const fake = vi.hoisted(() => ({ engines: [] as FakeEngine[] }));
+const fake = vi.hoisted(() => ({
+  engines: [] as FakeEngine[],
+  // The engine's smooth flag for scrollToTarget (false: reduced motion).
+  smooth: false,
+  // Hold onHighlightStarted until flushHighlight(), as the engine does
+  // during a jump's crouch.
+  deferHighlight: false,
+}));
 
 vi.mock("@concord-consortium/coachmarks", () => ({
   // jsdom has no layout; an element in the page counts as laid out.
@@ -33,6 +42,8 @@ vi.mock("@concord-consortium/coachmarks", () => ({
       steps: [],
       index: 0,
       destroyed: false,
+      shown: false,
+      flushHighlight: () => {},
       drive(steps) {
         e.steps = steps;
         e.show(0);
@@ -46,10 +57,21 @@ vi.mock("@concord-consortium/coachmarks", () => ({
         args.onDestroyed?.();
       },
       show(i) {
+        // Like the engine: the step left is deselected, and a step with a
+        // target is scrolled to first. A delay is honored once a step has
+        // been shown.
+        const canDelay = e.shown;
+        if (e.shown) args.onDeselected?.();
+        e.shown = true;
         e.index = i;
-        args.onHighlightStarted?.(e.steps[i].element, e.steps[i], {
-          state: { activeIndex: i },
-        });
+        if (e.steps[i].element) {
+          args.scrollToTarget?.(e.steps[i].element, { smooth: fake.smooth, getPopover: () => null, canDelay });
+        }
+        e.flushHighlight = () =>
+          args.onHighlightStarted?.(e.steps[i].element, e.steps[i], {
+            state: { activeIndex: i },
+          });
+        if (!fake.deferHighlight) e.flushHighlight();
       },
       // Done: the engine destroys itself.
       done: () => e.destroy(),
@@ -73,6 +95,17 @@ vi.mock("./tourScroll", async () => {
     },
   };
 });
+
+// The tour goat. Its own tests are in src/goat/tourGoatDriver.test.ts.
+const goat = vi.hoisted(() => ({
+  crouchTourGoat: vi.fn((): { takeoff: number; fly: number } | null => ({ takeoff: 280, fly: 450 })),
+  flyTourGoat: vi.fn(),
+  stopTourGoat: vi.fn(),
+  armTourGoat: vi.fn(),
+  setTourGoatFacing: vi.fn(),
+  attachTourGoat: vi.fn(() => () => {}),
+}));
+vi.mock("../goat/tourGoatDriver", () => goat);
 
 const ctx = vi.hoisted(() => ({ loadState: { status: "missing" } as ProfileLoadState }));
 vi.mock("../contexts/AuthContext", () => ({
@@ -181,6 +214,9 @@ async function startFromMore() {
 beforeEach(() => {
   sessionStorage.clear();
   fake.engines = [];
+  fake.smooth = false;
+  fake.deferHighlight = false;
+  for (const f of Object.values(goat)) f.mockClear();
   tourScroll.onCancel = () => {};
   ctx.loadState = { status: "missing" };
   // Reduced motion: "More" starts the tour without the collapse animation.
@@ -190,6 +226,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -399,6 +436,101 @@ describe("guided tours", () => {
       await userEvent.click(logo());
       expect(engine()).not.toBe(e);
       expect(engine().index).toBe(1);
+    });
+  });
+
+  describe("the goat", () => {
+    // The last way the goat was asked to face (true = left).
+    const facing = () => goat.setTourGoatFacing.mock.lastCall?.[0];
+
+    it("stands on the spotlight's top edge", async () => {
+      const e = await startFromMore();
+      expect(isValidElement(e.args.perch)).toBe(true);
+    });
+
+    it("doesn't jump when the tour opens, then jumps on each step change", async () => {
+      fake.smooth = true;
+      const e = await startFromMore();
+      expect(goat.crouchTourGoat).not.toHaveBeenCalled();
+      act(() => e.show(1));
+      expect(goat.crouchTourGoat).toHaveBeenCalledTimes(1);
+      act(() => e.show(2));
+      expect(goat.crouchTourGoat).toHaveBeenCalledTimes(2);
+    });
+
+    it("doesn't jump when a paused tour resumes, but jumps on the next step", async () => {
+      fake.smooth = true;
+      markTourPaused("u1", "dashboard", "dash-chart");
+      render(tree());
+      await userEvent.click(logo());
+      expect(engine().index).toBe(1);
+      expect(goat.crouchTourGoat).not.toHaveBeenCalled();
+      act(() => engine().show(2));
+      expect(goat.crouchTourGoat).toHaveBeenCalledOnce();
+    });
+
+    it("jumps on a quick Next before the opening step is placed", async () => {
+      fake.smooth = true;
+      fake.deferHighlight = true;
+      const e = await startFromMore();
+      act(() => e.show(1));
+      expect(goat.crouchTourGoat).toHaveBeenCalledOnce();
+    });
+
+    it("faces the way the tour goes, even when steps change during a crouch", async () => {
+      fake.smooth = true;
+      fake.deferHighlight = true;
+      const e = await startFromMore();
+      act(() => e.show(1));
+      expect(facing()).toBe(false);
+      act(() => e.show(2)); // a second Next during the crouch
+      expect(facing()).toBe(false);
+      act(() => e.show(1)); // Back during the crouch
+      expect(facing()).toBe(true);
+    });
+
+    it("gets the direction right around a step with no target", async () => {
+      fake.smooth = true;
+      const e = await startFromMore();
+      e.steps[1] = { ...e.steps[1], element: undefined as unknown as HTMLElement };
+      act(() => e.show(1)); // no target: no jump
+      expect(goat.crouchTourGoat).not.toHaveBeenCalled();
+      act(() => e.show(2));
+      expect(facing()).toBe(false);
+      act(() => e.show(1));
+      act(() => e.show(0));
+      expect(facing()).toBe(true);
+    });
+
+    it("saves the step the card shows when the tour is closed during a crouch", async () => {
+      fake.smooth = true;
+      fake.deferHighlight = true;
+      const e = await startFromMore();
+      act(() => e.show(1));
+      act(() => e.cancel());
+      expect(getPausedTour("u1", "dashboard")).toBe("dash-chart");
+    });
+
+    it("cancels the takeoff when the tour ends during a crouch", async () => {
+      fake.smooth = true;
+      const e = await startFromMore();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      act(() => e.show(1));
+      act(() => e.cancel());
+      act(() => vi.advanceTimersByTime(1000));
+      expect(goat.flyTourGoat).not.toHaveBeenCalled();
+      expect(goat.stopTourGoat).toHaveBeenCalled();
+    });
+
+    it("cancels the takeoff on a move to a step with no target during a crouch", async () => {
+      fake.smooth = true;
+      const e = await startFromMore();
+      e.steps[2] = { ...e.steps[2], element: undefined as unknown as HTMLElement };
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      act(() => e.show(1));
+      act(() => e.show(2));
+      act(() => vi.advanceTimersByTime(1000));
+      expect(goat.flyTourGoat).not.toHaveBeenCalled();
     });
   });
 });

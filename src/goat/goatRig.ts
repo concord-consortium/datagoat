@@ -125,7 +125,7 @@ interface Mounted {
 // WALK_FIX: walk1 and walk2 also get their curve smoothed, because the median
 // jumps between feet and the body surges. This removes measurement noise; it is
 // not an ease.
-var WALK_FIX: Record<string, { r: number }> = { walk1:{ r:2 }, walk2:{ r:2 } }; // walk1 / walk2 only -- walk3 and the trots are not in here
+var WALK_FIX: Record<string, { r: number }> = { walk1:{ r:2 }, walk2:{ r:2 } };
 // Average the per-sample deltas, re-integrate, renormalise so the TOTAL distance travelled is
 // exactly what was measured. r is the box half-width, in samples of the 64-sample curve.
 function smoothCurve(C: number[], r: number) {

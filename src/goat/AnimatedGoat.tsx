@@ -1,16 +1,11 @@
 import { useEffect, useRef } from "react";
-import clsx from "clsx";
 import { GoatRig } from "./goatRig";
 import css from "./AnimatedGoat.module.css";
-
-interface AnimatedGoatProps {
-  className?: string;
-}
 
 // The rig's goat, mounted into a span. It starts at the rest pose. The goat
 // engine owns the span's content, so React renders the span empty and never
 // touches what is inside it.
-export function AnimatedGoat({ className }: AnimatedGoatProps) {
+export function AnimatedGoat() {
   const hostRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
@@ -23,5 +18,5 @@ export function AnimatedGoat({ className }: AnimatedGoatProps) {
     };
   }, []);
 
-  return <span ref={hostRef} className={clsx(css.goat, className)} aria-hidden="true" />;
+  return <span ref={hostRef} className={css.goat} aria-hidden="true" />;
 }

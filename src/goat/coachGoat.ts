@@ -460,5 +460,3 @@ function stopAll() {
     if (svg) GoatRig.stop(svg);
   });
 }
-
-export const GAITS = IS_GAIT;

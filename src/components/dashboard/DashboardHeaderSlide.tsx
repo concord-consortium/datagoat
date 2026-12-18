@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useIsAnyOverlayOpen } from "../../contexts/OverlayContext";
 import { MotivationMessage } from "./MotivationMessage";
+import { WeeklySummaryCard } from "./WeeklySummaryCard";
+import { useHeaderMessage } from "../../headerMessage/useHeaderMessage";
 import { CoachLogoButton } from "../../onboarding/CoachLogoButton";
 import { useCoachMark } from "../../onboarding/CoachMarkContext";
 import css from "./DashboardHeaderSlide.module.css";
@@ -46,6 +48,10 @@ export function DashboardHeaderSlide() {
   const isAnyOverlayOpen = useIsAnyOverlayOpen();
   const { registered } = useCoachMark();
   const timerRef = useRef<number | null>(null);
+  const header = useHeaderMessage();
+  const cardId = useId();
+  const summaryButtonRef = useRef<HTMLButtonElement>(null);
+  const [focusCard, setFocusCard] = useState(false);
 
   const advance = useCallback(() => {
     setSlide((prev) => {
@@ -88,7 +94,7 @@ export function DashboardHeaderSlide() {
 
     const schedule = () => {
       clear();
-      if (mq.matches || isAnyOverlayOpen) return;
+      if (mq.matches || isAnyOverlayOpen || header.cardOpen) return;
       const hold = HOLD_TIMES[slide];
       timerRef.current = window.setTimeout(advance, hold);
     };
@@ -106,7 +112,23 @@ export function DashboardHeaderSlide() {
       clear();
       mq.removeEventListener("change", onMqChange);
     };
-  }, [slide, isAnyOverlayOpen, advance]);
+  }, [slide, isAnyOverlayOpen, header.cardOpen, advance]);
+
+  // The open card belongs to the summary slide, so the tagline stays out.
+  useEffect(() => {
+    if (header.cardOpen && slide !== 1) advance();
+  }, [header.cardOpen, slide, advance]);
+
+  const openSummary = () => {
+    setFocusCard(true);
+    header.openCard();
+  };
+
+  const closeSummary = () => {
+    header.closeCard();
+    setFocusCard(false);
+    summaryButtonRef.current?.focus();
+  };
 
   // Goat-tap-to-advance handler. Same `advance()` call as the timer; the
   // schedule effect re-fires after the slide change and resets the
@@ -168,11 +190,35 @@ export function DashboardHeaderSlide() {
           className={`${css.headerSlideItem} ${css.headerContentStreak} ${slideClass(1)}`}
           aria-hidden={slide !== 1}
         >
-          <MotivationMessage active={slide === 1} />
+          {header.message?.kind === "summary" ? (
+            <button
+              ref={summaryButtonRef}
+              type="button"
+              className={css.summaryButton}
+              onClick={openSummary}
+              aria-expanded={header.cardOpen}
+              aria-controls={cardId}
+              tabIndex={slide === 1 ? 0 : -1}
+              data-skip-link-exclude
+            >
+              <MotivationMessage message={header.message} />
+            </button>
+          ) : (
+            <MotivationMessage message={header.message} />
+          )}
         </div>
       </div>
       </div>
       <div className={css.accentLine} aria-hidden="true" />
+      {header.cardOpen && header.summary && header.message?.kind === "summary" && (
+        <WeeklySummaryCard
+          id={cardId}
+          summary={header.summary}
+          ball={header.message.ball}
+          focusOnOpen={focusCard}
+          onClose={closeSummary}
+        />
+      )}
     </div>
   );
 }

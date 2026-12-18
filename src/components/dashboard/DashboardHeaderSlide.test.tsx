@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, act } from "@testing-library/react";
+import { render, act, fireEvent } from "@testing-library/react";
 
 import type { ProfileLoadState, UserProfile } from "../../types/profile";
 
@@ -62,6 +62,31 @@ vi.mock("../../contexts/UserContext", () => ({
   useUser: () => ({ loadState: ctx.loadState }),
 }));
 
+import type { HeaderMessageState } from "../../headerMessage/useHeaderMessage";
+
+const header = vi.hoisted(() => ({
+  state: {
+    message: null,
+    summary: null,
+    cardOpen: false,
+    openCard: () => {},
+    closeCard: () => {},
+  } as HeaderMessageState,
+}));
+
+vi.mock("../../headerMessage/useHeaderMessage", () => ({
+  useHeaderMessage: () => header.state,
+}));
+
+const SUMMARY_STATE = (patch: Partial<HeaderMessageState> = {}): HeaderMessageState => ({
+  message: { kind: "summary", ball: "tennis" },
+  summary: { weekStart: "2026-12-06", lines: ["One.", "Two.", "Three."] },
+  cardOpen: false,
+  openCard: vi.fn(),
+  closeCard: vi.fn(),
+  ...patch,
+});
+
 import {
   DashboardHeaderSlide,
   WORDMARK_HOLD_MS,
@@ -101,6 +126,7 @@ describe("DashboardHeaderSlide", () => {
   let mql: ReturnType<typeof makeMatchMedia>;
 
   beforeEach(() => {
+    header.state = { message: null, summary: null, cardOpen: false, openCard: vi.fn(), closeCard: vi.fn() };
     vi.clearAllMocks();
     ctx.isAnyOverlayOpen = false;
     coach.registered = null;
@@ -224,6 +250,50 @@ describe("DashboardHeaderSlide", () => {
       expect.any(Function),
     );
     expect(mql._listeners.size).toBe(0);
+  });
+
+  describe("weekly summary", () => {
+    it("makes the summary slide a button that opens the card", () => {
+      header.state = SUMMARY_STATE();
+      const { container } = render(<DashboardHeaderSlide />);
+      const button = container.querySelector<HTMLButtonElement>("button[aria-controls]");
+      expect(button?.textContent).toContain("Your week in review is ready");
+      expect(button?.getAttribute("aria-expanded")).toBe("false");
+      fireEvent.click(button!);
+      expect(header.state.openCard).toHaveBeenCalledOnce();
+    });
+
+    it("keeps the welcome slide as plain text", () => {
+      header.state = { ...header.state, message: { kind: "welcome" } };
+      const { container } = render(<DashboardHeaderSlide />);
+      expect(container.querySelector("button[aria-controls]")).toBeNull();
+      expect(container.textContent).toContain("Time to log some data.");
+    });
+
+    it("shows the card while it is open, and holds on the summary slide", async () => {
+      header.state = SUMMARY_STATE({ cardOpen: true });
+      const { container, getByRole } = render(<DashboardHeaderSlide />);
+      const items = () => container.querySelectorAll(`[class*='headerSlideItem']`);
+      expect(items()[1].className).toMatch(/active/);
+      expect(getByRole("region", { name: "Your week in review" })).toBeTruthy();
+      await act(async () => {
+        vi.advanceTimersByTime(WORDMARK_HOLD_MS + MOTIVATION_HOLD_MS * 2);
+      });
+      expect(items()[1].className).toMatch(/active/);
+    });
+
+    it("hides the card while it is closed", () => {
+      header.state = SUMMARY_STATE();
+      const { queryByRole } = render(<DashboardHeaderSlide />);
+      expect(queryByRole("region", { name: "Your week in review" })).toBeNull();
+    });
+
+    it("closes the card from its close button", () => {
+      header.state = SUMMARY_STATE({ cardOpen: true });
+      const { getByRole } = render(<DashboardHeaderSlide />);
+      fireEvent.click(getByRole("button", { name: "Close week in review" }));
+      expect(header.state.closeCard).toHaveBeenCalledOnce();
+    });
   });
 
   describe("logo", () => {

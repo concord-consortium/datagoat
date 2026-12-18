@@ -264,3 +264,25 @@
     background-position: 0 0, 0 0;
   }
 }
+
+/* The summary slide opens the week-in-review card; it keeps the plain
+   message look. */
+.summaryButton {
+  appearance: none;
+  -webkit-appearance: none;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.summaryButton:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

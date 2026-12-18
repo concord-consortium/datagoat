@@ -70,7 +70,8 @@ export function CoachCard({ screen, tightBottom, onboarding }: CoachCardProps) {
   const onMore = () => {
     const card = sectionRef.current;
     if (!card || collapsing) return;
-    // The goat stops where it is, and a closing move stops and is undone.
+    // The goat finishes the move it is playing and starts nothing new. A
+    // closing move stops and is undone.
     goat.stop();
     // Set first: under reduced motion the callback below runs at once, and
     // its reset must be the last write.

@@ -204,8 +204,8 @@ function stopFlight() {
 }
 
 // Stops everything the goat is doing on the tour's behalf: the idle, the walk,
-// a jump's flight, and a jump's landing callback. The goat keeps its pose and
-// place until something moves it again.
+// a jump's flight, and a jump's landing callback. The goat stays where it is
+// on the perch, finishes the move it is playing, and starts nothing new.
 export function stopTourGoat() {
   jumpToken++;
   halt(KEY);

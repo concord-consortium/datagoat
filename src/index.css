@@ -121,6 +121,12 @@
   --font-body:    'Barlow', system-ui, -apple-system, sans-serif;
   --font-display: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
 
+  /* The animated goat's size. The width is 75% of the 75px coach-card
+     circle; the height keeps the rig's 140:116 shape (56.25 x 116 / 140).
+     GOAT_WIDTH and GOAT_HEIGHT in src/goat/goatRig.ts must match. */
+  --goat-height: 46.607px;
+  --goat-width: 56.25px;
+
   /* Fonts for the guided tour's cards (coachmarks DataGOAT theme). */
   --coachmarks-font-body: var(--font-body);
   --coachmarks-font-display: var(--font-display);

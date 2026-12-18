@@ -5,7 +5,7 @@
 // TourGoat renders in the coachmarks library's own React root, so it can't use
 // the app's React context. It and the tour code talk through this module.
 import { drive, halt, reduced } from "./coachGoat";
-import { GoatRig } from "./goatRig";
+import { GOAT_WIDTH, GoatRig } from "./goatRig";
 import css from "./TourGoat.module.css";
 
 const KEY = "tour-goat";
@@ -96,7 +96,7 @@ function startTravel(move: string, dur: number) {
   if (!host || !band() || !/^(walk|trot)\d/.test(move)) return; // only gaits travel
   const curve = GoatRig.travel(move);
   if (!curve) return;
-  travel = { t0: performance.now(), dur, gw: host.offsetWidth || 56.25, curve, p: 0 };
+  travel = { t0: performance.now(), dur, gw: host.offsetWidth || GOAT_WIDTH, curve, p: 0 };
   host.classList.add(css.walking); // turns at the ends are instant, not the 0.2s about-face
   travelRaf = requestAnimationFrame(stepTravel);
 }

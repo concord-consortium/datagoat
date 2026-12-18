@@ -5,7 +5,7 @@
 .goat {
   display: block;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
-  margin-bottom: calc(46.607px * (0.9096 - 1));
+  margin-bottom: calc(var(--goat-height) * (0.9096 - 1));
 }
 
 /* Turning round for a step Back takes a short moment. */

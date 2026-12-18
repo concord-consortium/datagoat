@@ -6,6 +6,11 @@ import { applyPose, restPose } from "./rig";
 import { GOAT_MOVES } from "./goatMoves";
 import { sampleMove } from "./sample";
 
+// The goat's drawn size, in px. The measurements below are made at this size,
+// so --goat-width and --goat-height in index.css must match it.
+export const GOAT_WIDTH = 56.25;
+export const GOAT_HEIGHT = GOAT_WIDTH * 116 / 140; // the rig's 140:116 viewBox
+
 // One mounted goat: its SVG, the move it is playing, and its overlay.
 interface Mounted {
   svg: SVGSVGElement;
@@ -138,7 +143,7 @@ function smoothCurve(C: number[], r: number) {
   for (i = 0; i <= n; i++) X[i] *= sc;
   return X;
 }
-  var MEAS_W = 56.25, measSvg: SVGSVGElement | null = null, travelCache: Record<string, number[]> = {};
+  var MEAS_W = GOAT_WIDTH, measSvg: SVGSVGElement | null = null, travelCache: Record<string, number[]> = {};
   function measureRig(): SVGSVGElement {
     if (measSvg) return measSvg;
     var host = document.createElement('div');

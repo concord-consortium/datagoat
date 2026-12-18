@@ -32,6 +32,7 @@ const motion = vi.hoisted(() => {
   return { change: (matches: boolean) => listeners.forEach((l) => l({ matches })) };
 });
 vi.mock("./goatRig", () => ({
+  GOAT_WIDTH: 56.25,
   GoatRig: { play: mocks.play, stop: mocks.stop, airborne: mocks.airborne, travel: mocks.travel },
 }));
 

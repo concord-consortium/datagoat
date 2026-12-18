@@ -152,6 +152,13 @@ export function usePushReminders(): PushReminders {
   );
 
   const enable = useCallback(async (): Promise<EnableResult> => {
+    // In an iPhone or iPad browser tab there is no push, so turning on only
+    // saves the choice. The device joins later from the Home Screen app.
+    if (availability === "needs-home-screen") {
+      if (busyRef.current) return "failed";
+      savePush({ enabled: true, times }, currentTimeZone(), "pushReminders.enable");
+      return "enabled";
+    }
     const request = requestPermissionUnlessBusy(busyRef.current);
     if (request === null) return "failed";
     return runExclusive<EnableResult>("failed", async () => {
@@ -165,7 +172,7 @@ export function usePushReminders(): PushReminders {
         return "failed";
       }
     });
-  }, [askAndRegister, runExclusive, savePush, times]);
+  }, [askAndRegister, availability, runExclusive, savePush, times]);
 
   const addThisDevice = useCallback(async (): Promise<EnableResult> => {
     const request = requestPermissionUnlessBusy(busyRef.current);

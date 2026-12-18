@@ -677,12 +677,12 @@ describe("ProfileForm Daily Reminders section", () => {
     });
 
     // Taps every reminder control: the switch, both times, and the
-    // "this device too" button. The fake hook state is on-elsewhere, so all
+    // "this device" button. The fake hook state is on-elsewhere, so all
     // of them show.
     async function tapEveryReminderControl() {
       fireEvent.click(screen.getByRole("checkbox", { name: "9:00 AM" }));
       fireEvent.click(screen.getByRole("checkbox", { name: "6:00 PM" }));
-      fireEvent.click(screen.getByRole("button", { name: "Get them on this device too" }));
+      fireEvent.click(screen.getByRole("button", { name: "Get them on this device" }));
       fireEvent.click(screen.getByRole("switch", { name: "Send me reminders" }));
       // Past the form's autosave delay.
       await act(async () => {

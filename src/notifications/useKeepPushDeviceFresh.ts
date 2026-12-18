@@ -3,6 +3,8 @@
 // - Registers this device again when it gets reminders, so the SDK can
 //   refresh the registration and the FID is uploaded (at most once a day
 //   unless it changed).
+// - In the iPhone or iPad Home Screen app, registers a device that isn't
+//   registered yet when reminders are on and permission is already granted.
 // - Saves this device's time zone when reminders are on and it changed, so
 //   reminders follow the athlete when they travel.
 import { useEffect, useRef } from "react";
@@ -15,7 +17,11 @@ import {
   registerThisDevice,
   unregisterThisDevice,
 } from "./pushDevice";
-import { pushAvailability } from "./pushSupport";
+import { isIosDevice, isStandalone, pushAvailability } from "./pushSupport";
+
+function permissionGranted(): boolean {
+  return typeof Notification !== "undefined" && Notification.permission === "granted";
+}
 
 export function useKeepPushDeviceFresh(): void {
   const { user } = useAuth();
@@ -49,9 +55,15 @@ export function useKeepPushDeviceFresh(): void {
         await unregisterThisDevice(uid);
         return;
       }
-      if (!reminders?.push?.enabled || !isThisDeviceRegistered(uid)) return;
+      if (!reminders?.push?.enabled) return;
+      const registered = isThisDeviceRegistered(uid);
+      // An iPhone or iPad Home Screen app that already has permission (for
+      // example after opting in from Safari) joins without a tap. Elsewhere,
+      // a device joins only from a tap in the Profile section.
+      const joinQuietly = !registered && isIosDevice() && isStandalone() && permissionGranted();
+      if (!registered && !joinQuietly) return;
       if ((await pushAvailability()) !== "available") return;
-      await registerThisDevice(uid);
+      await registerThisDevice(uid, { force: joinQuietly });
     })().catch((err) => logError(err, { stage: "pushDevice.refresh" }));
   }, [uid, profile, updateProfile]);
 }

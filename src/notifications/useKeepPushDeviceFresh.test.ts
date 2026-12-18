@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UserProfile } from "../types/profile";
 
 const m = vi.hoisted(() => ({
@@ -12,6 +12,8 @@ const m = vi.hoisted(() => ({
   registerThisDevice: vi.fn(),
   unregisterThisDevice: vi.fn(),
   pushAvailability: vi.fn(),
+  isIosDevice: vi.fn(),
+  isStandalone: vi.fn(),
   logError: vi.fn(),
 }));
 
@@ -27,7 +29,11 @@ vi.mock("./pushDevice", () => ({
   registerThisDevice: m.registerThisDevice,
   unregisterThisDevice: m.unregisterThisDevice,
 }));
-vi.mock("./pushSupport", () => ({ pushAvailability: m.pushAvailability }));
+vi.mock("./pushSupport", () => ({
+  pushAvailability: m.pushAvailability,
+  isIosDevice: m.isIosDevice,
+  isStandalone: m.isStandalone,
+}));
 vi.mock("../utils/logError", () => ({ logError: m.logError }));
 
 import { useKeepPushDeviceFresh } from "./useKeepPushDeviceFresh";
@@ -51,12 +57,21 @@ beforeEach(() => {
   m.registerThisDevice.mockResolvedValue("fid-1");
   m.unregisterThisDevice.mockResolvedValue(undefined);
   m.pushAvailability.mockResolvedValue("available");
+  m.isIosDevice.mockReturnValue(false);
+  m.isStandalone.mockReturnValue(false);
+  vi.stubGlobal("Notification", { permission: "granted" });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe("useKeepPushDeviceFresh", () => {
   it("registers an enrolled device again, without forcing the upload", async () => {
     renderHook(() => useKeepPushDeviceFresh());
-    await waitFor(() => expect(m.registerThisDevice).toHaveBeenCalledWith("athlete-1"));
+    await waitFor(() =>
+      expect(m.registerThisDevice).toHaveBeenCalledWith("athlete-1", { force: false }),
+    );
     expect(m.unregisterThisDevice).not.toHaveBeenCalled();
   });
 
@@ -152,6 +167,53 @@ describe("useKeepPushDeviceFresh", () => {
     m.uid = "athlete-3";
     m.readLocalDevice.mockReturnValue({ uid: "athlete-3", fid: "fid-3", lastUploadAt: 0 });
     rerender();
-    await waitFor(() => expect(m.registerThisDevice).toHaveBeenCalledWith("athlete-3"));
+    await waitFor(() =>
+      expect(m.registerThisDevice).toHaveBeenCalledWith("athlete-3", { force: false }),
+    );
+  });
+});
+
+describe("useKeepPushDeviceFresh in the iPhone or iPad Home Screen app", () => {
+  beforeEach(() => {
+    m.isIosDevice.mockReturnValue(true);
+    m.isStandalone.mockReturnValue(true);
+    // Opted in from Safari: reminders on, but no device record here yet.
+    m.readLocalDevice.mockReturnValue(null);
+    m.isThisDeviceRegistered.mockReturnValue(false);
+  });
+
+  it("joins a device that already has permission, with no tap", async () => {
+    renderHook(() => useKeepPushDeviceFresh());
+    await waitFor(() =>
+      expect(m.registerThisDevice).toHaveBeenCalledWith("athlete-1", { force: true }),
+    );
+  });
+
+  it("waits for a tap when permission isn't granted yet", async () => {
+    vi.stubGlobal("Notification", { permission: "default" });
+    renderHook(() => useKeepPushDeviceFresh());
+    await flush();
+    expect(m.registerThisDevice).not.toHaveBeenCalled();
+  });
+
+  it("doesn't join quietly when reminders are off", async () => {
+    loaded({ timeZone: HERE, push: { enabled: false, times: ["18:00"] } });
+    renderHook(() => useKeepPushDeviceFresh());
+    await flush();
+    expect(m.registerThisDevice).not.toHaveBeenCalled();
+  });
+
+  it("doesn't join quietly in a browser tab, or on other devices", async () => {
+    m.isStandalone.mockReturnValue(false);
+    const tab = renderHook(() => useKeepPushDeviceFresh());
+    await flush();
+    tab.unmount();
+
+    m.isStandalone.mockReturnValue(true);
+    m.isIosDevice.mockReturnValue(false);
+    renderHook(() => useKeepPushDeviceFresh());
+    await flush();
+
+    expect(m.registerThisDevice).not.toHaveBeenCalled();
   });
 });

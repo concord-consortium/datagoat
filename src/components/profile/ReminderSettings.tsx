@@ -68,20 +68,22 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
       </h2>
       <p className={css.text}>Get a reminder to log your metrics.</p>
 
-      {availability === "needs-home-screen" && (
-        <p className={css.text}>
-          To get reminders on iPhone or iPad, add DataGOAT to your Home Screen (Share,
-          then Add to Home Screen), then open it from there.
-          {onboarding && " You can do this after you finish setting up."}
-        </p>
-      )}
-
       {(availability === "unsupported" || availability === "not-configured") && (
         <p className={css.text}>Reminders aren't available in this browser.</p>
       )}
 
-      {availability === "available" && (
+      {(availability === "available" || availability === "needs-home-screen") && (
         <>
+          {/* An iPhone or iPad browser tab has no push. The switch saves the
+              athlete's choice, and the Home Screen app adds the device. */}
+          {availability === "needs-home-screen" && (
+            <p className={css.text}>
+              On iPhone and iPad, reminders work only in the Home Screen app. Tap
+              Share, then Add to Home Screen, and open DataGOAT from there.
+              {onboarding && " You can do this after you finish setting up."}
+            </p>
+          )}
+
           {onboarding && (
             <p className={css.text}>Reminders start once you finish setting up.</p>
           )}
@@ -138,10 +140,10 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
             <p className={css.note}>Times are in {readableTimeZone(timeZone)}.</p>
           )}
 
-          {state === "on-elsewhere" && !turningOn && (
+          {availability === "available" && state === "on-elsewhere" && !turningOn && (
             <div className={css.elsewhere}>
               <p className={css.text}>
-                Reminders are on for another device. Get them on this device too?
+                Reminders are on, but this device isn't getting them yet.
               </p>
               <button
                 type="button"
@@ -149,7 +151,7 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
                 disabled={busy}
                 onClick={() => turnOn(reminders.addThisDevice)}
               >
-                Get them on this device too
+                Get them on this device
               </button>
             </div>
           )}

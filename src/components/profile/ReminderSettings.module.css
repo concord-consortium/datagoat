@@ -17,6 +17,8 @@
   font-size: 16px;
   line-height: 1.4;
   margin: 0 0 12px;
+  /* Avoids a single word on the last line, where supported. */
+  text-wrap: pretty;
 }
 
 .note {
@@ -25,6 +27,7 @@
   font-size: 14px;
   line-height: 1.4;
   margin: 4px 0 0;
+  text-wrap: pretty;
 }
 
 /* Rows are at least 44px tall, so the whole row is an easy tap target. */

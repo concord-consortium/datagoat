@@ -55,11 +55,34 @@ describe("ReminderSettings by availability", () => {
     expect(timeBox("6:00 PM")).toBeInTheDocument();
   });
 
-  it("shows the Home Screen how-to on an iPhone or iPad browser tab, with no switch", () => {
+  it("shows the switch and times with the Home Screen note on an iPhone or iPad browser tab", () => {
     setHook({ availability: "needs-home-screen" });
     renderSection();
-    expect(screen.getByText(/add DataGOAT to your Home Screen/)).toBeInTheDocument();
-    expect(screen.queryByRole("switch")).toBeNull();
+    expect(
+      screen.getByText(
+        /On iPhone and iPad, reminders work only in the Home Screen app\. Tap Share, then Add to Home Screen, and open DataGOAT from there\./,
+      ),
+    ).toBeInTheDocument();
+    expect(reminderSwitch()).toBeInTheDocument();
+    expect(timeBox("9:00 AM")).toBeInTheDocument();
+  });
+
+  it("on an iPhone or iPad browser tab with reminders on, offers no 'this device' button", () => {
+    // The tab can't get push, so reminders being on always reads as
+    // "on, but not on this device" there.
+    setHook({ availability: "needs-home-screen", state: "on-elsewhere" });
+    renderSection();
+    expect(reminderSwitch()).toBeChecked();
+    expect(screen.queryByRole("button", { name: "Get them on this device" })).toBeNull();
+    expect(screen.queryByText(/isn't getting them yet/)).toBeNull();
+    expect(screen.getByText(/Times are in/)).toBeInTheDocument();
+  });
+
+  it("turning on from an iPhone or iPad browser tab calls enable", () => {
+    setHook({ availability: "needs-home-screen" });
+    renderSection();
+    fireEvent.click(reminderSwitch());
+    expect(hook.value.enable).toHaveBeenCalledTimes(1);
   });
 
   it.each(["unsupported", "not-configured"] as const)(
@@ -121,9 +144,11 @@ describe("ReminderSettings states", () => {
     setHook({ state: "on-elsewhere", addThisDevice });
     renderSection();
     expect(reminderSwitch()).toBeChecked();
-    expect(screen.getByText(/Reminders are on for another device/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Reminders are on, but this device isn't getting them yet."),
+    ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Get them on this device too" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get them on this device" }));
 
     expect(addThisDevice).toHaveBeenCalledTimes(1);
     expect(onSubmit).not.toHaveBeenCalled();
@@ -181,10 +206,10 @@ describe("ReminderSettings actions", () => {
     setHook({ state: "on-elsewhere", addThisDevice });
     renderSection();
 
-    fireEvent.click(screen.getByRole("button", { name: "Get them on this device too" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get them on this device" }));
 
     expect(screen.getByText("Turning on reminders…")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Get them on this device too" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Get them on this device" })).toBeNull();
 
     finish("enabled");
     await waitFor(() => expect(screen.queryByText("Turning on reminders…")).toBeNull());

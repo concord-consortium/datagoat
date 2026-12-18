@@ -6,6 +6,7 @@ import type { ReminderSettings } from "../types/profile";
 const state = vi.hoisted(() => ({
   reminders: undefined as ReminderSettings | undefined,
   registeredHere: false,
+  availability: "available" as string,
   calls: [] as string[],
 }));
 
@@ -38,7 +39,7 @@ vi.mock("./pushDevice", () => ({
 }));
 
 vi.mock("./pushSupport", () => ({
-  pushAvailability: () => Promise.resolve("available"),
+  pushAvailability: () => Promise.resolve(state.availability),
 }));
 
 vi.mock("../utils/logError", () => ({ logError: vi.fn() }));
@@ -63,6 +64,7 @@ function fakeNotification(permission: NotificationPermission, answer = permissio
 beforeEach(() => {
   state.reminders = undefined;
   state.registeredHere = false;
+  state.availability = "available";
   state.calls = [];
   vi.clearAllMocks();
   fakeNotification("default", "granted");
@@ -269,5 +271,26 @@ describe("usePushReminders.disable and setTimes", () => {
     const { result } = renderHook(() => usePushReminders());
     act(() => result.current.setTimes(["09:00"]));
     expect(result.current.busy).toBe(false);
+  });
+});
+
+describe("usePushReminders on an iPhone or iPad browser tab", () => {
+  it("turning on saves the choice, with no permission prompt and no registration", async () => {
+    state.availability = "needs-home-screen";
+    // Safari tabs on iOS have no Notification API at all.
+    vi.stubGlobal("Notification", undefined);
+    const { result } = renderHook(() => usePushReminders());
+    await waitFor(() => expect(result.current.availability).toBe("needs-home-screen"));
+
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.enable();
+    });
+
+    expect(outcome).toBe("enabled");
+    expect(registerThisDevice).not.toHaveBeenCalled();
+    expect(updateProfile).toHaveBeenCalledWith({
+      reminders: { timeZone: ZONE, push: { enabled: true, times: ["18:00"] } },
+    });
   });
 });

@@ -5,6 +5,7 @@ import { DashboardHeaderSlide } from "../components/dashboard/DashboardHeaderSli
 import { SectionHeading } from "../components/layout/SectionHeading";
 import { HamburgerMenu } from "../components/layout/HamburgerMenu";
 import { VerificationBanner } from "../components/auth/VerificationBanner";
+import { ReminderDeviceBanner } from "../components/reminders/ReminderDeviceBanner";
 import { useAuth } from "../contexts/AuthContext";
 import { useCustomMetrics } from "../contexts/CustomMetricsContext";
 import { useOnboardingGate } from "../hooks/useOnboardingGate";
@@ -337,6 +338,9 @@ function AppShellInner() {
             the new uid - otherwise an account switch within the same
             SPA session would inherit the previous uid's dismissal. */}
         <VerificationBanner key={user?.uid ?? "anon"} />
+        {/* iPhone and iPad Home Screen app only: one tap to get reminders
+            on this device. Keyed by uid like the banner above. */}
+        <ReminderDeviceBanner key={`reminders-${user?.uid ?? "anon"}`} />
         {outlet}
         {/* Mounted inside <main> so the Dialog's absolute-positioned
             backdrop scopes to the content area below the AppHeader,

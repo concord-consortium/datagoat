@@ -17,6 +17,20 @@ vi.mock("./coachGoat", () => ({
   halt: mocks.halt,
   reduced: () => mocks.reduce,
 }));
+// The reduced-motion query, with listeners the test can fire. The driver binds
+// its listener when it loads, so this is put in before that (vi.hoisted runs
+// before the imports).
+const motion = vi.hoisted(() => {
+  const listeners: ((e: { matches: boolean }) => void)[] = [];
+  window.matchMedia = (query: string) =>
+    ({
+      matches: false,
+      media: query,
+      addEventListener: (_: string, l: (e: { matches: boolean }) => void) => listeners.push(l),
+      removeEventListener: () => {},
+    }) as unknown as MediaQueryList;
+  return { change: (matches: boolean) => listeners.forEach((l) => l({ matches })) };
+});
 vi.mock("./goatRig", () => ({
   GoatRig: { play: mocks.play, stop: mocks.stop, airborne: mocks.airborne, travel: mocks.travel },
 }));
@@ -216,6 +230,29 @@ describe("jumping", () => {
     const where = host.style.transform;
     vi.advanceTimersByTime(500);
     expect(host.style.transform).toBe(where);
+    mocks.drive.mockClear();
+    land();
+    expect(mocks.drive).not.toHaveBeenCalled();
+  });
+
+  it("drops to the perch at rest if reduced motion turns on in flight", () => {
+    const { host, svg } = mountGoat();
+    crouchTourGoat();
+    const land = mocks.play.mock.lastCall![1] as () => void;
+    flyTourGoat(450);
+    perch.x = 100;
+    vi.advanceTimersByTime(100);
+    // Turning it off does nothing.
+    motion.change(false);
+    expect(host.style.transform).not.toBe("");
+    expect(mocks.stop).not.toHaveBeenCalled();
+    motion.change(true);
+    expect(host.style.transform).toBe("");
+    expect(mocks.stop).toHaveBeenCalledWith(svg);
+    expect(mocks.halt).toHaveBeenCalledWith("tour-goat");
+    // The flight and the landing are stopped too.
+    vi.advanceTimersByTime(500);
+    expect(host.style.transform).toBe("");
     mocks.drive.mockClear();
     land();
     expect(mocks.drive).not.toHaveBeenCalled();

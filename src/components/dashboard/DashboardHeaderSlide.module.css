@@ -167,7 +167,7 @@
   gap: 12px;
 }
 
-/* .header-content-streak. The row is pinned from both ends rather than
+/* The row is pinned from both ends rather than
    centred: the message starts 12px into the slide, and the extra 4px lets the
    goat finish 20px from the device edge (the header pads 24px on the right). */
 .headerContentStreak {
@@ -224,8 +224,8 @@
   --goat-height: 39.771px;
   --goat-fill: var(--subtext);
   flex-shrink: 0;
-  width: 48px;
-  height: 39.771px;
+  width: var(--goat-width);
+  height: var(--goat-height);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -298,8 +298,6 @@
 .streakIcon.knocked {
   position: relative;
   z-index: 30;
-  --rise: -21px;
-  --drop: 52px;
   animation: iconFlyX 0.78s linear forwards;
 }
 
@@ -402,7 +400,8 @@
   }
   .streakGoat.goatOut,
   .streakGoat.goatIn,
-  .streakGoat.goatIn svg {
+  .streakGoat.goatIn svg,
+  .streakGoat.shoved {
     animation: none !important;
   }
   .streakGoat.goatOut {

@@ -1,8 +1,6 @@
-import { metricValuesByDate } from "../charts/chartSeries";
 import { getMetricChartConfig } from "../charts/metricChartConfig";
-import { gameMetricId, isRelatedMetric } from "../metrics/metricAccessor";
 import { addDaysISO, toISO } from "../utils/dates";
-import type { SummaryEntries, SummaryMetric } from "./weeklySummary";
+import { metricReadings, type SummaryEntries, type SummaryMetric } from "./weeklySummary";
 
 // In the order the rules are tried.
 export const RULE_KINDS = ["comeback", "pb", "timePb", "bigWin", "scoreboard", "streak"] as const;
@@ -25,14 +23,6 @@ function ruleWindowStart(today: string, lastChosen: string | null): string {
 interface Reading {
   date: string;
   value: number;
-}
-
-// A related metric's practice and game readings form one series.
-function readings(metric: SummaryMetric, entries: SummaryEntries): Reading[] {
-  const ids = isRelatedMetric(metric.id) ? [metric.id, gameMetricId(metric.id)] : [metric.id];
-  return ids.flatMap((metricId) =>
-    [...metricValuesByDate({ type: metric.type, metricId, ...entries })].map(([date, value]) => ({ date, value })),
-  );
 }
 
 function hasPersonalBest(series: Reading[], from: string, to: string, lowerIsBetter: boolean): boolean {
@@ -59,7 +49,7 @@ export function findRuleMessage({
 }): RuleMessage | null {
   const to = toISO(today);
   const from = ruleWindowStart(to, lastChosen);
-  const tracked = metrics.map((metric) => ({ metric, series: readings(metric, entries) }));
+  const tracked = metrics.map((metric) => ({ metric, series: metricReadings(metric, entries) }));
   const loggedDays = new Set(tracked.flatMap((m) => m.series.map((r) => r.date)));
   const inWindow = (r: Reading) => r.date >= from && r.date <= to;
   const seriesOf = (id: string) => tracked.find((m) => m.metric.id === id)?.series ?? [];

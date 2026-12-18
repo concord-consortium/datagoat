@@ -64,7 +64,7 @@ function remove(key: string): void {
 const choiceKey = (uid: string) => `datagoat:headerMessage:${uid}:choice`;
 const closedKey = (uid: string) => `datagoat:headerMessage:${uid}:summaryClosed`;
 
-export interface SavedChoice {
+interface SavedChoice {
   // The athlete's local calendar date (YYYY-MM-DD) the message was chosen on, not UTC.
   date: string;
   message: HeaderMessage;

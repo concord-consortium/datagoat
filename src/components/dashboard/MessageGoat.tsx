@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type AnimationEvent, type RefObject } from "react";
 import clsx from "clsx";
-import { AnimatedGoat } from "@/goat/AnimatedGoat";
+import { AnimatedGoat } from "../../goat/AnimatedGoat";
 import { halt } from "../../goat/coachGoat";
 import { idleInPlace, runCalm, runLively } from "../../goat/messageGoat";
 import { useCoachMark } from "../../onboarding/CoachMarkContext";

@@ -1,8 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { buildWeeklySummary, summaryWeekStart, type SummaryEntries, type SummaryMetric } from "./weeklySummary";
+import { buildWeeklySummary, type SummaryEntries, type SummaryMetric } from "./weeklySummary";
 import { DEFAULT_PROFILE_KEY } from "../data/profileVariants";
 import type { HealthEntry, PerformanceEntry } from "../types/data";
-import { toISO } from "../utils/dates";
 
 const TODAY = new Date(2026, 11, 16);
 
@@ -25,12 +24,16 @@ function summarize(metrics: SummaryMetric[], e: SummaryEntries, mainMetricId?: s
   return buildWeeklySummary({ metrics, entries: e, mainMetricId, profileKey: DEFAULT_PROFILE_KEY, today: TODAY });
 }
 
-describe("summaryWeekStart", () => {
-  it("is the Sunday that starts the week before the current one", () => {
-    expect(toISO(summaryWeekStart(new Date(2026, 11, 16)))).toBe("2026-12-06");
-    expect(toISO(summaryWeekStart(new Date(2026, 11, 13)))).toBe("2026-12-06");
-    expect(toISO(summaryWeekStart(new Date(2026, 11, 19)))).toBe("2026-12-06");
-    expect(toISO(summaryWeekStart(new Date(2026, 11, 20)))).toBe("2026-12-13");
+describe("the summarized week", () => {
+  it("starts on the Sunday of the week before the current one", () => {
+    const e = entries([health("2026-12-07", { sleepEfficiency: 90 }), health("2026-12-14", { sleepEfficiency: 80 })]);
+    const weekStart = (today: Date) =>
+      buildWeeklySummary({ metrics: [SLEEP], entries: e, mainMetricId: undefined, profileKey: DEFAULT_PROFILE_KEY, today })
+        ?.weekStart;
+    expect(weekStart(new Date(2026, 11, 16))).toBe("2026-12-06");
+    expect(weekStart(new Date(2026, 11, 13))).toBe("2026-12-06");
+    expect(weekStart(new Date(2026, 11, 19))).toBe("2026-12-06");
+    expect(weekStart(new Date(2026, 11, 20))).toBe("2026-12-13");
   });
 });
 

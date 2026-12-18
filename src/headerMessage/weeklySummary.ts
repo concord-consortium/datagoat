@@ -2,7 +2,7 @@ import { formatMetricValue, lookupGoalLine, metricValuesByDate } from "../charts
 import { getMetricChartConfig, isYesAnswer, meetsGoal } from "../charts/metricChartConfig";
 import { gameMetricId, isRelatedMetric } from "../metrics/metricAccessor";
 import type { CompetitionEntry, HealthEntry, PerformanceEntry } from "../types/data";
-import { toISO } from "../utils/dates";
+import { addDaysISO, toISO } from "../utils/dates";
 
 export interface SummaryMetric {
   id: string;
@@ -23,8 +23,8 @@ export interface WeeklySummary {
 }
 
 // The Sunday-to-Saturday week that ended most recently, in local time.
-export function summaryWeekStart(today: Date): Date {
-  return new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay() - 7);
+function summaryWeekStart(today: Date): string {
+  return toISO(new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay() - 7));
 }
 
 interface DateRange {
@@ -32,23 +32,24 @@ interface DateRange {
   to: string;
 }
 
-function weekRange(start: Date): DateRange {
-  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
-  return { from: toISO(start), to: toISO(end) };
+function weekRange(start: string): DateRange {
+  return { from: start, to: addDaysISO(start, 6) };
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-// A related metric's game readings count as readings of their own.
-function readings(metric: SummaryMetric, entries: SummaryEntries, range: DateRange): number[] {
+// A related metric's practice and game readings form one series.
+export function metricReadings(metric: SummaryMetric, entries: SummaryEntries): { date: string; value: number }[] {
   const ids = isRelatedMetric(metric.id) ? [metric.id, gameMetricId(metric.id)] : [metric.id];
-  const values: number[] = [];
-  for (const metricId of ids) {
-    for (const [date, value] of metricValuesByDate({ type: metric.type, metricId, ...entries })) {
-      if (date >= range.from && date <= range.to) values.push(value);
-    }
-  }
-  return values;
+  return ids.flatMap((metricId) =>
+    [...metricValuesByDate({ type: metric.type, metricId, ...entries })].map(([date, value]) => ({ date, value })),
+  );
+}
+
+function readings(metric: SummaryMetric, entries: SummaryEntries, range: DateRange): number[] {
+  return metricReadings(metric, entries)
+    .filter((r) => r.date >= range.from && r.date <= range.to)
+    .map((r) => r.value);
 }
 
 function formatAverage(metricId: string, values: number[]): string {
@@ -81,7 +82,7 @@ export function buildWeeklySummary({
 }): WeeklySummary | null {
   const start = summaryWeekStart(today);
   const week = weekRange(start);
-  const weekBefore = weekRange(new Date(start.getFullYear(), start.getMonth(), start.getDate() - 7));
+  const weekBefore = weekRange(addDaysISO(start, -7));
 
   const weekly = metrics.map((metric) => ({ metric, values: readings(metric, entries, week) }));
   const total = weekly.reduce((n, w) => n + w.values.length, 0);

@@ -6,10 +6,10 @@ import { drive, halt, knock, reduced, type SeqStep } from "./coachGoat";
 
 // Any two may open, a family may repeat with another variant; only the same
 // move twice running is ruled out.
-export const OPENER_POOL = ['pronk1', 'pronk2', 'pronk3',
+var OPENER_POOL = ['pronk1', 'pronk2', 'pronk3',
                             'rear1', 'rear2', 'rear3',
                             'flehmen1', 'flehmen2', 'flehmen3'];
-export const CALM_MOVES = ['scratch1', 'scratch2', 'scratch3', 'rub1', 'rub2', 'rub3', 'eat1', 'eat2', 'bleat'];
+var CALM_MOVES = ['scratch1', 'scratch2', 'scratch3', 'rub1', 'rub2', 'rub3', 'eat1', 'eat2', 'bleat'];
 var JUMPS = ['jump1', 'jump2', 'jump3', 'jump4', 'jump5', 'jump6'];
 var HEADBUTTS = ['headbutt1', 'headbutt2'];
 var BUCKS = ['buck1', 'buck2', 'buck3'];
@@ -26,9 +26,9 @@ var SHOVE_MS = 520;
 // goatShoved's final frame, if the host doesn't declare --shove-rest.
 var SHOVE_REST = '9.5%';
 
-export type Arc = 'mid' | 'roll' | 'boom';
+type Arc = 'mid' | 'roll' | 'boom';
 
-export interface RoutinePlan {
+interface RoutinePlan {
   opener: [string, string];
   jump: string;
   butted: boolean;
@@ -36,7 +36,7 @@ export interface RoutinePlan {
   arc: Arc;
 }
 
-export interface LivelyParts {
+interface LivelyParts {
   key: string;
   svg: SVGSVGElement;
   // The goat's mirrored host.
@@ -51,19 +51,19 @@ export interface LivelyParts {
   live: () => boolean;
 }
 
-function pick<T>(list: T[], random: () => number): T { return list[(random() * list.length) | 0]; }
+function pick<T>(list: T[]): T { return list[(Math.random() * list.length) | 0]; }
 
-export function planRoutine(random: () => number = Math.random): RoutinePlan {
-  var m1 = pick(OPENER_POOL, random), m2 = pick(OPENER_POOL, random);
-  while (m2 === m1) m2 = pick(OPENER_POOL, random);
-  var jump = pick(JUMPS, random);
-  var butted = random() < 0.5;
-  var strike = pick(butted ? HEADBUTTS : BUCKS, random);
-  return { opener: [m1, m2], jump: jump, butted: butted, strike: strike, arc: pick(ARCS, random) };
+function planRoutine(): RoutinePlan {
+  var m1 = pick(OPENER_POOL), m2 = pick(OPENER_POOL);
+  while (m2 === m1) m2 = pick(OPENER_POOL);
+  var jump = pick(JUMPS);
+  var butted = Math.random() < 0.5;
+  var strike = pick(butted ? HEADBUTTS : BUCKS);
+  return { opener: [m1, m2], jump: jump, butted: butted, strike: strike, arc: pick(ARCS) };
 }
 
 // A headbutt faces the icon; a buck turns away so the hind hooves strike.
-export function strikeSeq(plan: RoutinePlan): SeqStep[] {
+function strikeSeq(plan: RoutinePlan): SeqStep[] {
   return plan.butted
     ? [{ move: plan.jump }, { move: plan.strike }]
     : [{ move: plan.jump }, { flip: true }, { move: plan.strike }];
@@ -83,8 +83,9 @@ export function runCalm(svg: SVGSVGElement): () => void {
   if (reduced()) return stop;
   t = window.setTimeout(function () {
     t = 0;
+    if (reduced()) return;
     started = true;
-    GoatRig.play(pick(CALM_MOVES, Math.random), function () { if (!stopped) GoatRig.stop(svg); }, svg);
+    GoatRig.play(pick(CALM_MOVES), function () { if (!stopped) GoatRig.stop(svg); }, svg);
   }, CALM_DELAY);
   return stop;
 }
@@ -115,10 +116,11 @@ function resetParts(p: LivelyParts) {
   p.svg.style.animation = '';
 }
 
-export function runLively(parts: LivelyParts, plan: RoutinePlan = planRoutine()): () => void {
+export function runLively(parts: LivelyParts): () => void {
+  var plan = planRoutine();
   var key = parts.key, svg = parts.svg, host = parts.host, icon = parts.icon, classes = parts.classes;
   var stopped = false, timers: number[] = [], offs: (() => void)[] = [], cancelKnock: (() => void) | null = null;
-  function alive() { return !stopped && parts.live(); }
+  function alive() { return !stopped && !reduced() && parts.live(); }
   function later(ms: number, fn: () => void) {
     timers.push(window.setTimeout(function () { if (alive()) fn(); }, ms));
   }
@@ -172,7 +174,7 @@ export function runLively(parts: LivelyParts, plan: RoutinePlan = planRoutine())
         later(Math.max(0, BOOM_HIT - YES_LEAD), function () {
           halt(key);
           play(plan.butted ? 'yes2' : 'yes3', function () {
-            play(pick(FLEHMENS, Math.random), function () { idleInPlace(parts); });
+            play(pick(FLEHMENS), function () { idleInPlace(parts); });
           });
         });
       };

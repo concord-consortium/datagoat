@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// The message goat's routine, against a mocked engine and driver: the plan,
-// the calm and lively runs, the boom's shove and reaction, and the reset.
+// The message goat's routine, against a mocked engine and driver: the calm and
+// lively runs, the boom's shove and reaction, and the reset.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./goatRig", () => {
@@ -36,11 +36,21 @@ function finishMove() {
   const done = calls[calls.length - 1][1];
   if (done) done();
 }
-// A random() that returns the given values in turn.
-const script = (...vals: number[]) => {
+// Math.random returns these in turn. A lively run draws its plan up front:
+// opener 1, opener 2 (again while it repeats opener 1), jump, headbutt or buck,
+// strike, arc. A boom draws its flehmen later.
+function randoms(...vals: number[]) {
   let i = 0;
-  return () => vals[i++];
-};
+  vi.spyOn(Math, "random").mockImplementation(() => {
+    if (i >= vals.length) throw new Error("unscripted Math.random draw");
+    return vals[i++];
+  });
+}
+const ARC = { mid: 0, roll: 0.4, boom: 0.9 };
+// pronk1, rear2, jump3, headbutt1, then the arc.
+const headbutt = (arc: keyof typeof ARC = "mid") => [0, 0.45, 0.4, 0.2, 0, ARC[arc]];
+// pronk1, rear2, jump3, flip and buck1, then the arc.
+const buck = (arc: keyof typeof ARC = "mid") => [0, 0.45, 0.4, 0.7, 0, ARC[arc]];
 
 const classes = {
   knocked: "knocked",
@@ -72,11 +82,6 @@ function makeParts(live = () => true, key = "message-goat") {
   return { key, svg, host, icon, screen, accentLine, classes, live };
 }
 
-function plan(over: Partial<import("./messageGoat").RoutinePlan> = {}) {
-  return { opener: ["pronk1", "rear2"] as [string, string], jump: "jump3", butted: true,
-           strike: "headbutt1", arc: "mid" as const, ...over };
-}
-
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.resetModules();
@@ -97,50 +102,72 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("planRoutine", () => {
-  it("picks two openers, a jump, a strike and an arc", () => {
-    // draws: opener 1, opener 2, jump, butted?, strike, arc
-    const p = M.planRoutine(script(0, 0.5, 0.5, 0.2, 0.9, 0.99));
-    expect(p).toEqual({ opener: ["pronk1", "rear2"], jump: "jump4", butted: true, strike: "headbutt2", arc: "boom" });
-    const q = M.planRoutine(script(0.9, 0.1, 0, 0.7, 0.5, 0.4));
-    expect(q).toEqual({ opener: ["flehmen3", "pronk1"], jump: "jump1", butted: false, strike: "buck2", arc: "roll" });
+describe("the lively plan", () => {
+  function knockSeq() {
+    return vi.mocked(D.knock).mock.calls[0][1];
+  }
+
+  it("plays two openers, then a jump and a headbutt, or a jump, a flip and a buck, on a random arc", () => {
+    const first = makeParts();
+    randoms(0, 0.5, 0.5, 0.2, 0.9, 0.99);
+    M.runLively(first);
+    finishMove(); finishMove();
+    expect(played()).toEqual(["pronk1", "rear2"]);
+    expect(knockSeq()).toEqual([{ move: "jump4" }, { move: "headbutt2" }]);
+    expect(first.icon.classList.contains("fly-boom")).toBe(true);
+
+    vi.mocked(rig.play).mockClear();
+    vi.mocked(D.knock).mockClear();
+    const second = makeParts();
+    randoms(0.9, 0.1, 0, 0.7, 0.5, 0.4);
+    M.runLively(second);
+    finishMove(); finishMove();
+    expect(played()).toEqual(["flehmen3", "pronk1"]);
+    expect(knockSeq()).toEqual([{ move: "jump1" }, { flip: true }, { move: "buck2" }]);
+    expect(second.icon.classList.contains("fly-roll")).toBe(true);
   });
 
   it("never plays the same opener twice running", () => {
-    const p = M.planRoutine(script(0.2, 0.2, 0.25, 0.5, 0, 0, 0));
-    expect(p.opener).toEqual(["pronk2", "pronk3"]);
+    randoms(0.2, 0.2, 0.25, 0.5, 0, 0, 0);
+    M.runLively(makeParts());
+    finishMove();
+    expect(played()).toEqual(["pronk2", "pronk3"]);
   });
 
   it("draws only from the pools", () => {
-    for (let i = 0; i < 200; i++) {
-      const p = M.planRoutine();
-      expect(M.OPENER_POOL).toContain(p.opener[0]);
-      expect(M.OPENER_POOL).toContain(p.opener[1]);
-      expect(p.opener[0]).not.toBe(p.opener[1]);
-      expect(p.jump).toMatch(/^jump[1-6]$/);
-      expect(p.strike).toMatch(p.butted ? /^headbutt[12]$/ : /^buck[123]$/);
-      expect(["mid", "roll", "boom"]).toContain(p.arc);
+    const openers = ["pronk1", "pronk2", "pronk3", "rear1", "rear2", "rear3", "flehmen1", "flehmen2", "flehmen3"];
+    for (let i = 0; i < 100; i++) {
+      vi.mocked(rig.play).mockClear();
+      vi.mocked(D.knock).mockClear();
+      const parts = makeParts();
+      const stop = M.runLively(parts);
+      finishMove(); finishMove();
+      const [m1, m2] = played();
+      expect(openers).toContain(m1);
+      expect(openers).toContain(m2);
+      expect(m1).not.toBe(m2);
+      const seq = knockSeq();
+      expect(seq[0].move).toMatch(/^jump[1-6]$/);
+      if (seq.length === 2) expect(seq[1].move).toMatch(/^headbutt[12]$/);
+      else {
+        expect(seq[1]).toEqual({ flip: true });
+        expect(seq[2].move).toMatch(/^buck[123]$/);
+      }
+      expect(["fly-mid", "fly-roll", "fly-boom"].filter((c) => parts.icon.classList.contains(c))).toHaveLength(1);
+      stop();
     }
-  });
-});
-
-describe("strikeSeq", () => {
-  it("is a jump and a headbutt, or a jump, a flip and a buck", () => {
-    expect(M.strikeSeq(plan())).toEqual([{ move: "jump3" }, { move: "headbutt1" }]);
-    expect(M.strikeSeq(plan({ butted: false, strike: "buck2" })))
-      .toEqual([{ move: "jump3" }, { flip: true }, { move: "buck2" }]);
   });
 });
 
 describe("runCalm", () => {
   it("waits a beat, plays one calm move, then stands at rest", () => {
+    randoms(0.99);
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     M.runCalm(svg);
     vi.advanceTimersByTime(999);
     expect(rig.play).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
-    expect(played()).toHaveLength(1);
-    expect(M.CALM_MOVES).toContain(played()[0]);
+    expect(played()).toEqual(["bleat"]);
     expect(rig.stop).not.toHaveBeenCalled();
     finishMove();
     expect(rig.stop).toHaveBeenCalledWith(svg);
@@ -155,10 +182,11 @@ describe("runCalm", () => {
   });
 
   it("stops the move and stands at rest when stopped mid-move", () => {
+    randoms(0);
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     const stop = M.runCalm(svg);
     vi.advanceTimersByTime(1000);
-    expect(played()).toHaveLength(1);
+    expect(played()).toEqual(["scratch1"]);
     stop();
     expect(rig.stop).toHaveBeenCalledWith(svg);
     stop();
@@ -172,12 +200,22 @@ describe("runCalm", () => {
     vi.advanceTimersByTime(5000);
     expect(rig.play).not.toHaveBeenCalled();
   });
+
+  it("plays nothing if reduced motion turns on during the beat", () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    M.runCalm(svg);
+    vi.advanceTimersByTime(500);
+    vi.mocked(D.reduced).mockReturnValue(true);
+    vi.advanceTimersByTime(5000);
+    expect(rig.play).not.toHaveBeenCalled();
+  });
 });
 
 describe("runLively", () => {
   it("plays the openers in order, then knocks the icon with the strike", () => {
     const parts = makeParts();
-    M.runLively(parts, plan());
+    randoms(...headbutt());
+    M.runLively(parts);
     expect(played()).toEqual(["pronk1"]);
     finishMove();
     expect(played()).toEqual(["pronk1", "rear2"]);
@@ -193,7 +231,8 @@ describe("runLively", () => {
 
   it("measures the flight and marks the arc", () => {
     const parts = makeParts();
-    M.runLively(parts, plan());
+    randoms(...headbutt());
+    M.runLively(parts);
     finishMove(); finishMove();
     // icon right 274 - screen left 10 + icon width 24
     expect(parts.icon.style.getPropertyValue("--fly")).toBe("-288px");
@@ -202,7 +241,8 @@ describe("runLively", () => {
 
   it("drops a roll onto the accent line", () => {
     const parts = makeParts();
-    M.runLively(parts, plan({ arc: "roll" }));
+    randoms(...headbutt("roll"));
+    M.runLively(parts);
     finishMove(); finishMove();
     // line top 110 - icon bottom 64
     expect(parts.icon.style.getPropertyValue("--drop")).toBe("46px");
@@ -211,7 +251,8 @@ describe("runLively", () => {
 
   it("idles in place once the knock ends on a mid or roll arc", () => {
     const parts = makeParts();
-    M.runLively(parts, plan());
+    randoms(...headbutt());
+    M.runLively(parts);
     finishMove(); finishMove();
     vi.mocked(D.knock).mock.calls[0][3]();
     const o = vi.mocked(D.drive).mock.calls[0][0];
@@ -223,7 +264,8 @@ describe("runLively", () => {
 
   it("on a boom, shoves the goat at impact and reacts with a yes and a flehmen", () => {
     const parts = makeParts();
-    M.runLively(parts, plan({ arc: "boom" }));
+    randoms(...headbutt("boom"), 0.5);
+    M.runLively(parts);
     finishMove(); finishMove();
     vi.mocked(D.knock).mock.calls[0][3]();
     expect(D.drive).not.toHaveBeenCalled(); // the reaction owns him
@@ -243,14 +285,15 @@ describe("runLively", () => {
     expect(parts.host.classList.contains("shoved")).toBe(false);
     expect(parts.host.style.transform).toBe("translateX(9.5%) scaleX(-1)");
     finishMove();
-    expect(played()[played().length - 1]).toMatch(/^flehmen[123]$/);
+    expect(played()[played().length - 1]).toBe("flehmen2");
     finishMove();
     expect(vi.mocked(D.drive).mock.calls[0][0].noGait!()).toBe(true);
   });
 
   it("on a boom whose flight never starts, idles in place instead of freezing", () => {
     const parts = makeParts();
-    M.runLively(parts, plan({ arc: "boom" }));
+    randoms(...headbutt("boom"));
+    M.runLively(parts);
     finishMove(); finishMove();
     vi.mocked(D.knock).mock.calls[0][3]();
     vi.advanceTimersByTime(1050 * 0.62 - 1);
@@ -266,7 +309,8 @@ describe("runLively", () => {
 
   it("doesn't fall back to the idle once the boom's flight has started", () => {
     const parts = makeParts();
-    M.runLively(parts, plan({ arc: "boom" }));
+    randoms(...headbutt("boom"));
+    M.runLively(parts);
     finishMove(); finishMove();
     parts.icon.dispatchEvent(new Event("animationstart"));
     vi.mocked(D.knock).mock.calls[0][3]();
@@ -277,7 +321,8 @@ describe("runLively", () => {
 
   it("reacts with yes3 after a buck", () => {
     const parts = makeParts();
-    M.runLively(parts, plan({ arc: "boom", butted: false, strike: "buck1" }));
+    randoms(...buck("boom"));
+    M.runLively(parts);
     finishMove(); finishMove();
     parts.icon.dispatchEvent(new Event("animationstart"));
     vi.advanceTimersByTime(1050 * 0.62 - 180);
@@ -287,15 +332,42 @@ describe("runLively", () => {
   it("does nothing under reduced motion", () => {
     vi.mocked(D.reduced).mockReturnValue(true);
     const parts = makeParts();
-    M.runLively(parts, plan());
+    randoms(...headbutt());
+    M.runLively(parts);
     vi.advanceTimersByTime(5000);
     expect(rig.play).not.toHaveBeenCalled();
     expect(D.knock).not.toHaveBeenCalled();
   });
 
+  it("plays no further move once reduced motion turns on during the openers", () => {
+    randoms(...headbutt("boom"));
+    M.runLively(makeParts());
+    vi.mocked(D.reduced).mockReturnValue(true);
+    finishMove();
+    expect(played()).toEqual(["pronk1"]);
+    expect(D.knock).not.toHaveBeenCalled();
+  });
+
+  it("skips the boom's shove and reaction once reduced motion turns on mid-flight", () => {
+    const parts = makeParts();
+    randoms(...headbutt("boom"));
+    M.runLively(parts);
+    finishMove(); finishMove();
+    parts.icon.dispatchEvent(new Event("animationstart"));
+    vi.mocked(D.reduced).mockReturnValue(true);
+    vi.advanceTimersByTime(5000);
+    expect(played()).toEqual(["pronk1", "rear2"]);
+    expect(parts.host.classList.contains("shoved")).toBe(false);
+    expect(parts.host.style.transform).toBe("");
+    vi.mocked(D.knock).mock.calls[0][3]();
+    vi.advanceTimersByTime(5000);
+    expect(D.drive).not.toHaveBeenCalled();
+  });
+
   it("stops at once and undoes everything it changed", () => {
     const parts = makeParts();
-    const stop = M.runLively(parts, plan({ arc: "boom" }));
+    randoms(...headbutt("boom"));
+    const stop = M.runLively(parts);
     finishMove(); finishMove();
     parts.icon.classList.add("knocked", "soft");
     parts.icon.style.setProperty("--shove", "17px");
@@ -327,7 +399,8 @@ describe("runLively", () => {
 
   it("resets only once, however often it is stopped", () => {
     const parts = makeParts();
-    const stop = M.runLively(parts, plan());
+    randoms(...headbutt());
+    const stop = M.runLively(parts);
     finishMove(); finishMove();
     stop();
     parts.icon.classList.add("knocked");
@@ -340,9 +413,11 @@ describe("runLively", () => {
   it("stopping an older run after a newer one started still undoes the older one", () => {
     const older = makeParts(undefined, "older");
     const newer = makeParts(undefined, "newer");
-    const stopOlder = M.runLively(older, plan());
+    randoms(...headbutt());
+    const stopOlder = M.runLively(older);
     finishMove(); finishMove(); // the older one is knocking
-    M.runLively(newer, plan({ arc: "roll" }));
+    randoms(...headbutt("roll"));
+    M.runLively(newer);
     older.icon.classList.add("knocked");
     stopOlder();
     expect(older.icon.classList.contains("knocked")).toBe(false);
@@ -358,7 +433,8 @@ describe("runLively", () => {
 
   it("ignores a late move end after it stops", () => {
     const parts = makeParts();
-    const stop = M.runLively(parts, plan());
+    randoms(...headbutt());
+    const stop = M.runLively(parts);
     stop();
     finishMove();
     expect(played()).toEqual(["pronk1"]);
@@ -368,7 +444,8 @@ describe("runLively", () => {
   it("stops early when the slide is gone", () => {
     let on = true;
     const parts = makeParts(() => on);
-    M.runLively(parts, plan());
+    randoms(...headbutt());
+    M.runLively(parts);
     on = false;
     finishMove();
     expect(played()).toEqual(["pronk1"]);

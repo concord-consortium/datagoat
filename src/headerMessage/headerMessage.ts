@@ -18,6 +18,7 @@ export function chooseHeaderMessage({
 // memory for the life of the page; the choice is then made again next load.
 const memory = new Map<string, string>();
 
+// Memory holds a value only after a storage write failed, so it is newer than storage.
 function read(key: string): string | null {
   const fallback = memory.get(key);
   if (fallback !== undefined) return fallback;
@@ -42,7 +43,7 @@ function remove(key: string): void {
   try {
     localStorage.removeItem(key);
   } catch {
-    // Nothing stored to remove.
+    // Storage is unavailable; memory is already cleared.
   }
 }
 
@@ -50,7 +51,7 @@ const choiceKey = (uid: string) => `datagoat:headerMessage:${uid}:choice`;
 const closedKey = (uid: string) => `datagoat:headerMessage:${uid}:summaryClosed`;
 
 export interface SavedChoice {
-  // ISO date the message was chosen on.
+  // The athlete's local calendar date (YYYY-MM-DD) the message was chosen on, not UTC.
   date: string;
   message: HeaderMessage;
 }

@@ -296,6 +296,53 @@ describe("DashboardHeaderSlide", () => {
     });
   });
 
+  describe("weekly summary focus and rotation", () => {
+    it("resumes rotating once the card closes", async () => {
+      header.state = SUMMARY_STATE({ cardOpen: true });
+      const { container, rerender } = render(<DashboardHeaderSlide />);
+      const items = () => container.querySelectorAll(`[class*='headerSlideItem']`);
+      expect(items()[1].className).toMatch(/active/);
+      header.state = { ...header.state, cardOpen: false };
+      rerender(<DashboardHeaderSlide />);
+      await act(async () => {
+        vi.advanceTimersByTime(MOTIVATION_HOLD_MS + 10);
+      });
+      expect(items()[0].className).toMatch(/active/);
+    });
+
+    it("moves focus to the card's heading on open and back to the summary on close", () => {
+      header.state = SUMMARY_STATE({
+        openCard: vi.fn(() => {
+          header.state = { ...header.state, cardOpen: true };
+        }),
+        closeCard: vi.fn(() => {
+          header.state = { ...header.state, cardOpen: false };
+        }),
+      });
+      const { container, getByRole, rerender } = render(<DashboardHeaderSlide />);
+      const summaryButton = container.querySelector<HTMLButtonElement>("button[aria-controls]")!;
+
+      fireEvent.click(summaryButton);
+      rerender(<DashboardHeaderSlide />);
+      expect(document.activeElement).toBe(getByRole("heading", { name: "Your week in review" }));
+
+      fireEvent.click(getByRole("button", { name: "Close week in review" }));
+      rerender(<DashboardHeaderSlide />);
+      expect(document.activeElement).toBe(summaryButton);
+    });
+
+    it("makes the summary button focusable only while its slide is active", async () => {
+      header.state = SUMMARY_STATE();
+      const { container } = render(<DashboardHeaderSlide />);
+      const summaryButton = container.querySelector<HTMLButtonElement>("button[aria-controls]")!;
+      expect(summaryButton.tabIndex).toBe(-1);
+      await act(async () => {
+        vi.advanceTimersByTime(WORDMARK_HOLD_MS + 10);
+      });
+      expect(summaryButton.tabIndex).toBe(0);
+    });
+  });
+
   describe("logo", () => {
     it("is a plain image when the Dashboard has no coach card", () => {
       const { container } = render(<DashboardHeaderSlide />);

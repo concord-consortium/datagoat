@@ -59,6 +59,25 @@ describe("buildWeeklySummary", () => {
     });
   });
 
+  it("includes both end days of the week and of the week before, and nothing past them", () => {
+    const summary = summarize(
+      [SLEEP],
+      entries([
+        health("2026-11-28", { sleepEfficiency: 10 }),
+        health("2026-11-29", { sleepEfficiency: 80 }),
+        health("2026-12-05", { sleepEfficiency: 40 }),
+        health("2026-12-06", { sleepEfficiency: 60 }),
+        health("2026-12-12", { sleepEfficiency: 100 }),
+        health("2026-12-13", { sleepEfficiency: 10 }),
+      ]),
+      "sleepEfficiency",
+    );
+    expect(summary?.lines.slice(0, 2)).toEqual([
+      "Over the last week, your average Sleep Efficiency was 80%, compared to 60% the week before.",
+      "Over the last week, you logged 1 metric, 2 times.",
+    ]);
+  });
+
   it("is null when nothing was logged that week", () => {
     const summary = summarize(
       [SLEEP],

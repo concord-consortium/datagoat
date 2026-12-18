@@ -52,6 +52,9 @@ export function DashboardHeaderSlide() {
   const cardId = useId();
   const summaryButtonRef = useRef<HTMLButtonElement>(null);
   const [focusCard, setFocusCard] = useState(false);
+  // Everything keys off the card actually rendering, so the carousel never
+  // holds with no card on screen.
+  const cardShown = header.cardOpen && header.summary !== null && header.message?.kind === "summary";
 
   const advance = useCallback(() => {
     setSlide((prev) => {
@@ -77,10 +80,11 @@ export function DashboardHeaderSlide() {
     return () => window.clearTimeout(id);
   }, [exitingSlide]);
 
-  // Reduced-motion + overlay pause guard. Three reactive inputs:
+  // Reduced-motion, overlay and summary-card pause guard. Four reactive inputs:
   //   - mq.matches (prefers-reduced-motion at schedule time AND at OS toggle)
   //   - isAnyOverlayOpen (pause while any modal Dialog is open per
   //                       "Ambient-animation coordination")
+  //   - cardShown (hold on the summary slide while its card is open)
   //   - slide (the next-tick uses the CURRENT slide's hold value)
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -94,7 +98,7 @@ export function DashboardHeaderSlide() {
 
     const schedule = () => {
       clear();
-      if (mq.matches || isAnyOverlayOpen || header.cardOpen) return;
+      if (mq.matches || isAnyOverlayOpen || cardShown) return;
       const hold = HOLD_TIMES[slide];
       timerRef.current = window.setTimeout(advance, hold);
     };
@@ -112,12 +116,12 @@ export function DashboardHeaderSlide() {
       clear();
       mq.removeEventListener("change", onMqChange);
     };
-  }, [slide, isAnyOverlayOpen, header.cardOpen, advance]);
+  }, [slide, isAnyOverlayOpen, cardShown, advance]);
 
   // The open card belongs to the summary slide, so the tagline stays out.
   useEffect(() => {
-    if (header.cardOpen && slide !== 1) advance();
-  }, [header.cardOpen, slide, advance]);
+    if (cardShown && slide !== 1) advance();
+  }, [cardShown, slide, advance]);
 
   const openSummary = () => {
     setFocusCard(true);
@@ -196,7 +200,7 @@ export function DashboardHeaderSlide() {
               type="button"
               className={css.summaryButton}
               onClick={openSummary}
-              aria-expanded={header.cardOpen}
+              aria-expanded={cardShown}
               aria-controls={cardId}
               tabIndex={slide === 1 ? 0 : -1}
               data-skip-link-exclude
@@ -210,7 +214,7 @@ export function DashboardHeaderSlide() {
       </div>
       </div>
       <div className={css.accentLine} aria-hidden="true" />
-      {header.cardOpen && header.summary && header.message?.kind === "summary" && (
+      {cardShown && header.summary && header.message?.kind === "summary" && (
         <WeeklySummaryCard
           id={cardId}
           summary={header.summary}

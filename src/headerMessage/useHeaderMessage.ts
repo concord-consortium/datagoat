@@ -98,5 +98,14 @@ export function useHeaderMessage(): HeaderMessageState {
     setCardOpen(false);
   }, [uid, summary]);
 
-  return { message, summary, cardOpen, openCard, closeCard };
+  // The choice is frozen for the day, but the summary behind it can vanish
+  // when entries reload or that week's entries are deleted.
+  const summaryGone = message?.kind === "summary" && summary === null;
+  return {
+    message: summaryGone ? { kind: "welcome" } : message,
+    summary,
+    cardOpen: cardOpen && !summaryGone,
+    openCard,
+    closeCard,
+  };
 }

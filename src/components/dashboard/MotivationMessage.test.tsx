@@ -49,8 +49,9 @@ describe("MotivationMessage", () => {
   });
 
   it("shows the welcome while no message has been chosen", () => {
+    withProfile({ nickname: "", fullName: "Casey River" });
     const { container } = render(<MotivationMessage message={null} />);
-    expect(container.textContent).toContain("Time to log some data.");
+    expect(container.textContent).toBe("Welcome Casey!Time to log some data.");
   });
 
   it("shows the summary prompt with its ball", () => {

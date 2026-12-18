@@ -108,6 +108,24 @@ describe("useHeaderMessage", () => {
     expect(readChoice(UID)?.date).toBe("2026-12-16");
   });
 
+  it("replaces a saved summary for today when there is no summary now", () => {
+    saveChoice(UID, { date: "2026-12-16", message: { kind: "summary", ball: "tennis" } });
+    ctx.healthEntries = [];
+    const { result } = renderAt();
+    expect(result.current.message).toEqual({ kind: "welcome" });
+    expect(result.current.cardOpen).toBe(false);
+  });
+
+  it("falls back to the welcome when the summary disappears after the choice", () => {
+    const { result, rerender } = renderAt();
+    expect(result.current.message?.kind).toBe("summary");
+    ctx.healthEntries = [];
+    rerender();
+    expect(result.current.message).toEqual({ kind: "welcome" });
+    expect(result.current.summary).toBeNull();
+    expect(result.current.cardOpen).toBe(false);
+  });
+
   it("keeps the card closed once its week was closed, and opens it on request", () => {
     closeSummary(UID, "2026-12-06");
     const { result } = renderAt();
@@ -137,6 +155,13 @@ describe("useHeaderMessage", () => {
       const { result } = renderAt("/dashboard?headerMessage=summary");
       expect(result.current.message?.kind).toBe("summary");
       expect(result.current.cardOpen).toBe(true);
+    });
+
+    it("gives the welcome when forcing the summary with no summary data", () => {
+      ctx.healthEntries = [];
+      const { result } = renderAt("/dashboard?headerMessage=summary");
+      expect(result.current.message).toEqual({ kind: "welcome" });
+      expect(result.current.cardOpen).toBe(false);
     });
 
     it("resets the saved choice and closed week, then chooses as usual", () => {

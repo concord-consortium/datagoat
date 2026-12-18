@@ -386,6 +386,11 @@ export const TOUR_STEPS: Record<CoachScreen, TourStep[]> = {
       ringRect: { kind: "inset", px: 12 },
     },
     {
+      target: "log-day-note",
+      title: "Notes for the Day",
+      body: "Jot down anything about today that helps you understand your data later: how you felt, the weather, a great game or an injury. Pick an emoji to sum it up at a glance.",
+    },
+    {
       target: "log-section-header",
       title: "Grouped by Schedule",
       body: "Your metrics are grouped by how often you log them — daily metrics here, others in their own sections below. Tap a header to collapse or expand its group.",

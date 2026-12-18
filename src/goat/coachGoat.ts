@@ -29,6 +29,13 @@ export interface KnockTarget {
   soft: string;
 }
 
+// A target's position already in the goat's own frame, for a goat whose host
+// is mirrored: the caller reflects the target about the host's centre.
+export interface KnockBox {
+  left: number;
+  mid: number;
+}
+
 export interface DriveOptions {
   key: string;
   svg: SVGSVGElement | (() => SVGSVGElement | null);
@@ -287,6 +294,16 @@ export function exit(card: CardSubject, opts: { closing: string; knock?: KnockTa
   return true;
 }
 
+// Run a move list whose last move strikes `target`, then call done. The same
+// measured travel and contact timing a coach card's close uses.
+export function knock(svg: SVGSVGElement, seq: SeqStep[], target: KnockTarget, done: () => void,
+                      opts?: { box?: KnockBox }) {
+  watchReduced();
+  if (reduced() || !seq.length) { done(); return; }
+  svg.style.animation = 'none';
+  runCloser(svg, seq, done, target, opts && opts.box);
+}
+
 // Undo a close: the card's clipping, the goat's travel and the knocked label.
 function resetCloser(card: CardSubject) {
   card.setLeaping(false);
@@ -352,7 +369,8 @@ var HIT_BIAS = 0.25;
 // - A carrying move moves the goat only while its feet are off the floor
 //   (GoatRig.airborne), so it doesn't skate.
 // - The label takes the hit at the measured contact frame.
-function runCloser(svg: SVGSVGElement, seq: SeqStep[], done: () => void, knock?: KnockTarget) {
+// - `box`, when given, stands in for measuring the label's text.
+function runCloser(svg: SVGSVGElement, seq: SeqStep[], done: () => void, knock?: KnockTarget, box?: KnockBox) {
   var label = knock && knock.target;
   var strike: string | null = null, faces = 1, flipAtStrike = 1, k;
   for (k = 0; k < seq.length; k++) { // which way is it facing when it strikes?
@@ -366,7 +384,7 @@ function runCloser(svg: SVGSVGElement, seq: SeqStep[], done: () => void, knock?:
   var bias = tune.bias != null ? tune.bias : HIT_BIAS;
   var dx = 0, dy = 0;
   if (con) {
-    var gr = svg.getBoundingClientRect(), tb = textBox(label!);
+    var gr = svg.getBoundingClientRect(), tb = box || textBox(label!);
     if (flipAtStrike < 0) {
       // scaleX(-1) mirrors about the box centre, so a point `heel` across the box
       // lands at (1 - heel). The whole hoof lands on the first letter: it overlaps

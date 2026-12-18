@@ -263,6 +263,51 @@ describe("exit", () => {
   });
 });
 
+describe("knock", () => {
+  // A target with no text, so its own rect is its text box.
+  function makeTarget(left: number) {
+    const target = document.createElement("span");
+    document.body.appendChild(target);
+    const rect = vi.spyOn(target, "getBoundingClientRect").mockReturnValue(
+      { left, right: left + 24, top: 0, bottom: 20, width: 24, height: 20, x: left, y: 0, toJSON: () => ({}) } as DOMRect,
+    );
+    return { target, rect };
+  }
+
+  it("plays the moves, then calls done", () => {
+    const { svg } = makeCard();
+    const { target } = makeTarget(100);
+    const done = vi.fn();
+    D.knock(svg, D.parseSeq("jump1 headbutt1"), { target, knocked: "k", soft: "s" }, done);
+    expect(played()).toEqual(["jump1"]);
+    finishMove();
+    expect(played()).toEqual(["jump1", "headbutt1"]);
+    expect(done).not.toHaveBeenCalled();
+    finishMove();
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it("travels to a given box instead of measuring the target", () => {
+    const { svg } = makeCard();
+    const { target, rect } = makeTarget(100);
+    D.knock(svg, D.parseSeq("jump1 headbutt1"), { target, knocked: "k", soft: "s" }, () => {},
+            { box: { left: 40, mid: 10 } });
+    vi.advanceTimersByTime(700); // past the jump's landing
+    expect(svg.style.transform).toBe("translate(40px,10px)");
+    expect(rect).not.toHaveBeenCalled();
+  });
+
+  it("calls done at once under reduced motion, with no move", () => {
+    setReduce(true);
+    const { svg } = makeCard();
+    const { target } = makeTarget(100);
+    const done = vi.fn();
+    D.knock(svg, D.parseSeq("jump1 headbutt1"), { target, knocked: "k", soft: "s" }, done);
+    expect(done).toHaveBeenCalledOnce();
+    expect(played()).toEqual([]);
+  });
+});
+
 describe("abort", () => {
   it("stops a closing move and undoes the knock, the travel and the clipping", () => {
     const { card, svg, title, leaping } = makeCard();

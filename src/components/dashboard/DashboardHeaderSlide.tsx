@@ -150,14 +150,16 @@ export function DashboardHeaderSlide() {
   }
 
   return (
-    <div className={css.shell}>
+    <div className={css.shell} data-dashboard-header>
       <div className={css.screenHeader}>
-        <img
-          className={css.speedLines}
-          src={speedLines}
-          alt=""
-          aria-hidden="true"
-        />
+        <span className={css.speedLinesClip}>
+          <img
+            className={css.speedLines}
+            src={speedLines}
+            alt=""
+            aria-hidden="true"
+          />
+        </span>
         {registered ? (
           <CoachLogoButton imgClassName={css.brandLogoImg} />
         ) : (
@@ -205,15 +207,15 @@ export function DashboardHeaderSlide() {
               tabIndex={slide === 1 ? 0 : -1}
               data-skip-link-exclude
             >
-              <MotivationMessage message={header.message} />
+              <MotivationMessage message={header.message} active={slide === 1} holding={cardShown} />
             </button>
           ) : (
-            <MotivationMessage message={header.message} />
+            <MotivationMessage message={header.message} active={slide === 1} holding={cardShown} />
           )}
         </div>
       </div>
       </div>
-      <div className={css.accentLine} aria-hidden="true" />
+      <div className={css.accentLine} data-accent-line aria-hidden="true" />
       {cardShown && header.summary && header.message?.kind === "summary" && (
         <WeeklySummaryCard
           id={cardId}

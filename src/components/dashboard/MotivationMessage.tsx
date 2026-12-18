@@ -1,4 +1,4 @@
-import { Fragment, type ComponentType, type ReactNode, type SVGProps } from "react";
+import { Fragment, useRef, type ComponentType, type ReactNode, type SVGProps } from "react";
 import StreakIcon from "@/icons/motivation-streak.svg?react";
 import PbIcon from "@/icons/motivation-pb.svg?react";
 import ComebackIcon from "@/icons/motivation-comeback.svg?react";
@@ -10,6 +10,7 @@ import type { HeaderMessage } from "../../headerMessage/headerMessage";
 import type { RuleMessage } from "../../headerMessage/messageRules";
 import { useUser } from "../../contexts/UserContext";
 import { SportsBallIcon } from "./SportsBallIcon";
+import { MessageGoat } from "./MessageGoat";
 import css from "./DashboardHeaderSlide.module.css";
 
 const RULE_ICONS: Record<RuleMessage["kind"], ComponentType<SVGProps<SVGSVGElement>>> = {
@@ -24,6 +25,10 @@ const RULE_ICONS: Record<RuleMessage["kind"], ComponentType<SVGProps<SVGSVGEleme
 interface MotivationMessageProps {
   // Null until the day's message is chosen.
   message: HeaderMessage | null;
+  // Its slide is on screen.
+  active: boolean;
+  // The summary card is open over it.
+  holding: boolean;
 }
 
 // Nickname, else the first word of the full name, else a visible placeholder
@@ -34,7 +39,8 @@ function getMotivationName(nickname: string | undefined, fullName: string | unde
   return "(name)";
 }
 
-export function MotivationMessage({ message }: MotivationMessageProps) {
+export function MotivationMessage({ message, active, holding }: MotivationMessageProps) {
+  const iconRef = useRef<HTMLSpanElement>(null);
   const { loadState } = useUser();
   const profile = loadState.status === "loaded" ? loadState.profile : null;
   const name = getMotivationName(profile?.nickname, profile?.fullName);
@@ -46,31 +52,25 @@ export function MotivationMessage({ message }: MotivationMessageProps) {
   return (
     <span className={css.streakInner}>
       <span className={css.streakMsg}>{renderTemplate(template, name)}</span>
-      {shown.kind === "summary" ? (
-        <span className={css.streakIcon}>
-          <SportsBallIcon ball={shown.ball} />
-        </span>
-      ) : RuleIcon ? (
-        <span className={css.streakIcon}>
-          <RuleIcon />
-        </span>
-      ) : null}
+      <span ref={iconRef} className={css.streakIcon}>
+        {shown.kind === "summary" ? <SportsBallIcon ball={shown.ball} /> : RuleIcon ? <RuleIcon /> : null}
+      </span>
+      <MessageGoat
+        active={active}
+        holding={holding}
+        mood={shown.kind === "welcome" || shown.kind === "comeback" ? "calm" : "lively"}
+        iconRef={iconRef}
+      />
     </span>
   );
 }
 
-// The name is any Firestore string, so it is placed as a text node, never as
-// HTML; <br> is the only markup a template carries.
+// The name is any Firestore string, so it is placed as a text node, never as HTML.
 function renderTemplate(template: string, name: string): ReactNode {
-  return template.split("<br>").map((line, lineIdx, lines) => (
-    <Fragment key={lineIdx}>
-      {line.split("{name}").map((piece, pieceIdx, pieces) => (
-        <Fragment key={pieceIdx}>
-          {piece}
-          {pieceIdx < pieces.length - 1 ? name : null}
-        </Fragment>
-      ))}
-      {lineIdx < lines.length - 1 ? <br /> : null}
+  return template.split("{name}").map((piece, idx, pieces) => (
+    <Fragment key={idx}>
+      {piece}
+      {idx < pieces.length - 1 ? name : null}
     </Fragment>
   ));
 }

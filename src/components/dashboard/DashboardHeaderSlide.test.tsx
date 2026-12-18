@@ -62,6 +62,15 @@ vi.mock("../../contexts/UserContext", () => ({
   useUser: () => ({ loadState: ctx.loadState }),
 }));
 
+// The goat's own behavior is tested in MessageGoat.test.tsx; here only what the header tells it.
+const goatProps = vi.hoisted(() => ({ last: null as { active: boolean; holding: boolean } | null }));
+vi.mock("./MessageGoat", () => ({
+  MessageGoat: (props: { active: boolean; holding: boolean }) => {
+    goatProps.last = props;
+    return null;
+  },
+}));
+
 import type { HeaderMessageState } from "../../headerMessage/useHeaderMessage";
 
 const header = vi.hoisted(() => ({
@@ -257,7 +266,7 @@ describe("DashboardHeaderSlide", () => {
       header.state = SUMMARY_STATE();
       const { container } = render(<DashboardHeaderSlide />);
       const button = container.querySelector<HTMLButtonElement>("button[aria-controls]");
-      expect(button?.textContent).toContain("Your week in review is ready");
+      expect(button?.textContent).toContain("your week in review is ready");
       expect(button?.getAttribute("aria-expanded")).toBe("false");
       fireEvent.click(button!);
       expect(header.state.openCard).toHaveBeenCalledOnce();
@@ -280,6 +289,19 @@ describe("DashboardHeaderSlide", () => {
         vi.advanceTimersByTime(WORDMARK_HOLD_MS + MOTIVATION_HOLD_MS * 2);
       });
       expect(items()[1].className).toMatch(/active/);
+    });
+
+    it("tells the goat its slide is up, and to hold still while the card is open", async () => {
+      header.state = SUMMARY_STATE();
+      const { rerender } = render(<DashboardHeaderSlide />);
+      expect(goatProps.last).toMatchObject({ active: false, holding: false });
+      await act(async () => {
+        vi.advanceTimersByTime(WORDMARK_HOLD_MS + 10);
+      });
+      expect(goatProps.last).toMatchObject({ active: true, holding: false });
+      header.state = SUMMARY_STATE({ cardOpen: true });
+      rerender(<DashboardHeaderSlide />);
+      expect(goatProps.last).toMatchObject({ active: true, holding: true });
     });
 
     it("hides the card while it is closed", () => {

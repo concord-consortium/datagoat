@@ -43,8 +43,14 @@ vi.mock("@/icons/motivation-pb-clock.svg?react", iconMock("pb-clock"));
 vi.mock("@/icons/motivation-trophy.svg?react", iconMock("trophy"));
 vi.mock("@/icons/motivation-scoreboard.svg?react", iconMock("scoreboard"));
 
+vi.mock("./MessageGoat", async () => {
+  const { createElement } = await import("react");
+  return { MessageGoat: () => createElement("span", { "data-message-goat": "" }) };
+});
+
 import type { HeaderMessage } from "../../headerMessage/headerMessage";
 import { MotivationMessage } from "./MotivationMessage";
+import css from "./DashboardHeaderSlide.module.css";
 
 const withProfile = (patch: Partial<UserProfile>) => {
   ctx.loadState = {
@@ -54,37 +60,45 @@ const withProfile = (patch: Partial<UserProfile>) => {
 };
 
 describe("MotivationMessage", () => {
-  it("shows the welcome, with no icon, for the welcome message", () => {
+  it("shows the welcome, with an empty icon box, for the welcome message", () => {
     withProfile({ nickname: "", fullName: "Casey River" });
-    const { container } = render(<MotivationMessage message={{ kind: "welcome" }} />);
-    expect(container.textContent).toBe("Welcome Casey!Time to log some data.");
-    expect(container.querySelector("svg")).toBeNull();
+    const { container } = render(<MotivationMessage active={false} holding={false} message={{ kind: "welcome" }} />);
+    expect(container.textContent).toBe("Welcome Casey! Time to log some data.");
+    const icon = container.querySelector(`.${css.streakIcon}`);
+    expect(icon).not.toBeNull();
+    expect(icon?.querySelector("svg")).toBeNull();
+  });
+
+  it("puts the goat at the end of the row", () => {
+    const { container } = render(<MotivationMessage active={false} holding={false} message={{ kind: "pb" }} />);
+    const row = container.querySelector(`.${css.streakInner}`);
+    expect(row?.lastElementChild?.hasAttribute("data-message-goat")).toBe(true);
   });
 
   it("shows the welcome while no message has been chosen", () => {
     withProfile({ nickname: "", fullName: "Casey River" });
-    const { container } = render(<MotivationMessage message={null} />);
-    expect(container.textContent).toBe("Welcome Casey!Time to log some data.");
+    const { container } = render(<MotivationMessage active={false} holding={false} message={null} />);
+    expect(container.textContent).toBe("Welcome Casey! Time to log some data.");
   });
 
   it("shows the summary prompt with its ball", () => {
     withProfile({ nickname: "", fullName: "Casey River" });
-    const { container } = render(<MotivationMessage message={{ kind: "summary", ball: "basketball" }} />);
-    expect(container.textContent).toBe("Your week in review is ready,Casey. Tap to see it.");
+    const { container } = render(<MotivationMessage active={false} holding={false} message={{ kind: "summary", ball: "basketball" }} />);
+    expect(container.textContent).toBe("Casey, your week in review is ready.");
     expect(container.querySelector("svg")?.getAttribute("data-ball")).toBe("basketball");
   });
 
   it("uses the nickname, then the first name, then (name)", () => {
     withProfile({ nickname: "Slick", fullName: "Jordan Patel" });
-    expect(render(<MotivationMessage message={{ kind: "welcome" }} />).container.textContent).toContain("Slick");
+    expect(render(<MotivationMessage active={false} holding={false} message={{ kind: "welcome" }} />).container.textContent).toContain("Slick");
 
     withProfile({ nickname: "", fullName: "Jordan Patel" });
-    const first = render(<MotivationMessage message={{ kind: "welcome" }} />).container.textContent;
+    const first = render(<MotivationMessage active={false} holding={false} message={{ kind: "welcome" }} />).container.textContent;
     expect(first).toContain("Jordan");
     expect(first).not.toContain("Patel");
 
     withProfile({ nickname: "", fullName: "" });
-    expect(render(<MotivationMessage message={{ kind: "welcome" }} />).container.textContent).toContain("(name)");
+    expect(render(<MotivationMessage active={false} holding={false} message={{ kind: "welcome" }} />).container.textContent).toContain("(name)");
   });
 
   it("shows each data message with its icon", () => {
@@ -98,7 +112,7 @@ describe("MotivationMessage", () => {
       [{ kind: "streak", days: 4 }, "You’re on a 4-day streak. Keep going!", "streak"],
     ];
     for (const [message, text, icon] of cases) {
-      const { container, unmount } = render(<MotivationMessage message={message} />);
+      const { container, unmount } = render(<MotivationMessage active={false} holding={false} message={message} />);
       expect(container.textContent).toBe(text);
       expect(container.querySelector("svg")?.getAttribute("data-icon")).toBe(icon);
       unmount();

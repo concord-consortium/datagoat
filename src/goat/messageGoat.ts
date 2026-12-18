@@ -2,7 +2,7 @@
 // gets one quiet move; a lively one gets a routine: two warm-up moves, a jump,
 // and a strike that knocks the message's icon off the header.
 import { GoatRig } from "./goatRig";
-import { abort, drive, halt, knock, reduced, type SeqStep } from "./coachGoat";
+import { drive, halt, knock, reduced, type SeqStep } from "./coachGoat";
 
 // Any two may open, a family may repeat with another variant; only the same
 // move twice running is ruled out.
@@ -69,23 +69,22 @@ export function strikeSeq(plan: RoutinePlan): SeqStep[] {
     : [{ move: plan.jump }, { flip: true }, { move: plan.strike }];
 }
 
-// Every run bumps this; a callback from an older run finds it moved on and does nothing.
-var runs = 0;
-
+// A run's stop undoes what it changed on the elements it was given. Runs that
+// share elements must be stopped before the next one starts, or the older stop
+// resets the newer run's goat; an effect's cleanup does exactly that.
 export function runCalm(svg: SVGSVGElement): () => void {
-  var run = ++runs, t = 0, started = false;
+  var stopped = false, t = 0, started = false;
   function stop() {
+    if (stopped) return;
+    stopped = true;
     if (t) clearTimeout(t);
-    if (run !== runs) return;
-    runs++;
     if (started) GoatRig.stop(svg);
   }
   if (reduced()) return stop;
   t = window.setTimeout(function () {
     t = 0;
-    if (run !== runs) return;
     started = true;
-    GoatRig.play(pick(CALM_MOVES, Math.random), function () { if (run === runs) GoatRig.stop(svg); }, svg);
+    GoatRig.play(pick(CALM_MOVES, Math.random), function () { if (!stopped) GoatRig.stop(svg); }, svg);
   }, CALM_DELAY);
   return stop;
 }
@@ -118,19 +117,19 @@ function resetParts(p: LivelyParts) {
 
 export function runLively(parts: LivelyParts, plan: RoutinePlan = planRoutine()): () => void {
   var key = parts.key, svg = parts.svg, host = parts.host, icon = parts.icon, classes = parts.classes;
-  var run = ++runs, timers: number[] = [], offs: (() => void)[] = [], knocking = false;
-  function alive() { return run === runs && parts.live(); }
+  var stopped = false, timers: number[] = [], offs: (() => void)[] = [], cancelKnock: (() => void) | null = null;
+  function alive() { return !stopped && parts.live(); }
   function later(ms: number, fn: () => void) {
     timers.push(window.setTimeout(function () { if (alive()) fn(); }, ms));
   }
   function play(mv: string, fn: () => void) { GoatRig.play(mv, function () { if (alive()) fn(); }, svg); }
   function stop() {
+    if (stopped) return;
+    stopped = true;
     timers.forEach(clearTimeout); timers = [];
     offs.forEach(function (off) { off(); }); offs = [];
-    if (run !== runs) return;
-    runs++;
-    // abort() is what cancels a strike's pending frame and wait.
-    if (knocking) abort({ key: key, svg: function () { return svg; }, live: parts.live, setLeaping: function () {} });
+    // Also after the strike's done: its last frame can still be pending.
+    if (cancelKnock) { cancelKnock(); cancelKnock = null; }
     halt(key);
     GoatRig.stop(svg);
     resetParts(parts);
@@ -152,9 +151,11 @@ export function runLively(parts: LivelyParts, plan: RoutinePlan = planRoutine())
     var hr = host.getBoundingClientRect(), cx = hr.left + hr.width / 2;
     var box = { left: 2 * cx - ir.right, mid: ir.top + ir.height / 2 };
 
+    var flying = false;
     if (plan.arc === 'boom') {
       var onStart = function (e: Event) {
         if (e.target !== icon) return; // the icon's own flight, not its svg's spin
+        flying = true;
         icon.removeEventListener('animationstart', onStart);
         // He jumped, so where the icon comes back to is only known now.
         icon.style.setProperty('--boom-hit', Math.round(inkLeft(svg) - ir.right) + 'px');
@@ -179,11 +180,17 @@ export function runLively(parts: LivelyParts, plan: RoutinePlan = planRoutine())
       offs.push(function () { icon.removeEventListener('animationstart', onStart); });
     }
 
-    knocking = true;
-    knock(svg, strikeSeq(plan), { target: icon, knocked: classes.knocked, soft: classes.soft }, function () {
-      knocking = false;
-      if (!alive() || plan.arc === 'boom') return; // on a boom, the reaction owns him
-      idleInPlace(parts);
+    cancelKnock = knock(svg, strikeSeq(plan), { target: icon, knocked: classes.knocked, soft: classes.soft }, function () {
+      if (!alive()) return;
+      if (plan.arc !== 'boom') { idleInPlace(parts); return; }
+      // On a boom the reaction owns him, but only once the icon flies. If its
+      // flight never starts (no animation, reduced motion), he idles instead of
+      // standing frozen.
+      later(BOOM_HIT, function () {
+        if (flying) return;
+        icon.removeEventListener('animationstart', onStart);
+        idleInPlace(parts);
+      });
     }, { box: box });
   }
 

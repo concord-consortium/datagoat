@@ -18,7 +18,6 @@ vi.mock("./coachGoat", () => ({
   drive: vi.fn(() => true),
   halt: vi.fn(),
   knock: vi.fn(),
-  abort: vi.fn(),
   reduced: vi.fn(() => false),
 }));
 
@@ -28,6 +27,7 @@ type Driver = typeof import("./coachGoat");
 let M: Mod;
 let rig: Rig;
 let D: Driver;
+let cancelKnock: ReturnType<typeof vi.fn>;
 
 const played = () => vi.mocked(rig.play).mock.calls.map((c) => c[0]);
 // Ends the move that is playing now (calls its done callback).
@@ -53,7 +53,7 @@ function rect(left: number, top: number, width: number, height: number) {
   return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON() {} } as DOMRect;
 }
 
-function makeParts(live = () => true) {
+function makeParts(live = () => true, key = "message-goat") {
   const screen = document.createElement("div");
   screen.innerHTML =
     '<span class="icon"><svg></svg></span><span class="host"><svg class="goat"><path></path></svg></span>' +
@@ -69,7 +69,7 @@ function makeParts(live = () => true) {
   vi.spyOn(svg, "getBoundingClientRect").mockReturnValue(rect(286, 32, 48, 40));
   vi.spyOn(svg.querySelector("path")!, "getBoundingClientRect").mockReturnValue(rect(290, 34, 40, 36));
   vi.spyOn(accentLine, "getBoundingClientRect").mockReturnValue(rect(0, 110, 400, 2));
-  return { key: "message-goat", svg, host, icon, screen, accentLine, classes, live };
+  return { key, svg, host, icon, screen, accentLine, classes, live };
 }
 
 function plan(over: Partial<import("./messageGoat").RoutinePlan> = {}) {
@@ -85,8 +85,10 @@ beforeEach(async () => {
   D = await import("./coachGoat");
   vi.mocked(rig.play).mockClear();
   vi.mocked(rig.stop).mockClear();
-  for (const f of [D.drive, D.halt, D.knock, D.abort]) vi.mocked(f).mockClear();
+  for (const f of [D.drive, D.halt, D.knock]) vi.mocked(f).mockClear();
   vi.mocked(D.reduced).mockReturnValue(false);
+  cancelKnock = vi.fn();
+  vi.mocked(D.knock).mockReturnValue(cancelKnock as () => void);
 });
 
 afterEach(() => {
@@ -150,6 +152,17 @@ describe("runCalm", () => {
     stop();
     vi.advanceTimersByTime(5000);
     expect(rig.play).not.toHaveBeenCalled();
+  });
+
+  it("stops the move and stands at rest when stopped mid-move", () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const stop = M.runCalm(svg);
+    vi.advanceTimersByTime(1000);
+    expect(played()).toHaveLength(1);
+    stop();
+    expect(rig.stop).toHaveBeenCalledWith(svg);
+    stop();
+    expect(rig.stop).toHaveBeenCalledOnce();
   });
 
   it("does nothing under reduced motion", () => {
@@ -235,6 +248,33 @@ describe("runLively", () => {
     expect(vi.mocked(D.drive).mock.calls[0][0].noGait!()).toBe(true);
   });
 
+  it("on a boom whose flight never starts, idles in place instead of freezing", () => {
+    const parts = makeParts();
+    M.runLively(parts, plan({ arc: "boom" }));
+    finishMove(); finishMove();
+    vi.mocked(D.knock).mock.calls[0][3]();
+    vi.advanceTimersByTime(1050 * 0.62 - 1);
+    expect(D.drive).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(vi.mocked(D.drive).mock.calls[0][0].noGait!()).toBe(true);
+    // a flight that starts this late doesn't start the reaction on top of the idle
+    parts.icon.dispatchEvent(new Event("animationstart"));
+    vi.advanceTimersByTime(5000);
+    expect(played()).not.toContain("yes2");
+    expect(parts.host.classList.contains("shoved")).toBe(false);
+  });
+
+  it("doesn't fall back to the idle once the boom's flight has started", () => {
+    const parts = makeParts();
+    M.runLively(parts, plan({ arc: "boom" }));
+    finishMove(); finishMove();
+    parts.icon.dispatchEvent(new Event("animationstart"));
+    vi.mocked(D.knock).mock.calls[0][3]();
+    vi.advanceTimersByTime(1050 * 0.62);
+    expect(D.drive).not.toHaveBeenCalled();
+    expect(played()[played().length - 1]).toBe("yes2");
+  });
+
   it("reacts with yes3 after a buck", () => {
     const parts = makeParts();
     M.runLively(parts, plan({ arc: "boom", butted: false, strike: "buck1" }));
@@ -258,7 +298,9 @@ describe("runLively", () => {
     const stop = M.runLively(parts, plan({ arc: "boom" }));
     finishMove(); finishMove();
     parts.icon.classList.add("knocked", "soft");
+    parts.icon.style.setProperty("--shove", "17px");
     parts.svg.style.transform = "translate(3px,4px)";
+    parts.svg.style.animation = "none";
     parts.icon.dispatchEvent(new Event("animationstart"));
     vi.advanceTimersByTime(1050 * 0.62 + 100);
     expect(parts.host.classList.contains("shoved")).toBe(true);
@@ -267,12 +309,13 @@ describe("runLively", () => {
     expect(parts.icon.classList.contains("knocked")).toBe(false);
     expect(parts.icon.classList.contains("soft")).toBe(false);
     expect(parts.icon.classList.contains("fly-boom")).toBe(false);
-    for (const p of ["--fly", "--drop", "--boom-hit"]) expect(parts.icon.style.getPropertyValue(p)).toBe("");
+    for (const p of ["--fly", "--drop", "--boom-hit", "--shove"]) expect(parts.icon.style.getPropertyValue(p)).toBe("");
     expect(parts.host.classList.contains("shoved")).toBe(false);
     expect(parts.host.style.transform).toBe("");
     expect(parts.svg.style.transform).toBe("");
+    expect(parts.svg.style.animation).toBe("");
     expect(D.halt).toHaveBeenCalledWith("message-goat");
-    expect(D.abort).toHaveBeenCalled();
+    expect(cancelKnock).toHaveBeenCalledOnce();
     expect(rig.stop).toHaveBeenCalledWith(parts.svg);
     // nothing late fires
     vi.advanceTimersByTime(5000);
@@ -280,6 +323,37 @@ describe("runLively", () => {
     finishMove();
     expect(played().length).toBe(playsBefore);
     expect(D.drive).not.toHaveBeenCalled();
+  });
+
+  it("resets only once, however often it is stopped", () => {
+    const parts = makeParts();
+    const stop = M.runLively(parts, plan());
+    finishMove(); finishMove();
+    stop();
+    parts.icon.classList.add("knocked");
+    stop();
+    expect(parts.icon.classList.contains("knocked")).toBe(true);
+    expect(cancelKnock).toHaveBeenCalledOnce();
+    expect(rig.stop).toHaveBeenCalledOnce();
+  });
+
+  it("stopping an older run after a newer one started still undoes the older one", () => {
+    const older = makeParts(undefined, "older");
+    const newer = makeParts(undefined, "newer");
+    const stopOlder = M.runLively(older, plan());
+    finishMove(); finishMove(); // the older one is knocking
+    M.runLively(newer, plan({ arc: "roll" }));
+    older.icon.classList.add("knocked");
+    stopOlder();
+    expect(older.icon.classList.contains("knocked")).toBe(false);
+    expect(older.icon.classList.contains("fly-mid")).toBe(false);
+    expect(cancelKnock).toHaveBeenCalledOnce();
+    expect(D.halt).toHaveBeenCalledWith("older");
+    expect(vi.mocked(rig.stop).mock.calls.map((c) => c[0])).toEqual([older.svg]);
+    expect(vi.mocked(rig.stop).mock.calls[0][0]).toBe(older.svg);
+    // the newer run carries on
+    finishMove();
+    expect(played()).toEqual(["pronk1", "rear2", "pronk1", "rear2"]);
   });
 
   it("ignores a late move end after it stops", () => {

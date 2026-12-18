@@ -306,6 +306,41 @@ describe("knock", () => {
     expect(done).toHaveBeenCalledOnce();
     expect(played()).toEqual([]);
   });
+
+  it("returns a cancel that stops its own strike before the hit", () => {
+    const { svg } = makeCard();
+    const { target } = makeTarget(100);
+    const cancel = D.knock(svg, D.parseSeq("jump1 headbutt1"), { target, knocked: "k", soft: "s" }, () => {});
+    finishMove();
+    cancel();
+    vi.advanceTimersByTime(1000);
+    expect(target.classList.contains("k")).toBe(false);
+  });
+
+  it("keeps striking when a coach card's close is aborted", () => {
+    const { card } = makeCard("card");
+    const { svg } = makeCard("message");
+    const { target } = makeTarget(100);
+    D.exit(card, { closing: "jump1 headbutt1" }, () => {});
+    D.knock(svg, D.parseSeq("jump1 headbutt1"), { target, knocked: "k", soft: "s" }, () => {});
+    finishMove(); // the knock's jump ends; its headbutt starts
+    D.abort(card);
+    D.enter(card, { opening: "yes2" });
+    vi.advanceTimersByTime(410);
+    expect(target.classList.contains("k")).toBe(true);
+  });
+
+  it("leaves a coach card's close striking when a knock is cancelled", () => {
+    const { card, title } = makeCard("card");
+    const { svg } = makeCard("message");
+    const { target } = makeTarget(100);
+    D.exit(card, { closing: "jump1 headbutt1", knock: { target: title, knocked: "k", soft: "s" } }, () => {});
+    finishMove(); // the card's jump ends; its headbutt starts
+    const cancel = D.knock(svg, D.parseSeq("jump1 headbutt1"), { target, knocked: "k", soft: "s" }, () => {});
+    cancel();
+    vi.advanceTimersByTime(410);
+    expect(title.classList.contains("k")).toBe(true);
+  });
 });
 
 describe("abort", () => {
@@ -414,6 +449,28 @@ describe("reduced motion", () => {
     const { card, title } = makeCard();
     const done = vi.fn();
     D.exit(card, { closing: "jump1 headbutt1", knock: { target: title, knocked: "k", soft: "s" } }, done);
+    setReduce(true, true);
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it("stops a running knock when it turns on: undone, at rest, and done once", () => {
+    const { svg } = makeCard();
+    const target = document.createElement("span");
+    document.body.appendChild(target);
+    const done = vi.fn();
+    D.knock(svg, D.parseSeq("jump1 headbutt1"), { target, knocked: "k", soft: "s" }, done);
+    finishMove();
+    vi.advanceTimersByTime(410);
+    expect(target.classList.contains("k")).toBe(true);
+    const transform = svg.style.transform;
+    setReduce(true, true);
+    expect(done).toHaveBeenCalledOnce();
+    expect(rig.stop).toHaveBeenCalledWith(svg);
+    expect(target.classList.contains("k")).toBe(false);
+    expect(target.style.getPropertyValue("--shove")).toBe("");
+    vi.advanceTimersByTime(1000);
+    expect(svg.style.transform).toBe(transform); // no frame ran after the stop
+    setReduce(false, true);
     setReduce(true, true);
     expect(done).toHaveBeenCalledOnce();
   });

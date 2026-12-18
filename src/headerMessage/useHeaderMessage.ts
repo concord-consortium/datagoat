@@ -17,6 +17,10 @@ import {
   saveChoice,
   type HeaderMessage,
 } from "./headerMessage";
+import { findRuleMessage } from "./messageRules";
+
+const DEV_KINDS = ["summary", "welcome", "comeback", "pb", "timePb", "bigWin", "scoreboard", "streak", "reset"] as const;
+type DevOverride = (typeof DEV_KINDS)[number];
 
 export interface HeaderMessageState {
   message: HeaderMessage | null;
@@ -37,7 +41,7 @@ export function useHeaderMessage(): HeaderMessageState {
   const overlayVersion = useChartConfigSync();
 
   const raw = import.meta.env.DEV ? searchParams.get("headerMessage") : null;
-  const devOverride = raw === "summary" || raw === "welcome" || raw === "reset" ? raw : null;
+  const devOverride = (DEV_KINDS as readonly string[]).includes(raw ?? "") ? (raw as DevOverride) : null;
 
   const profile = loadState.status === "loaded" ? loadState.profile : null;
   const entries = useMemo(
@@ -52,16 +56,18 @@ export function useHeaderMessage(): HeaderMessageState {
     [health, performance, competition],
   );
 
+  const metrics = useMemo(() => allTracked.filter(metricRendersRow), [allTracked]);
+
   const summary = useMemo(() => {
     if (!profile || !entries) return null;
     return buildWeeklySummary({
-      metrics: allTracked.filter(metricRendersRow),
+      metrics,
       entries,
       mainMetricId: (profile.dashboardCharts?.main ?? profile.dashboardCharts?.health)?.metric,
       profileKey: `${capitalizeGender(profile.gender)}/${capitalizeAthleteType(profile.athleteType)}`,
       today: todayMidnight(),
     });
-  }, [profile, entries, allTracked, overlayVersion]);
+  }, [profile, entries, metrics, overlayVersion]);
 
   const [message, setMessage] = useState<HeaderMessage | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
@@ -70,18 +76,29 @@ export function useHeaderMessage(): HeaderMessageState {
   // welcome for the whole day.
   useEffect(() => {
     if (message !== null || !uid || !profile || !entries) return;
-    const hasSummary = summary !== null;
+    const today = toISO(todayMidnight());
+    if (devOverride === "reset") clearHeaderMessage(uid);
+    const saved = readChoice(uid);
+    const lastChosen = saved && saved.date !== today ? saved.date : null;
+    const rule = findRuleMessage({ metrics, entries, today: todayMidnight(), lastChosen });
+    const summaryWeekStart = summary?.weekStart ?? null;
+
     let next: HeaderMessage;
-    if (devOverride === "summary" || devOverride === "welcome") {
-      next = chooseHeaderMessage({ hasSummary: devOverride === "summary" && hasSummary });
+    if (devOverride && devOverride !== "reset") {
+      if (devOverride === "summary") {
+        next = summaryWeekStart
+          ? chooseHeaderMessage({ summaryWeekStart, lastChosen: null, rule: null })
+          : { kind: "welcome" };
+      } else if (devOverride === "streak") {
+        next = { kind: "streak", days: rule?.kind === "streak" ? rule.days : 3 };
+      } else {
+        next = { kind: devOverride };
+      }
     } else {
-      if (devOverride === "reset") clearHeaderMessage(uid);
-      const today = toISO(todayMidnight());
-      const saved = readChoice(uid);
       next =
-        saved?.date === today && (saved.message.kind !== "summary" || hasSummary)
+        saved?.date === today && (saved.message.kind !== "summary" || summary !== null)
           ? saved.message
-          : chooseHeaderMessage({ hasSummary });
+          : chooseHeaderMessage({ summaryWeekStart, lastChosen, rule });
       saveChoice(uid, { date: today, message: next });
     }
     setMessage(next);
@@ -90,7 +107,7 @@ export function useHeaderMessage(): HeaderMessageState {
         summary !== null &&
         (devOverride === "summary" || !isSummaryClosed(uid, summary.weekStart)),
     );
-  }, [message, uid, profile, entries, summary, devOverride]);
+  }, [message, uid, profile, entries, summary, metrics, devOverride]);
 
   const openCard = useCallback(() => setCardOpen(true), []);
   const closeCard = useCallback(() => {

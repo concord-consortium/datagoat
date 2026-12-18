@@ -101,6 +101,20 @@ describe("useHeaderMessage", () => {
     expect(result.current.message).toEqual({ kind: "summary", ball: "tennis" });
   });
 
+  it("chooses a data message once the summary has had its first day", () => {
+    // Saved yesterday, after the summary week ended, so the summary is not new.
+    saveChoice(UID, { date: "2026-12-15", message: { kind: "summary", ball: "tennis" } });
+    ctx.healthEntries = [
+      IN_WEEK,
+      ...["2026-12-13", "2026-12-14", "2026-12-15"].map(
+        (date) => ({ version: 1, date, availability: {}, sleepEfficiency: 80 }) as HealthEntry,
+      ),
+    ];
+    const { result } = renderAt();
+    expect(result.current.message).toEqual({ kind: "streak", days: 3 });
+    expect(result.current.cardOpen).toBe(false);
+  });
+
   it("chooses again when the saved choice is from an earlier day", () => {
     saveChoice(UID, { date: "2026-12-15", message: { kind: "welcome" } });
     const { result } = renderAt();
@@ -162,6 +176,17 @@ describe("useHeaderMessage", () => {
       const { result } = renderAt("/dashboard?headerMessage=summary");
       expect(result.current.message).toEqual({ kind: "welcome" });
       expect(result.current.cardOpen).toBe(false);
+    });
+
+    it("forces a data message without saving it", () => {
+      const { result } = renderAt("/dashboard?headerMessage=bigWin");
+      expect(result.current.message).toEqual({ kind: "bigWin" });
+      expect(readChoice(UID)).toBeNull();
+    });
+
+    it("forces a streak with a count", () => {
+      const { result } = renderAt("/dashboard?headerMessage=streak");
+      expect(result.current.message).toEqual({ kind: "streak", days: 3 });
     });
 
     it("resets the saved choice and closed week, then chooses as usual", () => {

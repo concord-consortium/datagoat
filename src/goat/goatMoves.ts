@@ -23,12 +23,23 @@ export var GOAT_MOVES = buildMoves();
     });
     return o;
   }
+  // `phase` is worked out on first read too: gaitEntry samples the whole gait.
+  function lazyPhase(o: GoatMove, gait: GoatMove): GoatMove {
+    Object.defineProperty(o, 'phase', {
+      configurable: true, enumerable: true,
+      get: function () {
+        var p = gaitEntry(gait);
+        Object.defineProperty(this, 'phase', { value:p, writable:true, configurable:true, enumerable:true });
+        return p;
+      }
+    });
+    return o;
+  }
   GOAT_MOVES[n + 'In']  = lazyKeys({ group:g, v:'In ' + v,  label:'In ' + v, // intro + 3 cycles + outro
                             dur:mv.dur * (inSlots(mv) + 4), gait:n },
                             function () { return gaitDemo(mv); });
-  GOAT_MOVES[n + 'Out'] = lazyKeys({ group:g, v:'Out ' + v, label:'Out ' + v, dur:mv.dur, gait:n, outro:1,
-                            phase:gaitEntry(mv) },
-                            function () { return gaitOut(mv); });
+  GOAT_MOVES[n + 'Out'] = lazyPhase(lazyKeys({ group:g, v:'Out ' + v, label:'Out ' + v, dur:mv.dur, gait:n, outro:1 },
+                            function () { return gaitOut(mv); }), mv);
 });
 ['walk1','walk2','walk3','trot1','trot2','trot3'].forEach(function (n) {
   var mv = GOAT_MOVES[n], g = mv.group, v = mv.v;

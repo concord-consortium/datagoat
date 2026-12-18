@@ -72,6 +72,31 @@ describe("GoatRig frame loop", () => {
     expect(frames).toHaveLength(0);
   });
 
+  it("starts the clock after a lazy clip's keys are built", () => {
+    // A clip whose keys take 300ms to build.
+    const jump = GoatRig.moves.jump1;
+    const slow = { dur: jump.dur } as typeof jump;
+    Object.defineProperty(slow, "keys", {
+      configurable: true,
+      get: () => {
+        vi.mocked(performance.now).mockReturnValue(1300);
+        return jump.keys;
+      },
+    });
+    GoatRig.moves.slowJump = slow;
+    try {
+      const svg = mountGoat();
+      GoatRig.play("slowJump", undefined, svg);
+      runFrame(1300 + jump.dur * 0.3);
+      // The pose 30% into the move, counted from when the keys were ready.
+      const expected = mountGoat();
+      GoatRig.applyPose(expected, GoatRig.sample(jump, 0.3, GoatRig.rest()));
+      expect(rootTransform(svg)).toBe(rootTransform(expected));
+    } finally {
+      delete GoatRig.moves.slowJump;
+    }
+  });
+
   it("forgets an unmounted goat: no more frames, no done", () => {
     const svg = mountGoat();
     const done = vi.fn();

@@ -86,8 +86,13 @@ interface Mounted {
   // svg omitted = every mounted goat.
   function play(name: string, done?: (() => void) | null, svg?: SVGSVGElement) {
     if (!GOAT_MOVES[name]) return;
+    var g = svg ? entry(svg) : null;
+    if (svg && !g) return;
+    // Build a lazy clip's keys before the clock starts, so the clip plays
+    // from its first frame.
+    void GOAT_MOVES[name].keys;
     var t0 = performance.now();
-    if (svg) { var g = entry(svg); if (!g) return; g.clock = { name:name, t0:t0, done:done }; }
+    if (g) g.clock = { name:name, t0:t0, done:done };
     else { for (var i = 0; i < mounted.length; i++) mounted[i].clock = { name:name, t0:t0, done: i ? null : done }; }
     if (!raf) raf = requestAnimationFrame(frame);
   }

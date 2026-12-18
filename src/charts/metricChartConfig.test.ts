@@ -513,3 +513,9 @@ describe("chart kind and scale kind", () => {
     setMetricOverrides({});
   });
 });
+
+describe("competition Times", () => {
+  it("is lower-is-better", () => {
+    expect(getMetricChartConfig("times").lowerIsBetter).toBe(true);
+  });
+});

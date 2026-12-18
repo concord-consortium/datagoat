@@ -239,12 +239,14 @@ function competitionConfig(
   unit?: string,
   timePrecision?: "h" | "m" | "s",
   secondsDecimals: number = 0,
+  lowerIsBetter?: boolean,
 ): MetricChartConfig {
   const layout = timePrecision ? resolveTimeLayout({ unit, timePrecision }) : null;
   return {
     chartType: "bar",
     yTopRaw,
     yBottomRaw,
+    lowerIsBetter,
     // No goalRaw — competition goals haven't been content-defined.
     formatValue: layout ? timeFormatValue(layout, secondsDecimals) : fmtRaw,
     unit: layout ? undefined : unit,
@@ -334,7 +336,7 @@ const CONFIG: Record<string, MetricChartConfig> = {
   yards: competitionConfig(0, 200),
   tackles: competitionConfig(0, 10),
   scores: competitionConfig(0, 100),
-  times: competitionConfig(0, 60, "min", "s", 2),
+  times: competitionConfig(0, 60, "min", "s", 2, true),
   // Performance — from sheet (time metrics pass lowerIsBetter)
   oneMileRun: performanceConfig(4, 15, "min", true, "s", 2),         // from sheet
   tenMeterSprint: performanceConfig(1, 3, "sec", true, "s", 2),      // from sheet

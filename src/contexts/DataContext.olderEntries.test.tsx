@@ -65,13 +65,16 @@ describe("useOlderEntries", () => {
       { version: 1, date: isoAtDaysAgo(10), leanMass: 150, availability: {} },
     ];
     const { result } = renderHook(() => useOlderEntries([{ id: "leanMass", type: "health" }]));
+    expect(result.current.loaded).toBe(false);
     await waitFor(() => expect(result.current.healthEntries).toHaveLength(1));
     expect(result.current.healthEntries[0].date).toBe(isoAtDaysAgo(800));
+    expect(result.current.loaded).toBe(true);
   });
 
   it("reads nothing when no metric needs older entries", () => {
     const { result } = renderHook(() => useOlderEntries([]));
     expect(fs.queries).toEqual([]);
     expect(result.current.healthEntries).toEqual([]);
+    expect(result.current.loaded).toBe(true);
   });
 });

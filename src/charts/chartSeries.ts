@@ -276,7 +276,7 @@ export function readHealthMetric(
   }
 }
 
-function metricValuesByDate({
+export function metricValuesByDate({
   type,
   metricId,
   healthEntries,

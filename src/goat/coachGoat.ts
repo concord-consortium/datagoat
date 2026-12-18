@@ -29,6 +29,13 @@ export interface KnockTarget {
   soft: string;
 }
 
+// A target's position already in the goat's own frame, for a goat whose host
+// is mirrored: the caller reflects the target about the host's centre.
+export interface KnockBox {
+  left: number;
+  mid: number;
+}
+
 export interface DriveOptions {
   key: string;
   svg: SVGSVGElement | (() => SVGSVGElement | null);
@@ -86,7 +93,7 @@ function ownedBy(move: string) { return ownsCache[move] || (ownsCache[move] = Go
 
 var subs: Record<string, Sub> = {}; // key -> subject + its timers
 
-var REDUCED_QUERY = '(prefers-reduced-motion: reduce)';
+export var REDUCED_QUERY = '(prefers-reduced-motion: reduce)';
 export function reduced() { return !!window.matchMedia && window.matchMedia(REDUCED_QUERY).matches; }
 function pick(list: string[], not: string | null | undefined): string | null {
   if (!list.length) return null;
@@ -262,8 +269,11 @@ export function randomCloser() {
 
 // Cards whose closing move is running: key -> the card and its done callback.
 var closers: Record<string, { card: CardSubject; done: () => void; svg: SVGSVGElement }> = {};
-// The label each card's closer knocks, so resetCloser can undo the knock.
-var knocks: Record<string, KnockTarget | undefined> = {};
+// Each card's last close: the label it knocks, so resetCloser can undo the knock,
+// and its cancel. Kept after done, since the strike's last frame can still be pending.
+var closes: Record<string, { knock?: KnockTarget; cancel: () => void }> = {};
+// Strikes started by knock() that are still running, for stopAll.
+var knocking = new Set<() => void>();
 
 // Play the card's closing move, then call done. "random" picks randomCloser().
 // Returns false (and doesn't call done) when there is no move to play.
@@ -280,26 +290,49 @@ export function exit(card: CardSubject, opts: { closing: string; knock?: KnockTa
   // beats the inline one the closer sets, so it has to go.
   svg.style.animation = 'none';
   card.setLeaping(true); // it leaves the badge, past the card's clipped edge
-  knocks[card.key] = opts.knock;
   var key = card.key;
   closers[key] = { card: card, done: done, svg: svg };
-  runCloser(svg, seq, function () { delete closers[key]; done(); }, opts.knock);
+  closes[key] = { knock: opts.knock,
+                  cancel: runCloser(svg, seq, function () { delete closers[key]; done(); }, opts.knock) };
   return true;
+}
+
+// Run a move list whose last move strikes `target`, then call done. The same
+// measured travel and contact timing a coach card's close uses. Returns a cancel
+// that stops the strike's pending wait and frame; the caller undoes the knock.
+// If motion becomes reduced mid-strike, the knock is undone and done fires, as a
+// closing card's does, so the caller moves on to its rest pose.
+export function knock(svg: SVGSVGElement, seq: SeqStep[], target: KnockTarget, done: () => void,
+                      opts?: { box?: KnockBox }): () => void {
+  watchReduced();
+  if (reduced() || !seq.length) { done(); return function () {}; }
+  svg.style.animation = 'none';
+  var over = false;
+  function finish() { over = true; knocking.delete(stopNow); }
+  function stopNow() {
+    finish();
+    cancel();
+    GoatRig.stop(svg); // so the move's done never fires
+    unknock(target);
+    done();
+  }
+  var cancel = runCloser(svg, seq, function () { finish(); done(); }, target, opts && opts.box);
+  if (!over) knocking.add(stopNow);
+  return function () { finish(); cancel(); };
+}
+
+function unknock(kn: KnockTarget) {
+  kn.target.classList.remove(kn.knocked, kn.soft);
+  kn.target.style.removeProperty('--shove');
 }
 
 // Undo a close: the card's clipping, the goat's travel and the knocked label.
 function resetCloser(card: CardSubject) {
   card.setLeaping(false);
   var svg = card.svg(); if (svg) svg.style.transform = '';
-  var kn = knocks[card.key];
-  if (kn) { kn.target.classList.remove(kn.knocked, kn.soft); kn.target.style.removeProperty('--shove'); }
-  if (hitTimer) { clearTimeout(hitTimer); hitTimer = 0; }
-  if (hitRaf) { cancelAnimationFrame(hitRaf); hitRaf = 0; }
+  var c = closes[card.key];
+  if (c) { delete closes[card.key]; if (c.knock) unknock(c.knock); c.cancel(); }
 }
-// The closing move's pending wait (a timer) and its pending frame. They are
-// kept apart because timer ids and frame ids can be the same number: each must
-// be cancelled only with its own function.
-var hitTimer = 0, hitRaf = 0;
 
 // Where a label's letters are. A block label's box starts at the card's content
 // edge, left of the floated goat, while its words start after the goat.
@@ -352,7 +385,12 @@ var HIT_BIAS = 0.25;
 // - A carrying move moves the goat only while its feet are off the floor
 //   (GoatRig.airborne), so it doesn't skate.
 // - The label takes the hit at the measured contact frame.
-function runCloser(svg: SVGSVGElement, seq: SeqStep[], done: () => void, knock?: KnockTarget) {
+// - `box`, when given, stands in for measuring the label's text.
+// Returns a cancel for this run's pending wait and frame. They are kept apart
+// because timer ids and frame ids can be the same number: each must be
+// cancelled only with its own function.
+function runCloser(svg: SVGSVGElement, seq: SeqStep[], done: () => void, knock?: KnockTarget, box?: KnockBox) {
+  var hitTimer = 0, hitRaf = 0;
   var label = knock && knock.target;
   var strike: string | null = null, faces = 1, flipAtStrike = 1, k;
   for (k = 0; k < seq.length; k++) { // which way is it facing when it strikes?
@@ -366,7 +404,7 @@ function runCloser(svg: SVGSVGElement, seq: SeqStep[], done: () => void, knock?:
   var bias = tune.bias != null ? tune.bias : HIT_BIAS;
   var dx = 0, dy = 0;
   if (con) {
-    var gr = svg.getBoundingClientRect(), tb = textBox(label!);
+    var gr = svg.getBoundingClientRect(), tb = box || textBox(label!);
     if (flipAtStrike < 0) {
       // scaleX(-1) mirrors about the box centre, so a point `heel` across the box
       // lands at (1 - heel). The whole hoof lands on the first letter: it overlaps
@@ -425,6 +463,10 @@ function runCloser(svg: SVGSVGElement, seq: SeqStep[], done: () => void, knock?:
       if (t < dur) hitRaf = requestAnimationFrame(step);
     })(t0);
   })(0);
+  return function cancel() {
+    if (hitTimer) { clearTimeout(hitTimer); hitTimer = 0; }
+    if (hitRaf) { cancelAnimationFrame(hitRaf); hitRaf = 0; }
+  };
 }
 
 function ease(u: number) { return u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; }
@@ -439,7 +481,7 @@ export function abort(card: CardSubject) {
 }
 
 // When motion becomes reduced, every goat stops at its rest pose at once, and a
-// card that is closing finishes its close.
+// card that is closing, or a strike that is running, finishes.
 var watching = false;
 function watchReduced() {
   if (watching || !window.matchMedia) return;
@@ -454,6 +496,7 @@ function stopAll() {
     abort(c.card);
     c.done();
   });
+  knocking.forEach(function (stopNow) { stopNow(); });
   Object.keys(subs).forEach(function (k) {
     var svg = svgOf(subs[k]);
     halt(k);

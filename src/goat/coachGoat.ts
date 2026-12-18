@@ -93,7 +93,7 @@ function ownedBy(move: string) { return ownsCache[move] || (ownsCache[move] = Go
 
 var subs: Record<string, Sub> = {}; // key -> subject + its timers
 
-var REDUCED_QUERY = '(prefers-reduced-motion: reduce)';
+export var REDUCED_QUERY = '(prefers-reduced-motion: reduce)';
 export function reduced() { return !!window.matchMedia && window.matchMedia(REDUCED_QUERY).matches; }
 function pick(list: string[], not: string | null | undefined): string | null {
   if (!list.length) return null;

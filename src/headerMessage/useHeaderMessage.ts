@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useUser } from "../contexts/UserContext";
-import { useData } from "../contexts/DataContext";
+import { useData, useOlderEntries } from "../contexts/DataContext";
 import { useCustomMetrics } from "../contexts/CustomMetricsContext";
 import { useMetricOverrides } from "../contexts/MetricOverridesContext";
 import { metricRendersRow, useTrackedMetrics } from "../components/logs/useTrackedMetrics";
+import { gameMetricId, isRelatedMetric } from "../metrics/metricAccessor";
 import { capitalizeAthleteType, capitalizeGender } from "../charts/chartSeries";
 import { useChartConfigSync } from "../charts/metricChartConfig";
-import { toISO, todayMidnight } from "../utils/dates";
+import { addDaysISO, toISO, todayMidnight } from "../utils/dates";
 import { buildWeeklySummary, type WeeklySummary } from "./weeklySummary";
 import {
   chooseHeaderMessage,
@@ -19,7 +20,7 @@ import {
   saveChoice,
   type HeaderMessage,
 } from "./headerMessage";
-import { findRuleMessage, RULE_KINDS } from "./messageRules";
+import { findRuleMessage, personalBestKind, RULE_KINDS } from "./messageRules";
 
 const DEV_KINDS = ["summary", "welcome", ...RULE_KINDS, "reset"] as const;
 type DevOverride = (typeof DEV_KINDS)[number];
@@ -30,6 +31,27 @@ export interface HeaderMessageState {
   cardOpen: boolean;
   openCard: () => void;
   closeCard: () => void;
+}
+
+// The local calendar day, kept current across midnight and an overnight resume.
+function useToday(): string {
+  const [today, setToday] = useState(() => toISO(todayMidnight()));
+  useEffect(() => {
+    const check = () => setToday(toISO(todayMidnight()));
+    const midnight = todayMidnight();
+    midnight.setDate(midnight.getDate() + 1);
+    // Timers are throttled in a background tab, so a return to the page checks too.
+    const timer = window.setTimeout(check, midnight.getTime() - Date.now() + 1000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [today]);
+  return today;
 }
 
 export function useHeaderMessage(): HeaderMessageState {
@@ -69,6 +91,24 @@ export function useHeaderMessage(): HeaderMessageState {
   );
 
   const metrics = useMemo(() => allTracked.filter(metricRendersRow), [allTracked]);
+  const today = useToday();
+
+  // A personal best has to beat every reading, not only the live listeners' last year.
+  const older = useOlderEntries(
+    metrics.flatMap((m) => {
+      if (!personalBestKind(m)) return [];
+      return isRelatedMetric(m.id) ? [m, { id: gameMetricId(m.id), type: m.type }] : [m];
+    }),
+  );
+  const ruleEntries = useMemo(
+    () =>
+      entries && {
+        healthEntries: entries.healthEntries,
+        performanceEntries: [...older.performanceEntries, ...entries.performanceEntries],
+        competitionEntries: [...older.competitionEntries, ...entries.competitionEntries],
+      },
+    [entries, older],
+  );
 
   const summary = useMemo(() => {
     if (!profile || !entries) return null;
@@ -79,23 +119,25 @@ export function useHeaderMessage(): HeaderMessageState {
       profileKey: `${capitalizeGender(profile.gender)}/${capitalizeAthleteType(profile.athleteType)}`,
       today: todayMidnight(),
     });
-  }, [profile, entries, metrics, overlayVersion]);
+  }, [profile, entries, metrics, overlayVersion, today]);
 
   const [message, setMessage] = useState<HeaderMessage | null>(null);
+  const [chosenFor, setChosenFor] = useState<string | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
 
-  // Chosen once, after the data loads: choosing earlier would lock in the
-  // welcome for the whole day.
+  // Chosen once a day, after the data loads: choosing earlier would lock in
+  // the welcome for the whole day. The old message stays up until the new
+  // day's is chosen.
   useEffect(() => {
-    if (message !== null || !uid || !profile || !entries || !settingsReady) return;
-    const today = toISO(todayMidnight());
-    if (devOverride === "reset") clearHeaderMessage(uid);
+    if (chosenFor === today || !uid || !profile || !ruleEntries || !older.loaded || !settingsReady) return;
+    if (devOverride === "reset" && chosenFor === null) clearHeaderMessage(uid);
     const saved = readChoice(uid);
     const previous = saved && saved.date !== today ? saved : null;
     const lastChosen = previous?.date ?? null;
-    const previousKind = previous?.message.kind;
-    const skip = previousKind === "summary" || previousKind === "welcome" ? undefined : previousKind;
-    const rule = findRuleMessage({ metrics, entries, today: todayMidnight(), lastChosen, skip });
+    // Only yesterday's data message is held back, so the same one doesn't show two days running.
+    const yesterdayKind = previous?.date === addDaysISO(today, -1) ? previous.message.kind : undefined;
+    const skip = yesterdayKind === "summary" || yesterdayKind === "welcome" ? undefined : yesterdayKind;
+    const rule = findRuleMessage({ metrics, entries: ruleEntries, today: todayMidnight(), lastChosen, skip });
     const summaryWeekStart = summary?.weekStart ?? null;
 
     let next: HeaderMessage;
@@ -117,12 +159,13 @@ export function useHeaderMessage(): HeaderMessageState {
       saveChoice(uid, { date: today, message: next });
     }
     setMessage(next);
+    setChosenFor(today);
     setCardOpen(
       next.kind === "summary" &&
         summary !== null &&
         (devOverride === "summary" || !isSummaryClosed(uid, summary.weekStart)),
     );
-  }, [message, uid, profile, entries, summary, metrics, devOverride, settingsReady]);
+  }, [chosenFor, today, uid, profile, ruleEntries, older.loaded, summary, metrics, devOverride, settingsReady]);
 
   const openCard = useCallback(() => setCardOpen(true), []);
   const closeCard = useCallback(() => {

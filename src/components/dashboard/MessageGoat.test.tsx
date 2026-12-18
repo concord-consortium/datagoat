@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { createRef, type ReactElement } from "react";
 
 const goat = vi.hoisted(() => ({
@@ -80,6 +80,26 @@ describe("MessageGoat", () => {
     // Every class it hands the routine has a rule in the module.
     const { arcs, ...rest } = parts.classes;
     for (const name of [...Object.values(rest), ...Object.values(arcs)]) expect(name).toMatch(/\w/);
+  });
+
+  it("stops at once when Reduce Motion is turned on", () => {
+    let reduce = false;
+    const listeners: Array<() => void> = [];
+    window.matchMedia = vi.fn(() => ({
+      get matches() {
+        return reduce;
+      },
+      addEventListener: (_: string, fn: () => void) => listeners.push(fn),
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    renderInHeader(<MessageGoat {...goatProps()} />);
+    expect(goat.runLively).toHaveBeenCalledTimes(1);
+
+    reduce = true;
+    act(() => listeners.forEach((fn) => fn()));
+    expect(stop).toHaveBeenCalled();
+    expect(goat.runLively).toHaveBeenCalledTimes(1);
+    delete (window as { matchMedia?: unknown }).matchMedia;
   });
 
   it("only idles while the summary card is open", () => {

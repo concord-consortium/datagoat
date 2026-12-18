@@ -73,6 +73,11 @@ describe("findRuleMessage", () => {
         .toBeNull();
     });
 
+    it("fires for a return later in the window than its first logged day", () => {
+      const healthEntries = [health("2026-12-08", 80), health("2026-12-09", 80), health("2026-12-16", 80)];
+      expect(find([SLEEP], { healthEntries }, "2026-12-09")).toEqual({ kind: "comeback" });
+    });
+
     it("does not fire for a daily logger on a first visit", () => {
       const healthEntries = Array.from({ length: 15 }, (_, i) => health(`2026-12-${String(i + 1).padStart(2, "0")}`, 80));
       expect(find([SLEEP], { healthEntries }, null)).not.toEqual({ kind: "comeback" });
@@ -174,6 +179,27 @@ describe("findRuleMessage", () => {
         perf("2026-12-15", { fortyYardDash: 4.9 }),
       ];
       expect(find([DASH], { performanceEntries }, "2026-12-14")).toEqual({ kind: "timePb" });
+    });
+
+    it("does not fire for a custom time with no direction set", () => {
+      const def = {
+        id: "c_lap",
+        name: "Lap",
+        metricType: "performance",
+        primitive: "numeric",
+        inputType: "numeric",
+        unit: "sec",
+        timePrecision: "s",
+      } as CustomMetricDef;
+      setCustomChartConfigs({ c_lap: customDefToChartConfig(def) });
+      const performanceEntries = [
+        perf("2026-12-10", { c_lap: 10 }),
+        perf("2026-12-11", { c_lap: 11 }),
+        perf("2026-12-15", { c_lap: 12 }),
+      ];
+      const metric: SummaryMetric = { id: "c_lap", name: "Lap", type: "performance" };
+      expect(find([metric], { performanceEntries }, "2026-12-14")).toBeNull();
+      setCustomChartConfigs({});
     });
 
     it("does not fire for a slower time", () => {

@@ -34,6 +34,15 @@ function hasPersonalBest(series: Reading[], from: string, to: string, lowerIsBet
   });
 }
 
+// A time is a record only when faster is better: a longer sleep, or a custom
+// time with no direction set, is not one to celebrate.
+export function personalBestKind(metric: SummaryMetric): "pb" | "timePb" | null {
+  const config = getMetricChartConfig(metric.id);
+  if (config.isYesNo) return null;
+  if (config.timeLayout) return metric.type !== "health" && config.lowerIsBetter ? "timePb" : null;
+  return metric.type === "performance" ? "pb" : null;
+}
+
 export function findRuleMessage({
   metrics,
   entries,
@@ -56,23 +65,15 @@ export function findRuleMessage({
 
   const comeback = (): boolean => {
     const sortedDays = [...loggedDays].sort();
-    const firstInWindow = sortedDays.find((d) => d >= from && d <= to);
-    if (!firstInWindow) return false;
-    const previous = sortedDays.filter((d) => d < firstInWindow).pop();
-    return previous !== undefined && previous <= addDaysISO(firstInWindow, -COMEBACK_GAP_DAYS);
+    return sortedDays.some(
+      (day, i) => i > 0 && day >= from && day <= to && sortedDays[i - 1] <= addDaysISO(day, -COMEBACK_GAP_DAYS),
+    );
   };
 
-  const bestKind = (metric: SummaryMetric): "pb" | "timePb" | null => {
-    const config = getMetricChartConfig(metric.id);
-    if (config.isYesNo) return null;
-    // Sleep Time has a time layout too, but a longer sleep is not a record to celebrate.
-    if (config.timeLayout) return metric.type === "health" ? null : "timePb";
-    return metric.type === "performance" ? "pb" : null;
-  };
   const personalBest = (kind: "pb" | "timePb"): boolean =>
     tracked.some(
       ({ metric, series }) =>
-        bestKind(metric) === kind &&
+        personalBestKind(metric) === kind &&
         hasPersonalBest(series, from, to, Boolean(getMetricChartConfig(metric.id).lowerIsBetter)),
     );
 

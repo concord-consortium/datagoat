@@ -1131,14 +1131,17 @@ const NO_OLDER_ENTRIES: OlderEntries = { healthEntries: [], performanceEntries: 
 // of `metrics`, read once per metric set. Yearly Quick View cards span 7
 // years while the listeners keep one; querying only docs that contain the
 // metric keeps the extra reads to a handful.
-export function useOlderEntries(metrics: Array<{ id: string; type: EntryType }>): OlderEntries {
+export function useOlderEntries(
+  metrics: Array<{ id: string; type: EntryType }>,
+): OlderEntries & { loaded: boolean } {
   const { user } = useAuth();
-  const [older, setOlder] = useState<OlderEntries>(NO_OLDER_ENTRIES);
   const key = metrics.map((m) => `${m.type}:${m.id}`).sort().join(",");
+  // Tagged with the metric set it was read for, so a new set reads as not loaded.
+  const [older, setOlder] = useState({ key: "", entries: NO_OLDER_ENTRIES });
 
   useEffect(() => {
     if (!user || !key) {
-      setOlder(NO_OLDER_ENTRIES);
+      setOlder((prev) => (prev.key === key && prev.entries === NO_OLDER_ENTRIES ? prev : { key, entries: NO_OLDER_ENTRIES }));
       return;
     }
     let cancelled = false;
@@ -1169,16 +1172,22 @@ export function useOlderEntries(metrics: Array<{ id: string; type: EntryType }>)
           for (const e of entries as Array<{ date: string }>) byDate[type].set(e.date, e);
         }
         setOlder({
-          healthEntries: [...byDate.health.values()],
-          performanceEntries: [...byDate.performance.values()],
-          competitionEntries: [...byDate.competition.values()],
+          key,
+          entries: {
+            healthEntries: [...byDate.health.values()],
+            performanceEntries: [...byDate.performance.values()],
+            competitionEntries: [...byDate.competition.values()],
+          },
         });
       })
-      .catch((err) => logError(err, { stage: "dataContext.olderEntries" }));
+      .catch((err) => {
+        logError(err, { stage: "dataContext.olderEntries" });
+        if (!cancelled) setOlder({ key, entries: NO_OLDER_ENTRIES });
+      });
     return () => {
       cancelled = true;
     };
   }, [user, key]);
 
-  return older;
+  return useMemo(() => ({ ...older.entries, loaded: older.key === key }), [older, key]);
 }

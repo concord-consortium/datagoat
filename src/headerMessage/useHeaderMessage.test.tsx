@@ -20,6 +20,9 @@ const ctx = vi.hoisted(() => ({
   tracked: [] as TrackedMetric[],
   customMetricsLoading: false,
   overridesLoading: false,
+  olderPerformance: [] as PerformanceEntry[],
+  olderLoaded: true,
+  olderRequests: [] as string[][],
 }));
 
 vi.mock("../contexts/AuthContext", () => ({
@@ -45,6 +48,15 @@ vi.mock("../contexts/DataContext", () => ({
     performance: { status: "loaded", entries: ctx.performanceEntries },
     competition: { status: "loaded", entries: ctx.competitionEntries },
   }),
+  useOlderEntries: (metrics: Array<{ id: string }>) => {
+    ctx.olderRequests.push(metrics.map((m) => m.id));
+    return {
+      healthEntries: [],
+      performanceEntries: ctx.olderPerformance,
+      competitionEntries: [],
+      loaded: ctx.olderLoaded,
+    };
+  },
 }));
 // A test can supply the loading flag through CustomMetricsLoading, so that a
 // provider in the wrapper can register configs in its own effect like the real one.
@@ -98,6 +110,9 @@ beforeEach(() => {
   ctx.tracked = [SLEEP];
   ctx.customMetricsLoading = false;
   ctx.overridesLoading = false;
+  ctx.olderPerformance = [];
+  ctx.olderLoaded = true;
+  ctx.olderRequests = [];
 });
 
 afterEach(() => {
@@ -205,6 +220,56 @@ describe("useHeaderMessage", () => {
     clearHeaderMessage(UID);
     saveChoice(UID, { date: "2026-12-15", message: { kind: "welcome" } });
     expect(renderAt().result.current.message).toEqual({ kind: "comeback" });
+  });
+
+  it("repeats a data message after a day without it", () => {
+    ctx.healthEntries = [health("2026-12-01"), health("2026-12-15")];
+    saveChoice(UID, { date: "2026-12-14", message: { kind: "comeback" } });
+    expect(renderAt().result.current.message).toEqual({ kind: "comeback" });
+  });
+
+  describe("personal bests against older entries", () => {
+    const JUMP: TrackedMetric = { id: "verticalJump", name: "Vertical Jump", type: "performance", section: "daily" };
+    const jump = (date: string, verticalJump: number): PerformanceEntry => ({ version: 1, date, metrics: { verticalJump } });
+
+    beforeEach(() => {
+      ctx.tracked = [SLEEP, JUMP];
+      ctx.healthEntries = [];
+      ctx.performanceEntries = [jump("2026-12-13", 20), jump("2026-12-15", 24)];
+      saveChoice(UID, { date: "2026-12-15", message: { kind: "welcome" } });
+    });
+
+    it("asks only for metrics that can set a personal best", () => {
+      renderAt();
+      expect(ctx.olderRequests.at(-1)).toEqual(["verticalJump"]);
+    });
+
+    it("waits for them before choosing", () => {
+      ctx.olderLoaded = false;
+      expect(renderAt().result.current.message).toBeNull();
+      expect(readChoice(UID)?.date).toBe("2026-12-15");
+    });
+
+    it("counts them as earlier readings", () => {
+      ctx.olderPerformance = [jump("2025-01-10", 18)];
+      expect(renderAt().result.current.message).toEqual({ kind: "pb" });
+    });
+
+    it("finds no personal best when an older reading was higher", () => {
+      ctx.olderPerformance = [jump("2025-01-10", 18), jump("2025-01-11", 30)];
+      expect(renderAt().result.current.message).toEqual({ kind: "welcome" });
+    });
+  });
+
+  it("chooses again when the day changes while the dashboard is open", () => {
+    const { result } = renderAt();
+    expect(readChoice(UID)?.date).toBe("2026-12-16");
+    vi.setSystemTime(new Date(2026, 11, 17, 7, 0, 0));
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(readChoice(UID)?.date).toBe("2026-12-17");
+    expect(result.current.message).not.toBeNull();
   });
 
   it("chooses again when the saved choice is from an earlier day", () => {

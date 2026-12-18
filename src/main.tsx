@@ -7,6 +7,7 @@ import {
 } from "./codap/codapUrl";
 import "./index.css";
 import App from "./App";
+import { clearAppBadgeWhenOpened } from "./notifications/appBadge";
 
 const isCodapRoute = window.location.pathname === "/codap";
 
@@ -37,6 +38,9 @@ if (isCodapRoute && shouldRedirectToCodap()) {
   // are SW-dependent.
   if (!isCodapRoute) {
     registerSW({ immediate: true });
+
+    // A daily reminder puts a badge on the app icon; opening the app clears it.
+    clearAppBadgeWhenOpened();
 
     navigator.serviceWorker?.ready.then(async (reg) => {
       const cache = await caches.open("pages");

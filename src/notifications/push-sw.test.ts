@@ -14,7 +14,7 @@ interface FakeWindow {
   navigate: ReturnType<typeof vi.fn>;
 }
 
-function loadWorker(windows: FakeWindow[] = []) {
+function loadWorker(windows: FakeWindow[] = [], navigator?: Record<string, unknown>) {
   const listeners: Record<string, (event: unknown) => void> = {};
   const showNotification = vi.fn(() => Promise.resolve());
   const openWindow = vi.fn(() => Promise.resolve(null));
@@ -24,6 +24,7 @@ function loadWorker(windows: FakeWindow[] = []) {
     },
     registration: { showNotification },
     location: { origin: ORIGIN },
+    navigator,
   };
   const clients = { matchAll: vi.fn(() => Promise.resolve(windows)), openWindow };
   // The worker's globals become this function's inputs.
@@ -150,5 +151,43 @@ describe("push-sw notificationclick handler", () => {
     const worker = loadWorker([appWindow]);
     await worker.click("/log");
     expect(worker.openWindow).toHaveBeenCalledWith("/log");
+  });
+});
+
+describe("push-sw app badge", () => {
+  const payload = { data: { title: "DataGOAT", body: "Log today", link: "/log" } };
+
+  it("sets a badge of 1 when a reminder arrives", async () => {
+    const setAppBadge = vi.fn(() => Promise.resolve());
+    const worker = loadWorker([], { setAppBadge });
+    await worker.pushJson(payload);
+    expect(setAppBadge).toHaveBeenCalledWith(1);
+    expect(worker.showNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it("still shows the notification where badges aren't supported", async () => {
+    const worker = loadWorker([], {});
+    await worker.pushJson(payload);
+    expect(worker.showNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it("still shows the notification when the worker has no navigator", async () => {
+    const worker = loadWorker();
+    await worker.pushJson(payload);
+    expect(worker.showNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a badge that fails, without failing the push", async () => {
+    const rejects = loadWorker([], { setAppBadge: vi.fn(() => Promise.reject(new Error("denied"))) });
+    await expect(rejects.pushJson(payload)).resolves.toBeUndefined();
+    expect(rejects.showNotification).toHaveBeenCalledTimes(1);
+
+    const throws = loadWorker([], {
+      setAppBadge: vi.fn(() => {
+        throw new Error("not allowed");
+      }),
+    });
+    await expect(throws.pushJson(payload)).resolves.toBeUndefined();
+    expect(throws.showNotification).toHaveBeenCalledTimes(1);
   });
 });

@@ -42,6 +42,21 @@ function readReminderPayload(raw) {
   };
 }
 
+// Puts a 1 on the app icon where the browser supports app badges (Home
+// Screen apps on iPhone and iPad, installed apps in desktop Chrome and
+// Edge). The app clears it when it opens (src/notifications/appBadge.ts).
+// A badge error must never stop the notification, so it's caught here.
+function setReminderBadge() {
+  try {
+    if (!self.navigator || typeof self.navigator.setAppBadge !== "function") {
+      return Promise.resolve();
+    }
+    return Promise.resolve(self.navigator.setAppBadge(1)).catch(() => undefined);
+  } catch {
+    return Promise.resolve();
+  }
+}
+
 self.addEventListener("push", (event) => {
   let raw;
   try {
@@ -53,18 +68,21 @@ self.addEventListener("push", (event) => {
   // Always show a notification, even when the payload can't be read. Safari
   // can cancel a site's push subscription when a push shows nothing.
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body,
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
-      // A new reminder replaces an unread one instead of stacking.
-      tag: "daily-reminder",
-      // Without this, Chrome replaces a notification with the same tag
-      // silently (no banner), so an athlete who left the 9am reminder unread
-      // wouldn't notice the 6pm one. Browsers that don't support it ignore it.
-      renotify: true,
-      data: { link },
-    }),
+    Promise.all([
+      self.registration.showNotification(title, {
+        body,
+        icon: "/icon-192.png",
+        badge: "/icon-192.png",
+        // A new reminder replaces an unread one instead of stacking.
+        tag: "daily-reminder",
+        // Without this, Chrome replaces a notification with the same tag
+        // silently (no banner), so an athlete who left the 9am reminder unread
+        // wouldn't notice the 6pm one. Browsers that don't support it ignore it.
+        renotify: true,
+        data: { link },
+      }),
+      setReminderBadge(),
+    ]),
   );
 });
 

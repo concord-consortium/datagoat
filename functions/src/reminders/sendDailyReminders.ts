@@ -26,14 +26,22 @@ const PARALLEL_ATHLETES = 10;
 const MAX_FIDS_PER_SEND = 500;
 
 // The Admin SDK's error code for a device FCM no longer knows. Only this one
-// removes a device doc: other failures may be temporary.
+// can remove a device doc: other failures may be temporary.
 export const FID_GONE = "messaging/installation-id-not-registered";
+
+// FCM's error text, without any device ID in it, for the logs.
+function scrubbed(text: string, fids: string[]): string {
+  return fids.reduce((out, fid) => out.split(fid).join("<fid>"), text);
+}
 
 // A device that was off doesn't get a stale reminder later. Seconds.
 const TTL_SECONDS = 6 * 60 * 60;
 
-function db(): Firestore {
-  if (getApps().length === 0) initializeApp();
+// Starts the default Admin app on first use. Checked by name: in a callable
+// function, the Functions library has already started its own named app to
+// check the caller's sign-in, so "no apps yet" can't be the test.
+export function db(): Firestore {
+  if (!getApps().some((app) => app.name === "[DEFAULT]")) initializeApp();
   return getFirestore();
 }
 
@@ -89,9 +97,19 @@ async function sendToDevices(
     response.responses.forEach((r, j) => {
       if (r.success) {
         delivered.push(batch[j]);
-      } else if (r.error?.code === FID_GONE) {
-        gone.push(batch[j]);
+        return;
       }
+      if (r.error?.code === FID_GONE) gone.push(batch[j]);
+      // The SDK keeps FCM's own answer on the error.
+      const http = (r.error as { httpResponse?: { status?: number; data?: unknown } } | undefined)
+        ?.httpResponse;
+      logger.warn("A reminder send to one device failed.", {
+        uid,
+        code: r.error?.code ?? "unknown",
+        fcmMessage: scrubbed(String(r.error?.message ?? ""), batch),
+        httpStatus: http?.status ?? null,
+        fcmResponse: scrubbed(JSON.stringify(http?.data ?? null), batch),
+      });
     });
     result.sent += response.successCount;
     result.failed += response.failureCount;
@@ -111,6 +129,17 @@ async function sendToDevices(
   ]);
   result.removed = gone.length;
   return result;
+}
+
+// Sends the message to all of an athlete's devices. Also used by the test
+// reminder (sendTestReminder.ts).
+export async function sendToAthleteDevices(
+  uid: string,
+  message: ReminderMessage,
+): Promise<SendResult> {
+  const snap = await db().collection(`users/${uid}/pushDevices`).get();
+  const fids = snap.docs.map((d) => d.id);
+  return fids.length > 0 ? sendToDevices(uid, fids, message) : { sent: 0, failed: 0, removed: 0 };
 }
 
 export type RemindOutcome =
@@ -139,9 +168,7 @@ export async function remindAthlete(
 
   // 3. Send to every device. An athlete with no devices still gets a claim
   //    and a result.
-  const snap = await db().collection(`users/${uid}/pushDevices`).get();
-  const fids = snap.docs.map((d) => d.id);
-  const result = fids.length > 0 ? await sendToDevices(uid, fids, message) : { sent: 0, failed: 0, removed: 0 };
+  const result = await sendToAthleteDevices(uid, message);
   await logRef(uid, localDate).set(
     { result: { [time]: { sent: result.sent, failed: result.failed } } },
     { merge: true },

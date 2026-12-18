@@ -154,6 +154,18 @@
   margin-top: 16px;
 }
 
+/* Staging-only test reminder buttons. */
+.testTools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.testTools .text {
+  margin: 4px 0 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .switch,
   .switch::before {

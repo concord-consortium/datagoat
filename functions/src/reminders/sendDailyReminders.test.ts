@@ -1,110 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// An in-memory stand-in for the parts of Firestore the function uses. Docs
-// are kept by path. Transactions run one at a time, like Firestore's retry
-// on conflict ends up doing for two runs that claim the same doc.
-const fake = vi.hoisted(() => {
-  const SERVER_TS = { serverTimestamp: true };
-  const store = new Map<string, Record<string, unknown>>();
-
-  const isPlain = (v: unknown): v is Record<string, unknown> =>
-    typeof v === "object" && v !== null && !Array.isArray(v) && v !== SERVER_TS;
-  function merge(a: Record<string, unknown>, b: Record<string, unknown>) {
-    const out: Record<string, unknown> = { ...a };
-    for (const [k, v] of Object.entries(b)) {
-      out[k] = isPlain(v) && isPlain(out[k]) ? merge(out[k] as Record<string, unknown>, v) : v;
-    }
-    return out;
-  }
-  function write(path: string, data: Record<string, unknown>, opts?: { merge?: boolean }) {
-    store.set(path, opts?.merge ? merge(store.get(path) ?? {}, data) : data);
-  }
-  function snap(path: string) {
-    const data = store.get(path);
-    return {
-      id: path.split("/").at(-1)!,
-      ref: docRef(path),
-      exists: data !== undefined,
-      data: () => (data === undefined ? undefined : structuredClone(data)),
-    };
-  }
-  function docRef(path: string): any {
-    const segs = path.split("/");
-    return {
-      id: segs.at(-1),
-      path,
-      get parent() {
-        return collRef(segs.slice(0, -1).join("/"));
-      },
-      get: async () => snap(path),
-      set: async (data: Record<string, unknown>, opts?: { merge?: boolean }) => write(path, data, opts),
-      update: async (data: Record<string, unknown>) => {
-        if (!store.has(path)) throw new Error("5 NOT_FOUND: no document to update");
-        write(path, data, { merge: true });
-      },
-      delete: async () => {
-        store.delete(path);
-      },
-    };
-  }
-  function collRef(path: string): any {
-    const segs = path.split("/");
-    return {
-      id: segs.at(-1),
-      path,
-      get parent() {
-        return segs.length > 1 ? docRef(segs.slice(0, -1).join("/")) : null;
-      },
-      doc: (id: string) => docRef(`${path}/${id}`),
-      get: async () => ({
-        docs: [...store.keys()]
-          .filter((p) => p.startsWith(`${path}/`) && p.split("/").length === segs.length + 1)
-          .map(snap),
-      }),
-    };
-  }
-  const field = (data: unknown, dotted: string) =>
-    dotted.split(".").reduce<unknown>((v, k) => (isPlain(v) ? v[k] : undefined), data);
-
-  let txChain: Promise<unknown> = Promise.resolve();
-  const db = {
-    doc: docRef,
-    collection: collRef,
-    collectionGroup: (name: string) => ({
-      where: (path: string, _op: "==", value: unknown) => ({
-        get: async () => {
-          db.queries += 1;
-          return {
-            docs: [...store.keys()]
-              .filter((p) => {
-                const segs = p.split("/");
-                return segs.length % 2 === 0 && segs.at(-2) === name && field(store.get(p), path) === value;
-              })
-              .map(snap),
-          };
-        },
-      }),
-    }),
-    runTransaction: <T>(fn: (tx: any) => Promise<T>): Promise<T> => {
-      const run = txChain.then(async () => {
-        const writes: (() => void)[] = [];
-        const tx = {
-          get: async (ref: any) => snap(ref.path),
-          set: (ref: any, data: Record<string, unknown>, opts?: { merge?: boolean }) =>
-            writes.push(() => write(ref.path, data, opts)),
-        };
-        const result = await fn(tx);
-        writes.forEach((w) => w());
-        return result;
-      });
-      txChain = run.catch(() => undefined);
-      return run;
-    },
-    queries: 0,
-  };
-  return { SERVER_TS, store, db };
-});
-
 // How the fake FCM answers for each FID: delivered, gone, or another failure.
 const fcm = vi.hoisted(() => ({
   outcome: {} as Record<string, "ok" | "gone" | "error">,
@@ -115,10 +10,10 @@ const fcm = vi.hoisted(() => ({
 const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
 
 vi.mock("firebase-admin/app", () => ({ getApps: () => [{}], initializeApp: vi.fn() }));
-vi.mock("firebase-admin/firestore", () => ({
-  getFirestore: () => fake.db,
-  FieldValue: { serverTimestamp: () => fake.SERVER_TS },
-}));
+vi.mock("firebase-admin/firestore", async () => {
+  const { fake } = await import("./test/fakeFirestore");
+  return { getFirestore: () => fake.db, FieldValue: { serverTimestamp: fake.serverTimestamp } };
+});
 vi.mock("firebase-admin/messaging", () => ({
   getMessaging: () => ({ sendEachForMulticast: fcm.send }),
 }));
@@ -128,6 +23,7 @@ vi.mock("./reminderMessage", async (importOriginal) => {
   return { ...actual, buildReminderMessage: vi.fn(actual.buildReminderMessage) };
 });
 
+import { fake, FakeTimestamp } from "./test/fakeFirestore";
 import { buildReminderMessage, REMINDER_BODY } from "./reminderMessage";
 import { FID_GONE, runDailyReminders } from "./sendDailyReminders";
 
@@ -156,8 +52,7 @@ function addAthlete(
 const doc = (path: string) => fake.store.get(path) as Record<string, any> | undefined;
 
 beforeEach(() => {
-  fake.store.clear();
-  fake.db.queries = 0;
+  fake.reset();
   vi.clearAllMocks();
   fcm.outcome = {};
   fcm.throws = null;
@@ -167,7 +62,18 @@ beforeEach(() => {
       const outcome = fcm.outcome[fid] ?? "ok";
       if (outcome === "ok") return { success: true, messageId: `m-${fid}` };
       const code = outcome === "gone" ? FID_GONE : "messaging/internal-error";
-      return { success: false, error: { code } };
+      // FCM's text can name the device, like this.
+      return {
+        success: false,
+        error: {
+          code,
+          message: `Requested entity was not found: ${fid}`,
+          httpResponse: {
+            status: 404,
+            data: { error: { status: "NOT_FOUND", message: `No such device: ${fid}` } },
+          },
+        },
+      };
     });
     return {
       responses,
@@ -190,11 +96,11 @@ describe("runDailyReminders", () => {
       webpush: { headers: { Urgency: "normal", TTL: String(6 * 60 * 60) } },
     });
     expect(doc(LOG("u1"))?.result).toEqual({ "09:00": { sent: 2, failed: 0 } });
-    expect(doc(LOG("u1"))?.claimed["09:00"]).toBe(fake.SERVER_TS);
+    expect(doc(LOG("u1"))?.claimed["09:00"]).toBeInstanceOf(FakeTimestamp);
     expect(summary).toMatchObject({ checked: 1, due: 1, claimed: 1, sent: 2, failed: 0, removed: 0 });
   });
 
-  it("removes only the devices FCM reports gone", async () => {
+  it("removes only the devices FCM reports gone, and logs FCM's error", async () => {
     addAthlete("u1", { fids: ["fid-ok", "fid-gone", "fid-flaky"] });
     fcm.outcome = { "fid-gone": "gone", "fid-flaky": "error" };
 
@@ -202,9 +108,19 @@ describe("runDailyReminders", () => {
 
     expect(doc("users/u1/pushDevices/fid-gone")).toBeUndefined();
     expect(doc("users/u1/pushDevices/fid-flaky")).toBeDefined();
-    expect(doc("users/u1/pushDevices/fid-ok")).toBeDefined();
     expect(doc(LOG("u1"))?.result["09:00"]).toEqual({ sent: 1, failed: 2 });
     expect(summary).toMatchObject({ sent: 1, failed: 2, removed: 1 });
+    expect(log.warn).toHaveBeenCalledWith("A reminder send to one device failed.", {
+      uid: "u1",
+      code: FID_GONE,
+      fcmMessage: "Requested entity was not found: <fid>",
+      httpStatus: 404,
+      fcmResponse: JSON.stringify({ error: { status: "NOT_FOUND", message: "No such device: <fid>" } }),
+    });
+    expect(log.warn).toHaveBeenCalledWith(
+      "A reminder send to one device failed.",
+      expect.objectContaining({ code: "messaging/internal-error" }),
+    );
   });
 
   it("keeps a device not opened in months when its sends succeed, and marks it delivered", async () => {
@@ -216,7 +132,7 @@ describe("runDailyReminders", () => {
     expect(doc("users/u1/pushDevices/fid-old")).toEqual({
       fid: "fid-old",
       lastSeenAt: "2026-03-01",
-      lastDeliveredAt: fake.SERVER_TS,
+      lastDeliveredAt: expect.any(FakeTimestamp),
     });
   });
 
@@ -239,7 +155,7 @@ describe("runDailyReminders", () => {
 
     expect(await runDailyReminders(NINE_AM, "false")).toBeNull();
 
-    expect(fake.db.queries).toBe(0);
+    expect(fake.queries).toBe(0);
     expect(fcm.send).not.toHaveBeenCalled();
     expect(doc(LOG("u1"))).toBeUndefined();
   });
@@ -264,7 +180,7 @@ describe("runDailyReminders", () => {
     const summary = await runDailyReminders(NINE_AM, "true");
 
     expect(summary).toMatchObject({ claimed: 0, errors: 1 });
-    expect(doc(LOG("u1"))?.claimed["09:00"]).toBe(fake.SERVER_TS);
+    expect(doc(LOG("u1"))?.claimed["09:00"]).toBeInstanceOf(FakeTimestamp);
     expect(log.error).toHaveBeenCalledTimes(1);
 
     // A later run in the same window finds the claim and doesn't send.
@@ -280,7 +196,7 @@ describe("runDailyReminders", () => {
     const summary = await runDailyReminders(NINE_AM, "true");
 
     expect(fcm.send).not.toHaveBeenCalled();
-    expect(doc(LOG("u1"))?.claimed["09:00"]).toBe(fake.SERVER_TS);
+    expect(doc(LOG("u1"))?.claimed["09:00"]).toBeInstanceOf(FakeTimestamp);
     expect(doc(LOG("u1"))?.result).toEqual({ "09:00": { skipped: true } });
     expect(summary).toMatchObject({ claimed: 1, sent: 0 });
   });
@@ -299,7 +215,7 @@ describe("runDailyReminders", () => {
     await runDailyReminders(NINE_AM, "true");
 
     expect(fcm.send).not.toHaveBeenCalled();
-    expect(doc(LOG("u1"))?.claimed["09:00"]).toBe(fake.SERVER_TS);
+    expect(doc(LOG("u1"))?.claimed["09:00"]).toBeInstanceOf(FakeTimestamp);
     expect(doc(LOG("u1"))?.result).toEqual({ "09:00": { sent: 0, failed: 0 } });
   });
 

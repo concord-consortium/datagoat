@@ -6,10 +6,12 @@ import { useId, useState, type ChangeEvent } from "react";
 import clsx from "clsx";
 import type { ReminderTime } from "../../types/profile";
 import { usePushReminders, type EnableResult } from "../../notifications/usePushReminders";
+import { TEST_REMINDERS_IN_THIS_BUILD } from "../../notifications/testReminder";
 import common from "../common.module.css";
 import buttons from "../form/buttons.module.css";
 import fields from "../form/fields.module.css";
 import css from "./ReminderSettings.module.css";
+import { TestReminderButtons } from "./TestReminderButtons";
 
 const TIME_OPTIONS: { value: ReminderTime; label: string }[] = [
   { value: "09:00", label: "9:00 AM" },
@@ -139,6 +141,12 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
           {on && !turningOn && (
             <p className={css.note}>Times are in {readableTimeZone(timeZone)}.</p>
           )}
+
+          {/* Staging builds only, and only when this device gets reminders. */}
+          {TEST_REMINDERS_IN_THIS_BUILD &&
+            availability === "available" &&
+            state === "on-here" &&
+            !turningOn && <TestReminderButtons />}
 
           {availability === "available" && state === "on-elsewhere" && !turningOn && (
             <div className={css.elsewhere}>

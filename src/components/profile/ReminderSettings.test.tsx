@@ -9,6 +9,15 @@ vi.mock("../../notifications/usePushReminders", () => ({
   usePushReminders: () => hook.value,
 }));
 
+const build = vi.hoisted(() => ({ staging: false }));
+
+vi.mock("../../notifications/testReminder", () => ({
+  get TEST_REMINDERS_IN_THIS_BUILD() {
+    return build.staging;
+  },
+  sendTestReminder: vi.fn(),
+}));
+
 import { ReminderSettings } from "./ReminderSettings";
 
 function setHook(overrides: Partial<PushReminders> = {}) {
@@ -42,6 +51,7 @@ const timeBox = (name: string) => screen.getByRole("checkbox", { name });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  build.staging = false;
   setHook();
 });
 
@@ -253,5 +263,37 @@ describe("ReminderSettings actions", () => {
     renderSection();
     fireEvent.click(timeBox("6:00 PM"));
     expect(hook.value.setTimes).toHaveBeenCalledWith([]);
+  });
+});
+
+describe("ReminderSettings test reminder buttons", () => {
+  const testButton = () => screen.queryByRole("button", { name: "Send me a test reminder now" });
+
+  it("show in a staging build when this device gets reminders", () => {
+    build.staging = true;
+    setHook({ state: "on-here" });
+    renderSection();
+    expect(testButton()).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Send me a test reminder in 15 seconds" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("For testing on staging only.")).toBeInTheDocument();
+  });
+
+  it("never show in other builds", () => {
+    setHook({ state: "on-here" });
+    renderSection();
+    expect(testButton()).toBeNull();
+  });
+
+  it.each([
+    ["reminders off", { state: "off" as const }],
+    ["another device only", { state: "on-elsewhere" as const }],
+    ["an iPhone browser tab", { availability: "needs-home-screen" as const, state: "on-elsewhere" as const }],
+  ])("don't show with %s", (_label, overrides) => {
+    build.staging = true;
+    setHook(overrides);
+    renderSection();
+    expect(testButton()).toBeNull();
   });
 });

@@ -1,5 +1,7 @@
-import { describe, it, expect } from "vitest";
-import { findRuleMessage, ruleWindowStart } from "./messageRules";
+import { afterEach, describe, it, expect } from "vitest";
+import { findRuleMessage } from "./messageRules";
+import { customDefToChartConfig, setCustomChartConfigs } from "../charts/metricChartConfig";
+import type { CustomMetricDef } from "../types/customMetrics";
 import type { SummaryEntries, SummaryMetric } from "./weeklySummary";
 import type { CompetitionEntry, HealthEntry, PerformanceEntry } from "../types/data";
 
@@ -27,33 +29,65 @@ function find(metrics: SummaryMetric[], e: Partial<SummaryEntries>, lastChosen: 
   return findRuleMessage({ metrics, entries: entries(e), today: TODAY, lastChosen });
 }
 
-describe("ruleWindowStart", () => {
-  it("starts at the previous choice", () => {
-    expect(ruleWindowStart(TODAY, "2026-12-14")).toBe("2026-12-14");
-  });
-
-  it("looks back 7 days with no previous choice or an older one", () => {
-    expect(ruleWindowStart(TODAY, null)).toBe("2026-12-09");
-    expect(ruleWindowStart(TODAY, "2026-11-30")).toBe("2026-12-09");
-  });
-});
+const TIMES: SummaryMetric = { id: "times", name: "Times", type: "competition" };
+const SLEEP_TIME: SummaryMetric = { id: "sleepTime", name: "Sleep Time", type: "health" };
+const sleepTime = (date: string, hours: number): HealthEntry =>
+  ({ version: 1, date, availability: {}, sleepTime: hours }) as HealthEntry;
 
 describe("findRuleMessage", () => {
   it("finds nothing with no entries", () => {
     expect(find([SLEEP], {})).toBeNull();
   });
 
-  describe("comeback", () => {
-    it("fires when the newest day before the window is 7 or more days old", () => {
-      expect(find([SLEEP], { healthEntries: [health("2026-12-09", 80)] }, "2026-12-15")).toEqual({ kind: "comeback" });
+  describe("window", () => {
+    const win = (date: string) => ({ competitionEntries: [comp(date, { winningPercentage: 1 })] });
+
+    it("starts at the previous choice", () => {
+      expect(find([WINS], win("2026-12-14"), "2026-12-14")).toEqual({ kind: "bigWin" });
+      expect(find([WINS], win("2026-12-13"), "2026-12-14")).toBeNull();
     });
 
-    it("does not fire for a recent day before the window", () => {
-      expect(find([SLEEP], { healthEntries: [health("2026-12-10", 80)] }, "2026-12-15")).toBeNull();
+    it("looks back 7 days with no previous choice or an older one", () => {
+      expect(find([WINS], win("2026-12-09"), null)).toEqual({ kind: "bigWin" });
+      expect(find([WINS], win("2026-12-08"), null)).toBeNull();
+      expect(find([WINS], win("2026-12-09"), "2026-11-30")).toEqual({ kind: "bigWin" });
+      expect(find([WINS], win("2026-12-08"), "2026-11-30")).toBeNull();
+    });
+  });
+
+  describe("comeback", () => {
+    it("fires for an athlete returning after a week or more", () => {
+      const healthEntries = [health("2026-12-01", 80), health("2026-12-15", 80)];
+      expect(find([SLEEP], { healthEntries }, "2026-12-14")).toEqual({ kind: "comeback" });
+    });
+
+    it("fires at exactly 7 days and not at 6", () => {
+      expect(find([SLEEP], { healthEntries: [health("2026-12-08", 80), health("2026-12-15", 80)] }, "2026-12-14"))
+        .toEqual({ kind: "comeback" });
+      expect(find([SLEEP], { healthEntries: [health("2026-12-09", 80), health("2026-12-15", 80)] }, "2026-12-14"))
+        .toBeNull();
+    });
+
+    it("does not fire for a daily logger on a first visit", () => {
+      const healthEntries = Array.from({ length: 15 }, (_, i) => health(`2026-12-${String(i + 1).padStart(2, "0")}`, 80));
+      expect(find([SLEEP], { healthEntries }, null)).not.toEqual({ kind: "comeback" });
+    });
+
+    it("does not fire for someone visiting without logging", () => {
+      expect(find([SLEEP], { healthEntries: [health("2026-11-20", 80)] }, "2026-12-15")).toBeNull();
     });
 
     it("does not fire for someone who has never logged before the window", () => {
       expect(find([SLEEP], { healthEntries: [health("2026-12-15", 80)] }, "2026-12-15")).toBeNull();
+    });
+
+    it("beats a personal best", () => {
+      const performanceEntries = [
+        perf("2026-12-01", { oneRepMaxBench: 90 }),
+        perf("2026-12-02", { oneRepMaxBench: 95 }),
+        perf("2026-12-15", { oneRepMaxBench: 100 }),
+      ];
+      expect(find([BENCH], { performanceEntries }, "2026-12-14")).toEqual({ kind: "comeback" });
     });
   });
 
@@ -90,7 +124,44 @@ describe("findRuleMessage", () => {
     });
   });
 
+  describe("yes/no performance metric", () => {
+    afterEach(() => setCustomChartConfigs({}));
+
+    it("never fires a personal best", () => {
+      const def = {
+        id: "didStretch",
+        name: "Stretched",
+        metricType: "performance",
+        primitive: "ordinal",
+        inputType: "radio",
+        levels: [{ label: "No", value: 0 }, { label: "Yes", value: 1 }],
+      } as CustomMetricDef;
+      setCustomChartConfigs({ didStretch: customDefToChartConfig(def) });
+      const performanceEntries = [
+        perf("2026-12-10", { didStretch: 0 }),
+        perf("2026-12-11", { didStretch: 0 }),
+        perf("2026-12-15", { didStretch: 1 }),
+      ];
+      const metric: SummaryMetric = { id: "didStretch", name: "Stretched", type: "performance" };
+      expect(find([metric], { performanceEntries }, "2026-12-14")).toBeNull();
+    });
+  });
+
   describe("time personal best", () => {
+    it("fires for a faster competition time", () => {
+      const competitionEntries = [
+        comp("2026-12-10", { times: 12 }),
+        comp("2026-12-11", { times: 11 }),
+        comp("2026-12-15", { times: 10 }),
+      ];
+      expect(find([TIMES], { competitionEntries }, "2026-12-14")).toEqual({ kind: "timePb" });
+    });
+
+    it("does not fire for a health metric with a time layout", () => {
+      const healthEntries = [sleepTime("2026-12-10", 6), sleepTime("2026-12-11", 7), sleepTime("2026-12-15", 9)];
+      expect(find([SLEEP_TIME], { healthEntries }, "2026-12-14")).toBeNull();
+    });
+
     it("fires for a faster time", () => {
       const performanceEntries = [
         perf("2026-12-10", { fortyYardDash: 5.2 }),

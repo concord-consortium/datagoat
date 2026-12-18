@@ -13,7 +13,7 @@ export type RuleMessage =
   | { kind: "streak"; days: number };
 
 const LOOK_BACK_DAYS = 7;
-const COMEBACK_DAYS = 7;
+const COMEBACK_GAP_DAYS = 7;
 const STREAK_MIN_DAYS = 3;
 const PB_MIN_EARLIER = 2;
 
@@ -23,9 +23,14 @@ function daysBefore(day: Date, n: number): string {
 
 // The rules look at entries logged since the previous choice, and never
 // further back than a week.
-export function ruleWindowStart(today: Date, lastChosen: string | null): string {
+function ruleWindowStart(today: Date, lastChosen: string | null): string {
   const limit = daysBefore(today, LOOK_BACK_DAYS);
   return lastChosen && lastChosen > limit ? lastChosen : limit;
+}
+
+function parseISO(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
 }
 
 interface Reading {
@@ -63,25 +68,34 @@ export function findRuleMessage({
 }): RuleMessage | null {
   const from = ruleWindowStart(today, lastChosen);
   const to = toISO(today);
-  const all = metrics.map((metric) => ({ metric, series: readings(metric, entries) }));
-  const loggedDays = new Set(all.flatMap((m) => m.series.map((r) => r.date)));
+  const tracked = metrics.map((metric) => ({ metric, series: readings(metric, entries) }));
+  const loggedDays = new Set(tracked.flatMap((m) => m.series.map((r) => r.date)));
   const inWindow = (r: Reading) => r.date >= from && r.date <= to;
 
-  const before = [...loggedDays].filter((d) => d < from).sort();
-  const newestBefore = before[before.length - 1];
-  if (newestBefore && newestBefore <= daysBefore(today, COMEBACK_DAYS)) return { kind: "comeback" };
+  const sortedDays = [...loggedDays].sort();
+  const firstInWindow = sortedDays.find((d) => d >= from && d <= to);
+  if (firstInWindow) {
+    const previous = sortedDays.filter((d) => d < firstInWindow).pop();
+    if (previous && previous <= daysBefore(parseISO(firstInWindow), COMEBACK_GAP_DAYS)) return { kind: "comeback" };
+  }
 
-  const personalBest = (time: boolean) =>
-    all.some(({ metric, series }) => {
-      const config = getMetricChartConfig(metric.id);
-      if (config.isYesNo || Boolean(config.timeLayout) !== time) return false;
-      if (!time && metric.type !== "performance") return false;
-      return hasPersonalBest(series, from, to, Boolean(config.lowerIsBetter));
-    });
-  if (personalBest(false)) return { kind: "pb" };
-  if (personalBest(true)) return { kind: "timePb" };
+  const bestKind = (metric: SummaryMetric): "pb" | "timePb" | null => {
+    const config = getMetricChartConfig(metric.id);
+    if (config.isYesNo) return null;
+    // Sleep Time has a time layout too, but a longer sleep is not a record to celebrate.
+    if (config.timeLayout) return metric.type === "health" ? null : "timePb";
+    return metric.type === "performance" ? "pb" : null;
+  };
+  for (const kind of ["pb", "timePb"] as const) {
+    const hit = tracked.some(
+      ({ metric, series }) =>
+        bestKind(metric) === kind &&
+        hasPersonalBest(series, from, to, Boolean(getMetricChartConfig(metric.id).lowerIsBetter)),
+    );
+    if (hit) return { kind };
+  }
 
-  const seriesOf = (id: string) => all.find((m) => m.metric.id === id)?.series ?? [];
+  const seriesOf = (id: string) => tracked.find((m) => m.metric.id === id)?.series ?? [];
   if (seriesOf("winningPercentage").some((r) => inWindow(r) && r.value === 1)) return { kind: "bigWin" };
   if ([...seriesOf("scores"), ...seriesOf("goals")].some((r) => inWindow(r) && r.value > 0)) {
     return { kind: "scoreboard" };

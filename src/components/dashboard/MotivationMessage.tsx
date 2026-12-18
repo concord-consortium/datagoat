@@ -1,9 +1,25 @@
-import { Fragment, type ReactNode } from "react";
-import { SUMMARY_TEMPLATE, WELCOME_TEMPLATE } from "../../data/motivationMessages";
+import { Fragment, type ComponentType, type ReactNode, type SVGProps } from "react";
+import StreakIcon from "@/icons/motivation-streak.svg?react";
+import PbIcon from "@/icons/motivation-pb.svg?react";
+import ComebackIcon from "@/icons/motivation-comeback.svg?react";
+import PbClockIcon from "@/icons/motivation-pb-clock.svg?react";
+import TrophyIcon from "@/icons/motivation-trophy.svg?react";
+import ScoreboardIcon from "@/icons/motivation-scoreboard.svg?react";
+import { MESSAGE_TEMPLATES } from "../../data/motivationMessages";
 import type { HeaderMessage } from "../../headerMessage/headerMessage";
+import type { RuleMessage } from "../../headerMessage/messageRules";
 import { useUser } from "../../contexts/UserContext";
 import { SportsBallIcon } from "./SportsBallIcon";
 import css from "./DashboardHeaderSlide.module.css";
+
+const RULE_ICONS: Record<RuleMessage["kind"], ComponentType<SVGProps<SVGSVGElement>>> = {
+  comeback: ComebackIcon,
+  pb: PbIcon,
+  timePb: PbClockIcon,
+  bigWin: TrophyIcon,
+  scoreboard: ScoreboardIcon,
+  streak: StreakIcon,
+};
 
 interface MotivationMessageProps {
   // Null until the day's message is chosen.
@@ -22,16 +38,22 @@ export function MotivationMessage({ message }: MotivationMessageProps) {
   const { loadState } = useUser();
   const profile = loadState.status === "loaded" ? loadState.profile : null;
   const name = getMotivationName(profile?.nickname, profile?.fullName);
-  const template = message?.kind === "summary" ? SUMMARY_TEMPLATE : WELCOME_TEMPLATE;
+  const shown = message ?? { kind: "welcome" as const };
+  const template = MESSAGE_TEMPLATES[shown.kind].replace("{days}", shown.kind === "streak" ? String(shown.days) : "");
+  const RuleIcon = shown.kind === "summary" || shown.kind === "welcome" ? null : RULE_ICONS[shown.kind];
 
   return (
     <span className={css.streakInner}>
       <span className={css.streakMsg}>{renderTemplate(template, name)}</span>
-      {message?.kind === "summary" && (
+      {shown.kind === "summary" ? (
         <span className={css.streakIcon}>
-          <SportsBallIcon ball={message.ball} />
+          <SportsBallIcon ball={shown.ball} />
         </span>
-      )}
+      ) : RuleIcon ? (
+        <span className={css.streakIcon}>
+          <RuleIcon />
+        </span>
+      ) : null}
     </span>
   );
 }

@@ -31,6 +31,7 @@ vi.mock("../../contexts/UserContext", () => ({
   useUser: () => ({ loadState: ctx.loadState }),
 }));
 
+import type { HeaderMessage } from "../../headerMessage/headerMessage";
 import { MotivationMessage } from "./MotivationMessage";
 
 const withProfile = (patch: Partial<UserProfile>) => {
@@ -72,5 +73,23 @@ describe("MotivationMessage", () => {
 
     withProfile({ nickname: "", fullName: "" });
     expect(render(<MotivationMessage message={{ kind: "welcome" }} />).container.textContent).toContain("(name)");
+  });
+
+  it("shows each data message with its icon", () => {
+    withProfile({ nickname: "Slick", fullName: "Jordan Patel" });
+    const cases: Array<[HeaderMessage, string]> = [
+      [{ kind: "comeback" }, "Welcome back! Every step counts, Slick."],
+      [{ kind: "pb" }, "New personal best! Keep pushing, Slick!"],
+      [{ kind: "timePb" }, "Slick, that’s a personal best! Keep it up."],
+      [{ kind: "bigWin" }, "Big win - your effort showed out there."],
+      [{ kind: "scoreboard" }, "On the scoreboard this week. Nice job."],
+      [{ kind: "streak", days: 4 }, "You’re on a 4-day streak. Keep going!"],
+    ];
+    for (const [message, text] of cases) {
+      const { container, unmount } = render(<MotivationMessage message={message} />);
+      expect(container.textContent).toBe(text);
+      expect(container.querySelector("svg")).not.toBeNull();
+      unmount();
+    }
   });
 });

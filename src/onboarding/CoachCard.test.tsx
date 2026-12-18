@@ -32,6 +32,7 @@ const goat = vi.hoisted(() => ({
   enter: vi.fn(),
   exit: vi.fn((): boolean => true),
   abort: vi.fn(),
+  drive: vi.fn(),
 }));
 vi.mock("../goat/coachGoat", () => goat);
 
@@ -51,6 +52,7 @@ beforeEach(() => {
   goat.enter.mockClear();
   goat.exit.mockReset().mockReturnValue(true);
   goat.abort.mockClear();
+  goat.drive.mockClear();
   ctx.register = vi.fn();
   ctx.startTour = vi.fn(() => true);
 });
@@ -360,6 +362,18 @@ describe("CoachCard", () => {
       expect(ctx.finishClose).not.toHaveBeenCalled();
     });
 
+    it("starts the goat's idle again if the tour can't start", () => {
+      setReducedMotion(false);
+      ctx.startTour = vi.fn(() => false);
+      renderInMain("dash-calendar");
+      fireEvent.click(more()!);
+      expect(goat.drive).not.toHaveBeenCalled();
+      fireEvent.transitionEnd(section(), { propertyName: "max-height" });
+      expect(goat.drive).toHaveBeenCalledOnce();
+      expect(goat.drive.mock.lastCall![0]).toMatchObject({ key: "coach-card:dashboard" });
+      expect(goat.drive.mock.lastCall![0]).not.toHaveProperty("seq");
+    });
+
     it("finishes closing the card if ✕ came before More and the tour can't start", () => {
       setReducedMotion(false);
       ctx.closingKey = "dashboard";
@@ -370,6 +384,7 @@ describe("CoachCard", () => {
       fireEvent.transitionEnd(section(), { propertyName: "max-height" });
       expect(ctx.finishClose).toHaveBeenCalledWith("dashboard");
       expect(section().style.maxHeight).toBe("0px");
+      expect(goat.drive).not.toHaveBeenCalled();
     });
 
     it("works again under reduced motion after a tour that couldn't start", () => {

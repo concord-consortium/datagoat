@@ -72,6 +72,13 @@ const FORM_STEPS: FormStep[] = [
     },
   },
   {
+    target: "form-hero",
+    edit: {
+      title: "Hero Goal",
+      body: "Add the name and the performance of your favorite athlete or coach for this metric and shoot for the stars!",
+    },
+  },
+  {
     target: "form-unit",
     edit: {
       title: "Unit",
@@ -353,6 +360,12 @@ export const TOUR_STEPS: Record<CoachScreen, TourStep[]> = {
       ringRect: { kind: "pill" },
     },
     {
+      target: "dash-chart-type",
+      title: "Bar or Pie",
+      body: "Choose between a daily bar graph that shows goals or a summary pie chart that shows % of days you have achieved that goal.",
+      ringRect: { kind: "pill" },
+    },
+    {
       target: "dash-quick-view",
       title: "Quick View",
       body: "Every metric you track gets a mini card like this — showing its average and a sparkline.",
@@ -371,6 +384,11 @@ export const TOUR_STEPS: Record<CoachScreen, TourStep[]> = {
       title: "Choose the Day",
       body: "The square next to the date shows how much you logged that day — filled means every metric was entered, a darker shade means some, and empty means none. Use the arrows to log or review another date.",
       ringRect: { kind: "inset", px: 12 },
+    },
+    {
+      target: "log-day-note",
+      title: "Notes for the Day",
+      body: "Jot down anything about today that helps you understand your data later: how you felt, the weather, a great game or an injury. Pick an emoji to sum it up at a glance.",
     },
     {
       target: "log-section-header",

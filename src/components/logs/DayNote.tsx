@@ -126,7 +126,7 @@ export function DayNote({ entry, save, disabled = false }: DayNoteProps) {
   }
 
   return (
-    <section className={css.dayNote} aria-labelledby={labelId}>
+    <section className={css.dayNote} aria-labelledby={labelId} data-tour="log-day-note">
       <div className={css.header}>
         <label id={labelId} htmlFor={noteId} className={css.label}>
           Notes

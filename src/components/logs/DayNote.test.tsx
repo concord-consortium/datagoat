@@ -23,6 +23,14 @@ const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: 
 const focus = (el: HTMLElement) => act(() => el.focus());
 const blur = (el: HTMLElement) => act(() => el.blur());
 
+describe("DayNote", () => {
+  it("carries the guided tour's hook", () => {
+    const { container } = setup();
+    expect(container.querySelector('[data-tour="log-day-note"]')?.contains(screen.getByRole("textbox", { name: "Notes" })))
+      .toBe(true);
+  });
+});
+
 describe("DayNote note", () => {
   it("shows the saved note and offers Save only while editing", () => {
     const { note } = setup({ note: "Felt strong" });

@@ -14,11 +14,13 @@ export interface ChartTypeToggleProps {
   value: ChartKind;
   onChange: (next: ChartKind) => void;
   ariaLabel: string;
+  // The data-tour id, for the guided tours (see onboarding/tourSteps).
+  tourTarget?: string;
 }
 
-export function ChartTypeToggle({ value, onChange, ariaLabel }: ChartTypeToggleProps) {
+export function ChartTypeToggle({ value, onChange, ariaLabel, tourTarget }: ChartTypeToggleProps) {
   return (
-    <div className={clsx(picker.timeRangePicker, css.toggle)} role="group" aria-label={ariaLabel}>
+    <div className={clsx(picker.timeRangePicker, css.toggle)} role="group" aria-label={ariaLabel} data-tour={tourTarget}>
       {OPTIONS.map(({ value: v, label, Icon }) => (
         <button
           key={v}

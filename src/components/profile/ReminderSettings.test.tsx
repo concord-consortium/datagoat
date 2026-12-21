@@ -241,6 +241,41 @@ describe("ReminderSettings actions", () => {
     fireEvent.click(reminderSwitch());
     await waitFor(() => expect(enable).toHaveBeenCalled());
     expect(screen.queryByText(/couldn't be turned on/)).toBeNull();
+    expect(screen.queryByText(/weren't turned on/)).toBeNull();
+  });
+
+  it("explains a dismissed prompt, with the switch back off", async () => {
+    setHook({ enable: vi.fn(async () => "dismissed" as const) });
+    renderSection();
+    fireEvent.click(reminderSwitch());
+    expect(await screen.findByText(/Notifications weren't turned on/)).toBeInTheDocument();
+    expect(reminderSwitch()).not.toBeChecked();
+    expect(screen.queryByText(/couldn't be turned on/)).toBeNull();
+  });
+
+  it("explains a dismissed prompt when adding this device", async () => {
+    setHook({ state: "on-elsewhere", addThisDevice: vi.fn(async () => "dismissed" as const) });
+    renderSection();
+    fireEvent.click(screen.getByRole("button", { name: "Get them on this device" }));
+    expect(await screen.findByText(/Notifications weren't turned on/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Get them on this device" })).toBeInTheDocument();
+  });
+
+  it("clears the dismissed message on the next try", async () => {
+    let finish!: (result: "enabled") => void;
+    const enable = vi
+      .fn<() => Promise<"dismissed" | "enabled">>()
+      .mockResolvedValueOnce("dismissed")
+      .mockImplementationOnce(() => new Promise<"enabled">((resolve) => (finish = resolve)));
+    setHook({ enable });
+    renderSection();
+    fireEvent.click(reminderSwitch());
+    expect(await screen.findByText(/Notifications weren't turned on/)).toBeInTheDocument();
+
+    fireEvent.click(reminderSwitch());
+    expect(screen.queryByText(/Notifications weren't turned on/)).toBeNull();
+    finish("enabled");
+    await waitFor(() => expect(screen.queryByText("Turning on reminders…")).toBeNull());
   });
 
   it("turning the switch off calls disable", () => {

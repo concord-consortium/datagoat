@@ -26,7 +26,8 @@ function readableTimeZone(timeZone: string): string {
 export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
   const reminders = usePushReminders();
   const { availability, state, times, timeZone, busy } = reminders;
-  const [failed, setFailed] = useState(false);
+  // Why the last try to turn on didn't work, when the section should say so.
+  const [problem, setProblem] = useState<"failed" | "dismissed" | null>(null);
   // True from the tap until enable or addThisDevice finishes. Registering
   // can take a while on a slow connection, so the section shows it's working.
   const [turningOn, setTurningOn] = useState(false);
@@ -35,14 +36,16 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
   // While turning on, the switch already shows on.
   const on = state === "on-here" || state === "on-elsewhere" || turningOn;
 
-  // Only failures need a message: "denied" shows the blocked message through
-  // `state`, and a dismissed prompt just leaves reminders off.
+  // "denied" needs no message here: it shows the blocked message through
+  // `state`. A dismissed prompt gets one, since otherwise the switch just goes
+  // back to off. Some browsers show only a small icon instead of a prompt, or
+  // stop asking after a few dismissals, so the athlete may not have seen one.
   function turnOn(action: () => Promise<EnableResult>) {
-    setFailed(false);
+    setProblem(null);
     setTurningOn(true);
     void action().then((result) => {
       setTurningOn(false);
-      setFailed(result === "failed");
+      setProblem(result === "failed" || result === "dismissed" ? result : null);
     });
   }
 
@@ -50,7 +53,7 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
     if (event.target.checked) {
       turnOn(reminders.enable);
     } else {
-      setFailed(false);
+      setProblem(null);
       reminders.disable();
     }
   }
@@ -115,9 +118,17 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
             </p>
           )}
 
-          {failed && state !== "blocked" && (
+          {problem === "failed" && state !== "blocked" && (
             <p className={css.text} role="status">
               Reminders couldn't be turned on. Check your connection, then try again.
+            </p>
+          )}
+
+          {problem === "dismissed" && state !== "blocked" && (
+            <p className={css.text} role="status">
+              Notifications weren't turned on. Try again and choose Allow. If no
+              prompt shows, check that notifications are on for this browser in your
+              device settings.
             </p>
           )}
 

@@ -499,6 +499,7 @@ describe("MetricsDataEntryLog guided-tour hooks", () => {
     expect(tourTargetIds()).toEqual(
       expect.arrayContaining([
         "log-date-nav",
+        "log-day-note",
         "log-section-header",
         "log-avg",
         "log-metric-name",

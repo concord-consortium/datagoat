@@ -107,6 +107,7 @@ import { OpenCoachCards } from "../../test/coachCards";
 import { tourTargetIds } from "../../test/tourTargets";
 import {
   expectFormOrder,
+  expectHeroHookWrapsBothFields,
   preview,
   previewChart,
   previewGoalLine,
@@ -2255,6 +2256,7 @@ describe("CustomMetricForm guided-tour hooks", () => {
     for (const absent of ["form-time-row", "form-levels", "form-display-style", "form-delete"]) {
       expect(ids).not.toContain(absent);
     }
+    expectHeroHookWrapsBothFields();
   });
 
   it("marks the time row for a Time format", async () => {
@@ -2269,6 +2271,7 @@ describe("CustomMetricForm guided-tour hooks", () => {
     const ids = tourTargetIds();
     expect(ids).toEqual(expect.arrayContaining(["form-levels", "form-display-style"]));
     expect(ids).not.toContain("form-format");
+    expect(ids).not.toContain("form-hero");
   });
 
   it("marks the Delete button when editing", () => {

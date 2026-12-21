@@ -24,10 +24,11 @@ const focus = (el: HTMLElement) => act(() => el.focus());
 const blur = (el: HTMLElement) => act(() => el.blur());
 
 describe("DayNote", () => {
-  it("carries the guided tour's hook", () => {
+  it("carries the guided tour's hook around the note and the emoji", () => {
     const { container } = setup();
-    expect(container.querySelector('[data-tour="log-day-note"]')?.contains(screen.getByRole("textbox", { name: "Notes" })))
-      .toBe(true);
+    const hook = container.querySelector('[data-tour="log-day-note"]');
+    expect(hook?.contains(screen.getByRole("textbox", { name: "Notes" }))).toBe(true);
+    expect(hook?.contains(screen.getByRole("textbox", { name: "Day emoji" }))).toBe(true);
   });
 });
 

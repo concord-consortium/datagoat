@@ -363,7 +363,6 @@ export const TOUR_STEPS: Record<CoachScreen, TourStep[]> = {
       target: "dash-chart-type",
       title: "Bar or Pie",
       body: "Choose between a daily bar graph that shows goals or a summary pie chart that shows % of days you have achieved that goal.",
-      ringRect: { kind: "pill" },
     },
     {
       target: "dash-quick-view",

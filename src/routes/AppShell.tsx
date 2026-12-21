@@ -10,6 +10,8 @@ import { useAuth } from "../contexts/AuthContext";
 import { useCustomMetrics } from "../contexts/CustomMetricsContext";
 import { useOnboardingGate } from "../hooks/useOnboardingGate";
 import { useKeepPushDeviceFresh } from "../notifications/useKeepPushDeviceFresh";
+import { useReportDayComplete } from "../notifications/useReportDayComplete";
+import { useReportDueWeekdays } from "../notifications/useReportDueWeekdays";
 import { NavMenuProvider, useNavMenu } from "../contexts/NavMenuContext";
 import { OverlayProvider } from "../contexts/OverlayContext";
 import { CoachMarkProvider } from "../onboarding/CoachMarkContext";
@@ -77,6 +79,10 @@ function AppShellInner() {
   // Once per app start: refresh this device's push registration and the
   // reminder time zone. /codap is outside the AppShell, so it never runs there.
   useKeepPushDeviceFresh();
+  // Saves whether today is fully logged, and which weekdays have anything
+  // due, so the daily reminder skips athletes with nothing left to log.
+  useReportDayComplete();
+  useReportDueWeekdays();
   const { pathname: rawPathname, state: locationState } = useLocation();
   // Shadow pathname with its normalized form so every pathname-keyed
   // check below (isAuthRoute, isDashboard, AUTH_TITLES, resolveRouteMeta,

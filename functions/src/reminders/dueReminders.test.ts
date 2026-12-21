@@ -7,6 +7,7 @@ function profile(overrides: {
   times?: unknown;
   profileComplete?: unknown;
   trackingSetupComplete?: unknown;
+  dueWeekdays?: unknown;
 } = {}): ReminderProfile {
   return {
     profileComplete: "profileComplete" in overrides ? overrides.profileComplete : true,
@@ -18,6 +19,7 @@ function profile(overrides: {
         enabled: "enabled" in overrides ? overrides.enabled : true,
         times: "times" in overrides ? overrides.times : ["09:00", "18:00"],
       },
+      ...("dueWeekdays" in overrides ? { dueWeekdays: overrides.dueWeekdays } : {}),
     },
   };
 }
@@ -30,6 +32,8 @@ describe("localParts", () => {
     expect(localParts(at("2027-01-15T14:05:00Z"), "America/New_York")).toEqual({
       date: "2027-01-15",
       minutes: 9 * 60 + 5,
+      // Jan 15, 2027 is a Friday.
+      weekday: 5,
     });
   });
 
@@ -37,6 +41,7 @@ describe("localParts", () => {
     expect(localParts(at("2027-01-15T05:00:00Z"), "America/New_York")).toEqual({
       date: "2027-01-15",
       minutes: 0,
+      weekday: 5,
     });
   });
 
@@ -45,7 +50,14 @@ describe("localParts", () => {
     expect(localParts(at("2027-01-14T20:00:00Z"), "Pacific/Auckland")).toEqual({
       date: "2027-01-15",
       minutes: 9 * 60,
+      // Still Thursday in UTC.
+      weekday: 5,
     });
+  });
+
+  it("gives Sunday as 0 and Saturday as 6", () => {
+    expect(localParts(at("2027-01-17T14:00:00Z"), "America/New_York")?.weekday).toBe(0);
+    expect(localParts(at("2027-01-16T14:00:00Z"), "America/New_York")?.weekday).toBe(6);
   });
 
   it.each([["Not/A_Zone"], [""], [undefined], [42]])("is null for the time zone %j", (zone) => {
@@ -63,7 +75,11 @@ describe("dueTimes in New York", () => {
     ["18:00", "2027-01-15T23:00:00Z", ["18:00"]],
     ["18:15", "2027-01-15T23:15:00Z", []],
   ] as const)("at local %s", (_label, iso, expected) => {
-    expect(dueTimes(profile(), at(iso))).toEqual({ localDate: "2027-01-15", times: expected });
+    expect(dueTimes(profile(), at(iso))).toEqual({
+      localDate: "2027-01-15",
+      times: expected,
+      restDay: false,
+    });
   });
 
   it("gives a run that starts a few seconds late the same answer", () => {
@@ -108,6 +124,47 @@ describe("dueTimes on daylight saving days", () => {
     const p = profile();
     expect(runsDue(p, fromIso, 30, "09:00")).toEqual([nineAm]);
     expect(runsDue(p, fromIso, 30, "18:00")).toEqual([sixPm]);
+  });
+});
+
+describe("dueTimes on rest days", () => {
+  // Friday, Jan 15, 2027, 09:00 in New York.
+  const fridayNineAm = at("2027-01-15T14:00:00Z");
+
+  it("sends on a weekday in the list", () => {
+    expect(dueTimes(profile({ dueWeekdays: [1, 3, 5] }), fridayNineAm)).toEqual({
+      localDate: "2027-01-15",
+      times: ["09:00"],
+      restDay: false,
+    });
+  });
+
+  it("sends nothing on a weekday missing from the list", () => {
+    expect(dueTimes(profile({ dueWeekdays: [1, 3] }), fridayNineAm)).toEqual({
+      localDate: "2027-01-15",
+      times: [],
+      restDay: true,
+    });
+  });
+
+  it("sends nothing on any day when the list is empty", () => {
+    expect(dueTimes(profile({ dueWeekdays: [] }), fridayNineAm)?.restDay).toBe(true);
+  });
+
+  it("sends every day when no list is saved, or it isn't a list", () => {
+    expect(dueTimes(profile(), fridayNineAm)?.times).toEqual(["09:00"]);
+    expect(dueTimes(profile({ dueWeekdays: "1,3" }), fridayNineAm)?.times).toEqual(["09:00"]);
+  });
+
+  it("uses the athlete's weekday, not the UTC one", () => {
+    // 09:00 Saturday in Auckland is still Friday in UTC.
+    const p = profile({ timeZone: "Pacific/Auckland", dueWeekdays: [5] });
+    expect(dueTimes(p, at("2027-01-15T20:00:00Z"))).toMatchObject({ times: [], restDay: true });
+  });
+
+  it("isn't a rest day when no time is due anyway", () => {
+    // 08:00 Friday: nothing due, so there is nothing to skip.
+    expect(dueTimes(profile({ dueWeekdays: [] }), at("2027-01-15T13:00:00Z"))?.restDay).toBe(false);
   });
 });
 

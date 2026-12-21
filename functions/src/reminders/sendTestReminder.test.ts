@@ -28,6 +28,7 @@ vi.mock("./reminderMessage", async (importOriginal) => {
 
 import { fake } from "./test/fakeFirestore";
 import { buildReminderMessage, REMINDER_BODY } from "./reminderMessage";
+import { localParts } from "./dueReminders";
 import { MIN_INTERVAL_MS, runTestReminder } from "./sendTestReminder";
 
 const noWait = vi.fn(async (_ms: number) => undefined);
@@ -88,6 +89,61 @@ describe("runTestReminder", () => {
     expect(buildReminderMessage).toHaveBeenCalledWith(
       expect.objectContaining({ uid: "me", time: "09:00", localDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }),
     );
+  });
+
+  describe("follows the scheduled reminder's rules", () => {
+    const today = () => localParts(new Date(), "America/New_York")!;
+    const setDueWeekdays = (dueWeekdays: number[]) => {
+      const p = fake.store.get("users/me/profile/main") as Record<string, any>;
+      fake.store.set("users/me/profile/main", { ...p, reminders: { ...p.reminders, dueWeekdays } });
+    };
+
+    it("sends nothing and says so when today is fully logged", async () => {
+      addAthlete("me", ["fid-1"]);
+      fake.store.set(`users/me/reminderLog/${today().date}`, { allLogged: true });
+
+      const result = await runTestReminder("me", 0, "true", noWait);
+
+      expect(result).toEqual({ sent: 0, failed: 0, removed: 0, skipped: "all-logged" });
+      expect(fcm.send).not.toHaveBeenCalled();
+    });
+
+    it("sends when today's marker says something is left", async () => {
+      addAthlete("me", ["fid-1"]);
+      fake.store.set(`users/me/reminderLog/${today().date}`, { allLogged: false });
+
+      const result = await runTestReminder("me", 0, "true", noWait);
+
+      expect(result).toEqual({ sent: 1, failed: 0, removed: 0 });
+    });
+
+    it("sends nothing and says so on a rest day", async () => {
+      addAthlete("me", ["fid-1"]);
+      setDueWeekdays([0, 1, 2, 3, 4, 5, 6].filter((d) => d !== today().weekday));
+
+      const result = await runTestReminder("me", 0, "true", noWait);
+
+      expect(result).toEqual({ sent: 0, failed: 0, removed: 0, skipped: "rest-day" });
+      expect(fcm.send).not.toHaveBeenCalled();
+    });
+
+    it("sends on a weekday in the list", async () => {
+      addAthlete("me", ["fid-1"]);
+      setDueWeekdays([today().weekday]);
+
+      expect((await runTestReminder("me", 0, "true", noWait)).sent).toBe(1);
+    });
+
+    it("checks the rules after the 15-second wait, like a real send", async () => {
+      addAthlete("me", ["fid-1"]);
+      const sleep = vi.fn(async () => {
+        fake.store.set(`users/me/reminderLog/${today().date}`, { allLogged: true });
+      });
+
+      const result = await runTestReminder("me", 15, "true", sleep);
+
+      expect(result.skipped).toBe("all-logged");
+    });
   });
 
   it("removes a device FCM reports gone, like the scheduled send", async () => {
@@ -153,7 +209,7 @@ describe("runTestReminder", () => {
     await runTestReminder("me", 0, "true", noWait);
     expect(JSON.stringify(log.info.mock.calls)).not.toContain("fid-secret");
     expect(log.info).toHaveBeenCalledWith(
-      "Test reminder sent.",
+      "Test reminder done.",
       expect.objectContaining({ uid: "me", sent: 1 }),
     );
   });

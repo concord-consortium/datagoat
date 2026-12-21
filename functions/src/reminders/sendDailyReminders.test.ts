@@ -201,6 +201,61 @@ describe("runDailyReminders", () => {
     expect(summary).toMatchObject({ claimed: 1, sent: 0 });
   });
 
+  it("claims but doesn't send when the app reported the day fully logged", async () => {
+    addAthlete("u1");
+    fake.store.set(LOG("u1"), { allLogged: true });
+
+    const summary = await runDailyReminders(NINE_AM, "true");
+
+    expect(fcm.send).not.toHaveBeenCalled();
+    expect(doc(LOG("u1"))).toMatchObject({
+      allLogged: true,
+      claimed: { "09:00": expect.any(FakeTimestamp) },
+      result: { "09:00": { skipped: true } },
+    });
+    expect(summary).toMatchObject({ claimed: 1, skipped: 1, sent: 0 });
+  });
+
+  it("sends when the day is marked not fully logged", async () => {
+    addAthlete("u1");
+    fake.store.set(LOG("u1"), { allLogged: false });
+
+    const summary = await runDailyReminders(NINE_AM, "true");
+
+    expect(fcm.send).toHaveBeenCalledTimes(1);
+    expect(summary).toMatchObject({ claimed: 1, skipped: 0, sent: 1 });
+  });
+
+  it("reads the marker for the athlete's own local date only", async () => {
+    addAthlete("u1");
+    // Yesterday was fully logged; today has no marker.
+    fake.store.set("users/u1/reminderLog/2027-01-14", { allLogged: true });
+
+    await runDailyReminders(NINE_AM, "true");
+
+    expect(fcm.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips a rest day with no claim and no log, and counts it", async () => {
+    addAthlete("rest");
+    addAthlete("friday");
+    // NINE_AM is a Friday (5).
+    fake.store.set("users/rest/profile/main", {
+      ...doc("users/rest/profile/main"),
+      reminders: { ...doc("users/rest/profile/main")!.reminders, dueWeekdays: [1, 3] },
+    });
+    fake.store.set("users/friday/profile/main", {
+      ...doc("users/friday/profile/main"),
+      reminders: { ...doc("users/friday/profile/main")!.reminders, dueWeekdays: [1, 3, 5] },
+    });
+
+    const summary = await runDailyReminders(NINE_AM, "true");
+
+    expect(doc(LOG("rest"))).toBeUndefined();
+    expect(fcm.send).toHaveBeenCalledTimes(1);
+    expect(summary).toMatchObject({ checked: 2, restDay: 1, due: 1, claimed: 1, sent: 1 });
+  });
+
   it("gives the message builder the athlete, time and local date", async () => {
     addAthlete("u1");
     await runDailyReminders(NINE_AM, "true");

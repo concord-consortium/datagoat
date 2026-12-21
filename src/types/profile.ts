@@ -20,6 +20,10 @@ export interface ReminderSettings {
   // that last opened the app.
   timeZone: string;
   push?: { enabled: boolean; times: ReminderTime[] };
+  // The weekdays (0 = Sunday … 6 = Saturday) with at least one tracked
+  // metric due. Reminders skip the other days. The app keeps it up to date;
+  // absent means remind every day.
+  dueWeekdays?: number[];
 }
 
 export interface UserProfile {

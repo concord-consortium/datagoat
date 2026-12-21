@@ -33,6 +33,15 @@ vi.mock("../components/auth/VerificationBanner", () => ({
   VerificationBanner: () => null,
 }));
 
+// These read the metric and entry lists, which these tests don't provide.
+// They have their own tests.
+vi.mock("../notifications/useReportDayComplete", () => ({
+  useReportDayComplete: () => undefined,
+}));
+vi.mock("../notifications/useReportDueWeekdays", () => ({
+  useReportDueWeekdays: () => undefined,
+}));
+
 vi.mock("../components/layout/HamburgerMenu", () => ({
   HamburgerMenu: () => null,
 }));

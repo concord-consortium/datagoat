@@ -49,8 +49,10 @@ const logRef = (uid: string, localDate: string) =>
   db().doc(`users/${uid}/reminderLog/${localDate}`);
 
 // Claims one reminder (athlete, local date, time) for this run, in a
-// transaction. Returns false when another run already claimed it, so two
-// overlapping runs can't both send.
+// transaction. Returns null when another run already claimed it, so two
+// overlapping runs can't both send. Otherwise returns whether the app
+// reported the day as fully logged (`allLogged`, saved by the app on the
+// same doc).
 //
 // The claim is written before sending, and never taken back. If anything
 // fails after the claim, the athlete misses that one reminder. That is on
@@ -59,13 +61,13 @@ export async function claimReminder(
   uid: string,
   localDate: string,
   time: ReminderTime,
-): Promise<boolean> {
+): Promise<{ allLogged: boolean } | null> {
   const ref = logRef(uid, localDate);
   return db().runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    if (snap.data()?.claimed?.[time] !== undefined) return false;
+    const data = (await tx.get(ref)).data();
+    if (data?.claimed?.[time] !== undefined) return null;
     tx.set(ref, { claimed: { [time]: FieldValue.serverTimestamp() } }, { merge: true });
-    return true;
+    return { allLogged: data?.allLogged === true };
   });
 }
 
@@ -155,12 +157,19 @@ export async function remindAthlete(
   time: ReminderTime,
   localDate: string,
 ): Promise<RemindOutcome> {
-  // 1. Claim it. Another run already has it when this is false.
-  if (!(await claimReminder(uid, localDate, time))) return { status: "already-claimed" };
+  // 1. Claim it. Another run already has it when this is null.
+  const claim = await claimReminder(uid, localDate, time);
+  if (claim === null) return { status: "already-claimed" };
 
   // 2. Build the message. The claim stays when the answer is "don't send",
   //    so that day isn't checked again for the rest of the window.
-  const message = await buildReminderMessage({ uid, profile, time, localDate });
+  const message = await buildReminderMessage({
+    uid,
+    profile,
+    time,
+    localDate,
+    allLogged: claim.allLogged,
+  });
   if (message === null) {
     await logRef(uid, localDate).set({ result: { [time]: { skipped: true } } }, { merge: true });
     return { status: "skipped" };
@@ -179,8 +188,12 @@ export async function remindAthlete(
 export interface RunSummary {
   checked: number;
   badTimeZone: number;
+  // Athletes with a time due but nothing to log on this weekday.
+  restDay: number;
   due: number;
   claimed: number;
+  // Claimed but not sent, because the athlete had nothing left to log.
+  skipped: number;
   sent: number;
   failed: number;
   removed: number;
@@ -210,8 +223,10 @@ export async function runDailyReminders(now: Date, enabled: string): Promise<Run
   const summary: RunSummary = {
     checked: 0,
     badTimeZone: 0,
+    restDay: 0,
     due: 0,
     claimed: 0,
+    skipped: 0,
     sent: 0,
     failed: 0,
     removed: 0,
@@ -235,12 +250,14 @@ export async function runDailyReminders(now: Date, enabled: string): Promise<Run
       logger.warn("Skipped an athlete with a bad reminder time zone.", { uid });
       return;
     }
+    if (due.restDay) summary.restDay += 1;
     for (const time of due.times) {
       summary.due += 1;
       try {
         const outcome = await remindAthlete(uid, profile, time, due.localDate);
         if (outcome.status === "already-claimed") continue;
         summary.claimed += 1;
+        if (outcome.status === "skipped") summary.skipped += 1;
         if (outcome.status === "sent") {
           summary.sent += outcome.sent;
           summary.failed += outcome.failed;

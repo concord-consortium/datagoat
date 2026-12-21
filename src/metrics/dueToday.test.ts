@@ -6,6 +6,7 @@ import {
   metricsDueOn,
   remainingToLog,
   formatDueDays,
+  weekdaysWithDue,
 } from "./dueToday";
 import type { MetricSchedule } from "../types/metricSchedule";
 import type { MetricDefinition } from "./types";
@@ -167,6 +168,28 @@ describe("metricsDueOn", () => {
 // remainingToLog is history-aware: a scheduled day is done by an entry since
 // the previous scheduled day, or, for weekly, a full week's entries in the 7
 // days ending then.
+describe("weekdaysWithDue", () => {
+  const metric = (id: string, schedule: MetricSchedule) => ({ id, schedule });
+
+  it("is every weekday when a daily metric is tracked", () => {
+    expect(weekdaysWithDue([metric("a", { period: "daily" })])).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  });
+
+  it("joins the weekly metrics' days, Sunday as 0", () => {
+    expect(
+      weekdaysWithDue([
+        metric("a", { period: "weekly", count: 1 }),
+        metric("b", { period: "weekly", count: 2, days: [0, 2] }),
+      ]),
+    ).toEqual([0, 2, 3]);
+  });
+
+  it("is empty when nothing has a daily or weekly schedule", () => {
+    expect(weekdaysWithDue([metric("a", { period: "monthly" }), { id: "b" }])).toEqual([]);
+    expect(weekdaysWithDue([])).toEqual([]);
+  });
+});
+
 describe("remainingToLog", () => {
   it("counts a daily metric as remaining until it is logged that day", () => {
     const metrics = [

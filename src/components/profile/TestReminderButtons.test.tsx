@@ -56,6 +56,18 @@ describe("TestReminderButtons", () => {
     expect(await screen.findByText("Test reminder sent.")).toBeInTheDocument();
   });
 
+  it.each([
+    ["rest-day", "No reminder sent: nothing is due today. Daily reminders skip rest days too."],
+    [
+      "all-logged",
+      "No reminder sent: you've logged everything due today. Daily reminders skip that day too.",
+    ],
+  ] as const)("says why nothing was sent (%s)", async (result, text) => {
+    pendingSend()(result);
+    fireEvent.click(now());
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
   it("asks to wait when tests come too fast", async () => {
     pendingSend()("too-soon");
     fireEvent.click(now());

@@ -19,6 +19,8 @@ export interface ReminderProfile {
   reminders?: {
     timeZone?: unknown;
     push?: { enabled?: unknown; times?: unknown };
+    // Weekdays with something due (0 = Sunday). The app saves it.
+    dueWeekdays?: unknown;
   };
 }
 
@@ -27,7 +29,11 @@ export interface LocalParts {
   date: string;
   // Minutes since local midnight, 0 to 1439.
   minutes: number;
+  // The local weekday, 0 = Sunday … 6 = Saturday, like Date.getDay().
+  weekday: number;
 }
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 // One formatter per time zone, reused across athletes and runs.
 const formatters = new Map<string, Intl.DateTimeFormat>();
@@ -43,6 +49,7 @@ function formatterFor(timeZone: string): Intl.DateTimeFormat {
       day: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
+      weekday: "short",
     });
     formatters.set(timeZone, formatter);
   }
@@ -65,6 +72,7 @@ export function localParts(now: Date, timeZone: unknown): LocalParts | null {
   return {
     date: `${get("year")}-${get("month")}-${get("day")}`,
     minutes: Number(get("hour")) * 60 + Number(get("minute")),
+    weekday: WEEKDAYS.indexOf(get("weekday")),
   };
 }
 
@@ -77,12 +85,23 @@ export interface DueResult {
   localDate: string;
   // The reminder times due in this run. Often empty.
   times: ReminderTime[];
+  // True when a time would be due, but nothing is due on this weekday.
+  restDay: boolean;
+}
+
+// True when the app's `dueWeekdays` list leaves out this weekday, so nothing
+// is due. With no list saved, no day is a rest day.
+export function isRestDay(profile: ReminderProfile, weekday: number): boolean {
+  const dueWeekdays = profile.reminders?.dueWeekdays;
+  return Array.isArray(dueWeekdays) && !dueWeekdays.includes(weekday);
 }
 
 // The athlete's reminder times that are due at `now`. Null when the saved
 // time zone is bad, so the caller can log it. Nothing is due until the
 // athlete has finished setup: before that there is nothing to log, and the
-// reminder's link would be redirected.
+// reminder's link would be redirected. Nothing is due on a rest day: a
+// weekday missing from the app's `dueWeekdays`. With no list saved, every
+// day counts.
 //
 // This doesn't look at what was already sent. The trigger claims each send
 // in a transaction, which also stops two overlapping runs from both sending.
@@ -96,7 +115,7 @@ export function dueTimes(profile: ReminderProfile, now: Date): DueResult | null 
     profile.trackingSetupComplete === true &&
     push?.enabled === true &&
     Array.isArray(push.times);
-  if (!ready) return { localDate: local.date, times: [] };
+  if (!ready) return { localDate: local.date, times: [], restDay: false };
 
   const saved = push.times as unknown[];
   const times = REMINDER_TIMES.filter((time) => {
@@ -104,5 +123,8 @@ export function dueTimes(profile: ReminderProfile, now: Date): DueResult | null 
     const start = minutesOf(time);
     return local.minutes >= start && local.minutes < start + WINDOW_MINUTES;
   });
-  return { localDate: local.date, times };
+  if (times.length > 0 && isRestDay(profile, local.weekday)) {
+    return { localDate: local.date, times: [], restDay: true };
+  }
+  return { localDate: local.date, times, restDay: false };
 }

@@ -2,14 +2,15 @@
 // on staging don't have to wait for 9am or 6pm. Called from the Daily
 // Reminders section in staging builds only.
 //
-// It sends the same message as the scheduled function, but skips the claim
-// and the reminder log, so it can be repeated. It only ever reaches the
-// caller's own devices.
+// It follows the scheduled function's rules (no reminder on a rest day or a
+// fully logged day), so testers can check them, and says which rule skipped
+// it. It skips the claim and writes no reminder log, so it can be repeated.
+// It only ever reaches the caller's own devices.
 import { FieldValue } from "firebase-admin/firestore";
 import { defineString } from "firebase-functions/params";
 import * as logger from "firebase-functions/logger";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
-import { localParts, type ReminderProfile, type ReminderTime } from "./dueReminders";
+import { isRestDay, localParts, type ReminderProfile, type ReminderTime } from "./dueReminders";
 import { buildReminderMessage } from "./reminderMessage";
 import { db, sendToAthleteDevices, type SendResult } from "./sendDailyReminders";
 
@@ -23,6 +24,13 @@ export const ALLOWED_DELAYS_SECONDS = [0, 15];
 
 // At most one test reminder per athlete in this time.
 export const MIN_INTERVAL_MS = 10_000;
+
+export interface TestResult extends SendResult {
+  // Why nothing was sent, when a rule skipped it.
+  skipped?: "rest-day" | "all-logged";
+}
+
+const NOT_SENT: SendResult = { sent: 0, failed: 0, removed: 0 };
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -45,7 +53,7 @@ export async function runTestReminder(
   delaySeconds: unknown,
   enabled: string,
   sleep: (ms: number) => Promise<void> = wait,
-): Promise<SendResult> {
+): Promise<TestResult> {
   if (enabled !== "true") {
     throw new HttpsError("failed-precondition", "Test reminders are off on this project.");
   }
@@ -65,12 +73,23 @@ export async function runTestReminder(
   const time: ReminderTime =
     Array.isArray(saved) && saved.includes("09:00") && !saved.includes("18:00") ? "09:00" : "18:00";
   const now = new Date();
-  const localDate =
-    localParts(now, profile.reminders?.timeZone)?.date ?? now.toISOString().slice(0, 10);
+  const local = localParts(now, profile.reminders?.timeZone);
+  const localDate = local?.date ?? now.toISOString().slice(0, 10);
 
-  const message = await buildReminderMessage({ uid, profile, time, localDate });
-  const result = message ? await sendToAthleteDevices(uid, message) : { sent: 0, failed: 0, removed: 0 };
-  logger.info("Test reminder sent.", { uid, delaySeconds, ...result });
+  // The scheduled function's rules, in its order: rest day, then the day's
+  // "all logged" marker.
+  let result: TestResult;
+  if (local !== null && isRestDay(profile, local.weekday)) {
+    result = { ...NOT_SENT, skipped: "rest-day" };
+  } else {
+    const log = (await db().doc(`users/${uid}/reminderLog/${localDate}`).get()).data();
+    const allLogged = log?.allLogged === true;
+    const message = await buildReminderMessage({ uid, profile, time, localDate, allLogged });
+    result = message
+      ? await sendToAthleteDevices(uid, message)
+      : { ...NOT_SENT, skipped: allLogged ? "all-logged" : undefined };
+  }
+  logger.info("Test reminder done.", { uid, delaySeconds, ...result });
   return result;
 }
 

@@ -1,7 +1,8 @@
 // The staging-only "send me a test reminder" action. It calls the
 // sendTestReminder Cloud Function, which sends the real reminder to the
-// signed-in athlete's own devices. Production builds never show it, and
-// production's function refuses it.
+// signed-in athlete's own devices, following the daily reminder's rules
+// (nothing on a rest day or a fully logged day). Production builds never
+// show it, and production's function refuses it.
 //
 // It calls the function with a plain request, not Firebase's Functions
 // client. That client calls Messaging's getToken() on every call when
@@ -13,7 +14,7 @@ export const TEST_REMINDERS_IN_THIS_BUILD = import.meta.env.MODE === "staging";
 
 export type TestReminderDelay = 0 | 15;
 
-export type TestReminderResult = "sent" | "too-soon" | "failed";
+export type TestReminderResult = "sent" | "rest-day" | "all-logged" | "too-soon" | "failed";
 
 const PROJECT_ID = import.meta.env.VITE_FIREBASE_PROJECT_ID;
 
@@ -27,8 +28,9 @@ function functionUrl(): string {
 // Longer than the 15-second delay plus the send.
 const TIMEOUT_MS = 70_000;
 
-// Resolves once the reminder is sent (after the delay). Uses Firebase's
-// callable request format: { data } in, { result } or { error } out.
+// Resolves once the reminder is sent or skipped (after the delay). Uses
+// Firebase's callable request format: { data } in, { result } or { error }
+// out.
 export async function sendTestReminder(delaySeconds: TestReminderDelay): Promise<TestReminderResult> {
   try {
     const idToken = await auth.currentUser?.getIdToken();
@@ -39,8 +41,14 @@ export async function sendTestReminder(delaySeconds: TestReminderDelay): Promise
       body: JSON.stringify({ data: { delaySeconds } }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (response.ok) return "sent";
-    const body = (await response.json().catch(() => null)) as { error?: { status?: string } } | null;
+    const body = (await response.json().catch(() => null)) as {
+      result?: { skipped?: unknown };
+      error?: { status?: string };
+    } | null;
+    if (response.ok) {
+      const skipped = body?.result?.skipped;
+      return skipped === "rest-day" || skipped === "all-logged" ? skipped : "sent";
+    }
     return body?.error?.status === "RESOURCE_EXHAUSTED" ? "too-soon" : "failed";
   } catch {
     return "failed";

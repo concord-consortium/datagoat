@@ -21,16 +21,19 @@ export interface ReminderContext {
   profile: ReminderProfile;
   time: ReminderTime;
   localDate: string;
+  // True when the app reported that the athlete has logged everything due
+  // on localDate (`allLogged` on that day's reminder log).
+  allLogged: boolean;
 }
 
 // The reminder for one athlete at one time, or null for "don't send".
 //
-// This version sends the same line to everyone and never returns null. It
-// takes the athlete and is async so a later version can read what the
-// athlete has left to log and skip the reminder when nothing is left,
-// without changing its caller.
+// Sends the same line to everyone who still has something to log. It is
+// async so a later version can read what the athlete has left to log and
+// name it, without changing its caller.
 export async function buildReminderMessage(
-  _context: ReminderContext,
+  context: ReminderContext,
 ): Promise<ReminderMessage | null> {
+  if (context.allLogged) return null;
   return { title: REMINDER_TITLE, body: REMINDER_BODY, link: REMINDER_LINK };
 }

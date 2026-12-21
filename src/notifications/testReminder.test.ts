@@ -50,6 +50,14 @@ describe("sendTestReminder", () => {
     expect(source).not.toMatch(/from "firebase\/functions"|import\("firebase\/functions"\)/);
   });
 
+  it.each(["rest-day", "all-logged"] as const)(
+    "reports a send the daily reminder's rules skipped (%s)",
+    async (skipped) => {
+      reply(200, { result: { sent: 0, failed: 0, removed: 0, skipped } });
+      expect(await sendTestReminder(0)).toBe(skipped);
+    },
+  );
+
   it("reports 'too soon' for the function's rate limit", async () => {
     reply(429, { error: { status: "RESOURCE_EXHAUSTED", message: "Wait" } });
     expect(await sendTestReminder(0)).toBe("too-soon");

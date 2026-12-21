@@ -57,6 +57,7 @@ import type { MetricOverride } from "../../types/metricOverrides";
 import { getBaseMetricChartConfig } from "../../charts/metricChartConfig";
 import {
   expectFormOrder,
+  expectHeroHookWrapsBothFields,
   preview,
   previewChart,
   previewGoalLine,
@@ -834,6 +835,7 @@ describe("MetricOverrideForm guided-tour hooks", () => {
       expect.arrayContaining([
         "form-name",
         "form-goal",
+        "form-hero",
         "form-unit",
         "form-schedule",
         "form-yaxis",
@@ -845,5 +847,11 @@ describe("MetricOverrideForm guided-tour hooks", () => {
     for (const absent of ["form-category", "form-type", "form-format", "form-decimals", "form-delete"]) {
       expect(ids).not.toContain(absent);
     }
+    expectHeroHookWrapsBothFields();
+  });
+
+  it("leaves out the hero hook on a metric that has no hero goal", () => {
+    renderForm(hydration);
+    expect(tourTargetIds()).not.toContain("form-hero");
   });
 });

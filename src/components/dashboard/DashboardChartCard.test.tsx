@@ -144,6 +144,7 @@ describe("DashboardChartCard", () => {
     expect(hook("dash-chart-picker")?.querySelector("select")).toBeTruthy();
     expect(hook("dash-chart")?.tagName.toLowerCase()).toBe("svg");
     expect(hook("dash-range")?.getAttribute("role")).toBe("group");
+    expect(hook("dash-chart-type")?.getAttribute("aria-label")).toMatch(/graph type/);
   });
 
   it("seeds the dropdown to the first tracked metric and reflects its name in the chart <title>", () => {

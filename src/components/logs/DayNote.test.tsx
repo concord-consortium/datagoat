@@ -23,6 +23,15 @@ const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: 
 const focus = (el: HTMLElement) => act(() => el.focus());
 const blur = (el: HTMLElement) => act(() => el.blur());
 
+describe("DayNote", () => {
+  it("carries the guided tour's hook around the note and the emoji", () => {
+    const { container } = setup();
+    const hook = container.querySelector('[data-tour="log-day-note"]');
+    expect(hook?.contains(screen.getByRole("textbox", { name: "Notes" }))).toBe(true);
+    expect(hook?.contains(screen.getByRole("textbox", { name: "Day emoji" }))).toBe(true);
+  });
+});
+
 describe("DayNote note", () => {
   it("shows the saved note and offers Save only while editing", () => {
     const { note } = setup({ note: "Felt strong" });

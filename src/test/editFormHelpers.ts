@@ -36,3 +36,10 @@ export function expectFormOrder(order: FormOrder) {
     ).toBeTruthy();
   }
 }
+
+// The hero tour step highlights both hero fields as one block.
+export function expectHeroHookWrapsBothFields() {
+  const hero = document.querySelector('[data-tour="form-hero"]')!;
+  expect(hero.contains(screen.getByLabelText("Hero (optional)"))).toBe(true);
+  expect(hero.contains(screen.getByLabelText("Hero goal (optional)"))).toBe(true);
+}

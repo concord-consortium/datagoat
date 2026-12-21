@@ -225,6 +225,7 @@ export function DashboardChartCard({
           value={chartKind}
           onChange={chooseChartKind}
           ariaLabel={`${metric.name} graph type`}
+          tourTarget="dash-chart-type"
         />
       </div>
     </div>

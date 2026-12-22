@@ -8,7 +8,7 @@
 /* The rig's SVG, white. */
 .goat svg {
   display: block;
-  fill: #FFFFFF;
+  fill: var(--goat-fill, #FFFFFF);
   height: var(--goat-height);
   overflow: visible;
   width: var(--goat-width);

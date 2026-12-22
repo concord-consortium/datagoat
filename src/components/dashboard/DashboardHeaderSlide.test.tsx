@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, act } from "@testing-library/react";
+import { render, act, fireEvent } from "@testing-library/react";
 
 import type { ProfileLoadState, UserProfile } from "../../types/profile";
 
@@ -62,6 +62,40 @@ vi.mock("../../contexts/UserContext", () => ({
   useUser: () => ({ loadState: ctx.loadState }),
 }));
 
+// The goat's own behavior is tested in MessageGoat.test.tsx; here only what the header tells it.
+const goatProps = vi.hoisted(() => ({ last: null as { active: boolean; holding: boolean } | null }));
+vi.mock("./MessageGoat", () => ({
+  MessageGoat: (props: { active: boolean; holding: boolean }) => {
+    goatProps.last = props;
+    return null;
+  },
+}));
+
+import type { HeaderMessageState } from "../../headerMessage/useHeaderMessage";
+
+const header = vi.hoisted(() => ({
+  state: {
+    message: null,
+    summary: null,
+    cardOpen: false,
+    openCard: () => {},
+    closeCard: () => {},
+  } as HeaderMessageState,
+}));
+
+vi.mock("../../headerMessage/useHeaderMessage", () => ({
+  useHeaderMessage: () => header.state,
+}));
+
+const SUMMARY_STATE = (patch: Partial<HeaderMessageState> = {}): HeaderMessageState => ({
+  message: { kind: "summary", ball: "tennis" },
+  summary: { weekStart: "2026-12-06", lines: ["One.", "Two.", "Three."] },
+  cardOpen: false,
+  openCard: vi.fn(),
+  closeCard: vi.fn(),
+  ...patch,
+});
+
 import {
   DashboardHeaderSlide,
   WORDMARK_HOLD_MS,
@@ -101,6 +135,7 @@ describe("DashboardHeaderSlide", () => {
   let mql: ReturnType<typeof makeMatchMedia>;
 
   beforeEach(() => {
+    header.state = { message: null, summary: null, cardOpen: false, openCard: vi.fn(), closeCard: vi.fn() };
     vi.clearAllMocks();
     ctx.isAnyOverlayOpen = false;
     coach.registered = null;
@@ -224,6 +259,126 @@ describe("DashboardHeaderSlide", () => {
       expect.any(Function),
     );
     expect(mql._listeners.size).toBe(0);
+  });
+
+  describe("weekly summary", () => {
+    it("makes the summary slide a button that opens the card", () => {
+      header.state = SUMMARY_STATE();
+      const { container } = render(<DashboardHeaderSlide />);
+      const button = container.querySelector<HTMLButtonElement>("button[aria-controls]");
+      expect(button?.textContent).toContain("your week in review is ready");
+      expect(button?.getAttribute("aria-expanded")).toBe("false");
+      fireEvent.click(button!);
+      expect(header.state.openCard).toHaveBeenCalledOnce();
+    });
+
+    it("keeps the welcome slide as plain text", () => {
+      header.state = { ...header.state, message: { kind: "welcome" } };
+      const { container } = render(<DashboardHeaderSlide />);
+      expect(container.querySelector("button[aria-controls]")).toBeNull();
+      expect(container.textContent).toContain("Time to log some data.");
+    });
+
+    it("shows the card while it is open, and holds on the summary slide", async () => {
+      header.state = SUMMARY_STATE({ cardOpen: true });
+      const { container, getByRole } = render(<DashboardHeaderSlide />);
+      const items = () => container.querySelectorAll(`[class*='headerSlideItem']`);
+      expect(items()[1].className).toMatch(/active/);
+      expect(getByRole("region", { name: "Your week in review" })).toBeTruthy();
+      await act(async () => {
+        vi.advanceTimersByTime(WORDMARK_HOLD_MS + MOTIVATION_HOLD_MS * 2);
+      });
+      expect(items()[1].className).toMatch(/active/);
+    });
+
+    it("tells the goat its slide is up, and to hold still while the card is open", async () => {
+      header.state = SUMMARY_STATE();
+      const { rerender } = render(<DashboardHeaderSlide />);
+      expect(goatProps.last).toMatchObject({ active: false, holding: false });
+      await act(async () => {
+        vi.advanceTimersByTime(WORDMARK_HOLD_MS + 10);
+      });
+      expect(goatProps.last).toMatchObject({ active: true, holding: false });
+      header.state = SUMMARY_STATE({ cardOpen: true });
+      rerender(<DashboardHeaderSlide />);
+      expect(goatProps.last).toMatchObject({ active: true, holding: true });
+    });
+
+    it("keeps the goat going until its slide has fully left", async () => {
+      header.state = SUMMARY_STATE();
+      render(<DashboardHeaderSlide />);
+      await act(async () => {
+        vi.advanceTimersByTime(WORDMARK_HOLD_MS + 10);
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(MOTIVATION_HOLD_MS + 10);
+      });
+      expect(goatProps.last).toMatchObject({ active: true });
+      await act(async () => {
+        vi.advanceTimersByTime(EXIT_RESET_MS + 10);
+      });
+      expect(goatProps.last).toMatchObject({ active: false });
+    });
+
+    it("hides the card while it is closed", () => {
+      header.state = SUMMARY_STATE();
+      const { queryByRole } = render(<DashboardHeaderSlide />);
+      expect(queryByRole("region", { name: "Your week in review" })).toBeNull();
+    });
+
+    it("closes the card from its close button", () => {
+      header.state = SUMMARY_STATE({ cardOpen: true });
+      const { getByRole } = render(<DashboardHeaderSlide />);
+      fireEvent.click(getByRole("button", { name: "Close week in review" }));
+      expect(header.state.closeCard).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("weekly summary focus and rotation", () => {
+    it("resumes rotating once the card closes", async () => {
+      header.state = SUMMARY_STATE({ cardOpen: true });
+      const { container, rerender } = render(<DashboardHeaderSlide />);
+      const items = () => container.querySelectorAll(`[class*='headerSlideItem']`);
+      expect(items()[1].className).toMatch(/active/);
+      header.state = { ...header.state, cardOpen: false };
+      rerender(<DashboardHeaderSlide />);
+      await act(async () => {
+        vi.advanceTimersByTime(MOTIVATION_HOLD_MS + 10);
+      });
+      expect(items()[0].className).toMatch(/active/);
+    });
+
+    it("moves focus to the card's heading on open and back to the summary on close", () => {
+      header.state = SUMMARY_STATE({
+        openCard: vi.fn(() => {
+          header.state = { ...header.state, cardOpen: true };
+        }),
+        closeCard: vi.fn(() => {
+          header.state = { ...header.state, cardOpen: false };
+        }),
+      });
+      const { container, getByRole, rerender } = render(<DashboardHeaderSlide />);
+      const summaryButton = container.querySelector<HTMLButtonElement>("button[aria-controls]")!;
+
+      fireEvent.click(summaryButton);
+      rerender(<DashboardHeaderSlide />);
+      expect(document.activeElement).toBe(getByRole("heading", { name: "Your week in review" }));
+
+      fireEvent.click(getByRole("button", { name: "Close week in review" }));
+      rerender(<DashboardHeaderSlide />);
+      expect(document.activeElement).toBe(summaryButton);
+    });
+
+    it("makes the summary button focusable only while its slide is active", async () => {
+      header.state = SUMMARY_STATE();
+      const { container } = render(<DashboardHeaderSlide />);
+      const summaryButton = container.querySelector<HTMLButtonElement>("button[aria-controls]")!;
+      expect(summaryButton.tabIndex).toBe(-1);
+      await act(async () => {
+        vi.advanceTimersByTime(WORDMARK_HOLD_MS + 10);
+      });
+      expect(summaryButton.tabIndex).toBe(0);
+    });
   });
 
   describe("logo", () => {

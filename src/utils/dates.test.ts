@@ -5,6 +5,7 @@ import {
   historyOffsetFromISO,
   daysAgoFromISO,
   isoAtDaysAgo,
+  addDaysISO,
   toISO,
   shortFmt,
   fmtDate,
@@ -135,5 +136,26 @@ describe("daysAgoFromISO across DST boundaries", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 2, 12, 0, 0));
     expect(daysAgoFromISO("2026-11-01")).toBe(1);
+  });
+});
+
+describe("addDaysISO", () => {
+  it("adds and subtracts days across month and year ends", () => {
+    expect(addDaysISO("2026-12-06", 7)).toBe("2026-12-13");
+    expect(addDaysISO("2026-12-30", 3)).toBe("2027-01-02");
+    expect(addDaysISO("2026-03-01", -1)).toBe("2026-02-28");
+    expect(addDaysISO("2026-12-16", 0)).toBe("2026-12-16");
+  });
+
+  it("steps over a DST change by whole days", () => {
+    const originalTZ = process.env.TZ;
+    process.env.TZ = "America/New_York";
+    try {
+      expect(addDaysISO("2026-03-07", 2)).toBe("2026-03-09");
+      expect(addDaysISO("2026-11-02", -2)).toBe("2026-10-31");
+    } finally {
+      if (originalTZ === undefined) delete process.env.TZ;
+      else process.env.TZ = originalTZ;
+    }
   });
 });

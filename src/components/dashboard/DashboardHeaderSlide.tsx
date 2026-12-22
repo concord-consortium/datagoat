@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useIsAnyOverlayOpen } from "../../contexts/OverlayContext";
 import { MotivationMessage } from "./MotivationMessage";
+import { WeeklySummaryCard } from "./WeeklySummaryCard";
+import { useHeaderMessage } from "../../headerMessage/useHeaderMessage";
 import { CoachLogoButton } from "../../onboarding/CoachLogoButton";
 import { useCoachMark } from "../../onboarding/CoachMarkContext";
 import css from "./DashboardHeaderSlide.module.css";
@@ -46,6 +48,16 @@ export function DashboardHeaderSlide() {
   const isAnyOverlayOpen = useIsAnyOverlayOpen();
   const { registered } = useCoachMark();
   const timerRef = useRef<number | null>(null);
+  const header = useHeaderMessage();
+  const cardId = useId();
+  const summaryButtonRef = useRef<HTMLButtonElement>(null);
+  const [focusCard, setFocusCard] = useState(false);
+  // Everything keys off the card actually rendering, so the carousel never
+  // holds with no card on screen.
+  const cardShown = header.cardOpen && header.summary !== null && header.message?.kind === "summary";
+  // The goat keeps going until its slide is fully off screen, so its reset
+  // to the starting pose never shows.
+  const goatActive = slide === 1 || exitingSlide === 1;
 
   const advance = useCallback(() => {
     setSlide((prev) => {
@@ -71,10 +83,11 @@ export function DashboardHeaderSlide() {
     return () => window.clearTimeout(id);
   }, [exitingSlide]);
 
-  // Reduced-motion + overlay pause guard. Three reactive inputs:
+  // Reduced-motion, overlay and summary-card pause guard. Four reactive inputs:
   //   - mq.matches (prefers-reduced-motion at schedule time AND at OS toggle)
   //   - isAnyOverlayOpen (pause while any modal Dialog is open per
   //                       "Ambient-animation coordination")
+  //   - cardShown (hold on the summary slide while its card is open)
   //   - slide (the next-tick uses the CURRENT slide's hold value)
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -88,7 +101,7 @@ export function DashboardHeaderSlide() {
 
     const schedule = () => {
       clear();
-      if (mq.matches || isAnyOverlayOpen) return;
+      if (mq.matches || isAnyOverlayOpen || cardShown) return;
       const hold = HOLD_TIMES[slide];
       timerRef.current = window.setTimeout(advance, hold);
     };
@@ -106,7 +119,23 @@ export function DashboardHeaderSlide() {
       clear();
       mq.removeEventListener("change", onMqChange);
     };
-  }, [slide, isAnyOverlayOpen, advance]);
+  }, [slide, isAnyOverlayOpen, cardShown, advance]);
+
+  // The open card belongs to the summary slide, so the tagline stays out.
+  useEffect(() => {
+    if (cardShown && slide !== 1) advance();
+  }, [cardShown, slide, advance]);
+
+  const openSummary = () => {
+    setFocusCard(true);
+    header.openCard();
+  };
+
+  const closeSummary = () => {
+    header.closeCard();
+    setFocusCard(false);
+    summaryButtonRef.current?.focus();
+  };
 
   // Goat-tap-to-advance handler. Same `advance()` call as the timer; the
   // schedule effect re-fires after the slide change and resets the
@@ -124,14 +153,16 @@ export function DashboardHeaderSlide() {
   }
 
   return (
-    <div className={css.shell}>
+    <div className={css.shell} data-dashboard-header>
       <div className={css.screenHeader}>
-        <img
-          className={css.speedLines}
-          src={speedLines}
-          alt=""
-          aria-hidden="true"
-        />
+        <span className={css.speedLinesClip}>
+          <img
+            className={css.speedLines}
+            src={speedLines}
+            alt=""
+            aria-hidden="true"
+          />
+        </span>
         {registered ? (
           <CoachLogoButton imgClassName={css.brandLogoImg} />
         ) : (
@@ -168,11 +199,35 @@ export function DashboardHeaderSlide() {
           className={`${css.headerSlideItem} ${css.headerContentStreak} ${slideClass(1)}`}
           aria-hidden={slide !== 1}
         >
-          <MotivationMessage active={slide === 1} />
+          {header.message?.kind === "summary" ? (
+            <button
+              ref={summaryButtonRef}
+              type="button"
+              className={css.summaryButton}
+              onClick={openSummary}
+              aria-expanded={cardShown}
+              aria-controls={cardId}
+              tabIndex={slide === 1 ? 0 : -1}
+              data-skip-link-exclude
+            >
+              <MotivationMessage message={header.message} active={goatActive} holding={cardShown} />
+            </button>
+          ) : (
+            <MotivationMessage message={header.message} active={goatActive} holding={cardShown} />
+          )}
         </div>
       </div>
       </div>
-      <div className={css.accentLine} aria-hidden="true" />
+      <div className={css.accentLine} data-accent-line aria-hidden="true" />
+      {cardShown && header.summary && header.message?.kind === "summary" && (
+        <WeeklySummaryCard
+          id={cardId}
+          summary={header.summary}
+          ball={header.message.ball}
+          focusOnOpen={focusCard}
+          onClose={closeSummary}
+        />
+      )}
     </div>
   );
 }

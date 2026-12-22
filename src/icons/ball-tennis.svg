@@ -1,0 +1,1 @@
+<svg viewBox="0 0 24 24" fill="var(--subtext)"><defs><mask id="ball-tennis-cut"><circle cx="12" cy="12" r="11" fill="white"/><path d="M3.2 5.5c4.6 2.8 4.6 10.2 0 13M20.8 5.5c-4.6 2.8-4.6 10.2 0 13" fill="none" stroke="black" stroke-width="1.6"/></mask></defs><circle cx="12" cy="12" r="11" mask="url(#ball-tennis-cut)"/></svg>

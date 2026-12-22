@@ -26,7 +26,7 @@ vi.mock("./reminderMessage", async (importOriginal) => {
   return { ...actual, buildReminderMessage: vi.fn(actual.buildReminderMessage) };
 });
 
-import { fake } from "./test/fakeFirestore";
+import { FakeTimestamp, fake } from "./test/fakeFirestore";
 import { buildReminderMessage, REMINDER_BODY } from "./reminderMessage";
 import { localParts } from "./dueReminders";
 import { MIN_INTERVAL_MS, runTestReminder } from "./sendTestReminder";
@@ -204,6 +204,13 @@ describe("runTestReminder", () => {
     vi.setSystemTime(new Date(Date.now() + MIN_INTERVAL_MS));
     await runTestReminder("me", 0, "true", noWait);
     expect(fcm.send).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the time of the last test outside the athlete's own data", async () => {
+    addAthlete("me", ["fid-1"]);
+    await runTestReminder("me", 0, "true", noWait);
+    expect(fake.store.get("reminderTests/me")?.at).toBeInstanceOf(FakeTimestamp);
+    expect([...fake.store.keys()].some((p) => p.startsWith("users/me/reminderTest"))).toBe(false);
   });
 
   it("logs a summary without device IDs", async () => {

@@ -35,9 +35,11 @@ const NOT_SENT: SendResult = { sent: 0, failed: 0, removed: 0 };
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 // Claims this athlete's test slot in a transaction. False when the last test
-// was less than MIN_INTERVAL_MS ago.
+// was less than MIN_INTERVAL_MS ago. The doc is outside users/{uid}, where
+// the rules let no client write, so an athlete can't delete it to skip the
+// wait.
 async function claimTestSlot(uid: string, nowMs: number): Promise<boolean> {
-  const ref = db().doc(`users/${uid}/reminderTest/last`);
+  const ref = db().doc(`reminderTests/${uid}`);
   return db().runTransaction(async (tx) => {
     const last = (await tx.get(ref)).data()?.at;
     if (typeof last?.toMillis === "function" && nowMs - last.toMillis() < MIN_INTERVAL_MS) {

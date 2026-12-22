@@ -99,7 +99,7 @@ All app data lives under `/users/{uid}/` in Firestore:
 | `/users/{uid}/competitionEntries/{YYYY-MM-DD}` | One [`CompetitionEntry`](src/types/data.ts) per day — `metrics: Record<string, number \| string>` keyed by metric id |
 | `/users/{uid}/pushDevices/{fid}` | One doc per device that gets reminders, keyed by its Firebase Installation ID (FID) — `createdAt`, `lastSeenAt`, `lastDeliveredAt`. See [Daily reminders](#daily-reminders) |
 | `/users/{uid}/reminderLog/{YYYY-MM-DD}` | One doc per day in the athlete's time zone — `claimed.{time}` and `result.{time}` from the server, `allLogged` from the app |
-| `/users/{uid}/reminderTest/last` | When the athlete last sent a test reminder (`at`), for the 10-second limit |
+| `/reminderTests/{uid}` | When the athlete last sent a test reminder (`at`), for the 10-second limit. Server only: it sits outside `/users/{uid}`, so the rules let no client read or write it, and an athlete can't delete it to skip the limit |
 
 The doc id IS the date string, which is what makes the per-date upsert trivially correct (no separate query for "today's row"). One entry per metric per day is intentional — see COMPETITION LOG UI for the daily TOTAL column users log against (two-a-day training, prelim+final track days, AM/PM splits all collapse into the day's total). The health side is the same shape for the same reason.
 

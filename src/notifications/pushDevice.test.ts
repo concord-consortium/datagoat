@@ -13,6 +13,8 @@ const state = vi.hoisted(() => ({
   callback: null as ((fid: string) => void) | null,
   fid: "fid-1",
   messaging: {} as object | null,
+  // The signed-in athlete's ID.
+  signedIn: "athlete-1" as string | null,
   calls: [] as string[],
 }));
 
@@ -54,6 +56,11 @@ vi.mock("firebase/messaging", () => ({
 }));
 
 vi.mock("../firebase", () => ({
+  auth: {
+    get currentUser() {
+      return state.signedIn === null ? null : { uid: state.signedIn };
+    },
+  },
   db: {},
   VAPID_KEY: "test-vapid-key",
   getMessagingLazy: () => Promise.resolve(state.messaging),
@@ -106,6 +113,7 @@ beforeEach(async () => {
   state.callback = null;
   state.fid = "fid-1";
   state.messaging = {};
+  state.signedIn = "athlete-1";
   state.calls = [];
   vi.clearAllMocks();
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -326,6 +334,7 @@ describe("isDeviceDocMissing", () => {
 
   it("is false with no local record, or another athlete's", async () => {
     expect(await mod.isDeviceDocMissing(UID)).toBe(false);
+    state.signedIn = "athlete-2";
     await mod.registerThisDevice("athlete-2");
     expect(await mod.isDeviceDocMissing(UID)).toBe(false);
   });
@@ -408,9 +417,16 @@ describe("unregisterThisDevice", () => {
 describe("registerThisDevice after another athlete", () => {
   const OTHER = "athlete-2";
 
-  it("unregisters the other athlete's device first, then registers with a new FID", async () => {
+  // The other athlete registers, signs out, and this athlete signs in.
+  async function registerOther() {
+    state.signedIn = OTHER;
     await mod.registerThisDevice(OTHER);
+    state.signedIn = UID;
     state.calls = [];
+  }
+
+  it("unregisters the other athlete's device first, then registers with a new FID", async () => {
+    await registerOther();
 
     expect(await mod.registerThisDevice(UID)).toBe("fid-new");
     expect(state.calls).toEqual(["unregister", "deleteInstallation", "onRegistered", "register"]);
@@ -421,14 +437,32 @@ describe("registerThisDevice after another athlete", () => {
   });
 
   it("rejects without registering when the other athlete's device can't be unregistered", async () => {
-    await mod.registerThisDevice(OTHER);
-    state.calls = [];
+    await registerOther();
     state.deleteInstallationError = new Error("offline");
 
     await expect(mod.registerThisDevice(UID)).rejects.toThrow("another athlete");
     expect(state.calls).not.toContain("register");
     expect(mod.readLocalDevice()).toMatchObject({ uid: OTHER, fid: "fid-1" });
     expect(state.docs.has(docPath("fid-1"))).toBe(false);
+  });
+
+  it("does nothing for an athlete who has signed out since the call was made", async () => {
+    // This athlete's refresh resumes after they sign out and OTHER signs in
+    // and registers.
+    state.signedIn = OTHER;
+    await mod.registerThisDevice(OTHER);
+    state.calls = [];
+
+    await expect(mod.registerThisDevice(UID)).rejects.toThrow("no longer signed in");
+    expect(state.calls).toEqual([]);
+    expect(state.fid).toBe("fid-1");
+    expect(mod.readLocalDevice()).toMatchObject({ uid: OTHER, fid: "fid-1" });
+  });
+
+  it("does nothing when no one is signed in", async () => {
+    state.signedIn = null;
+    await expect(mod.registerThisDevice(UID)).rejects.toThrow("no longer signed in");
+    expect(state.calls).toEqual([]);
   });
 });
 

@@ -13,7 +13,7 @@ import {
   type Messaging,
   type Unsubscribe,
 } from "firebase/messaging";
-import { db, deleteThisInstallation, getMessagingLazy, VAPID_KEY } from "../firebase";
+import { auth, db, deleteThisInstallation, getMessagingLazy, VAPID_KEY } from "../firebase";
 import { logError } from "../utils/logError";
 
 const LOCAL_KEY = "datagoat:pushDevice";
@@ -156,6 +156,12 @@ export async function registerThisDevice(
   const messaging = await getMessagingLazy();
   if (!messaging) throw new Error("Push reminders aren't available on this device");
 
+  // A caller that waited (for example, on the network) may call for an
+  // athlete who has since signed out. Going on would unregister the device
+  // of the athlete signed in now, below.
+  if (auth.currentUser?.uid !== uid) {
+    throw new Error("The athlete to register is no longer signed in");
+  }
   // Another athlete's record means the device may still get their
   // reminders, and still has their FID. Registering now would reuse it.
   if (otherAthletesRecord(uid)) await unregisterThisDevice();

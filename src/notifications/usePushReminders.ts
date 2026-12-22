@@ -145,7 +145,9 @@ export function usePushReminders(): PushReminders {
       setPermission(result);
       if (result === "denied") return "denied";
       if (result !== "granted") return "dismissed";
-      await registerThisDevice(uid, { force: true });
+      // A fresh registration, so turning reminders off and on repairs a
+      // device that FCM dropped.
+      await registerThisDevice(uid, { fresh: true });
       return "enabled";
     },
     [uid],

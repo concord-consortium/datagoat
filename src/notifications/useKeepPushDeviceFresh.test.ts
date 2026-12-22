@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   updateProfile: vi.fn(),
   readLocalDevice: vi.fn(),
   isThisDeviceRegistered: vi.fn(),
+  isDeviceDocMissing: vi.fn(),
   registerThisDevice: vi.fn(),
   unregisterThisDevice: vi.fn(),
   pushAvailability: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock("../contexts/UserContext", () => ({
 vi.mock("./pushDevice", () => ({
   readLocalDevice: m.readLocalDevice,
   isThisDeviceRegistered: m.isThisDeviceRegistered,
+  isDeviceDocMissing: m.isDeviceDocMissing,
   registerThisDevice: m.registerThisDevice,
   unregisterThisDevice: m.unregisterThisDevice,
 }));
@@ -54,6 +56,7 @@ beforeEach(() => {
   m.updateProfile.mockResolvedValue(undefined);
   m.readLocalDevice.mockReturnValue({ uid: "athlete-1", fid: "fid-1", lastUploadAt: 0 });
   m.isThisDeviceRegistered.mockReturnValue(true);
+  m.isDeviceDocMissing.mockResolvedValue(false);
   m.registerThisDevice.mockResolvedValue("fid-1");
   m.unregisterThisDevice.mockResolvedValue(undefined);
   m.pushAvailability.mockResolvedValue("available");
@@ -70,9 +73,23 @@ describe("useKeepPushDeviceFresh", () => {
   it("registers an enrolled device again, without forcing the upload", async () => {
     renderHook(() => useKeepPushDeviceFresh());
     await waitFor(() =>
-      expect(m.registerThisDevice).toHaveBeenCalledWith("athlete-1", { force: false }),
+      expect(m.registerThisDevice).toHaveBeenCalledWith("athlete-1", {
+        force: false,
+        fresh: false,
+      }),
     );
     expect(m.unregisterThisDevice).not.toHaveBeenCalled();
+  });
+
+  it("makes a fresh registration when the server removed this device's doc", async () => {
+    m.isDeviceDocMissing.mockResolvedValue(true);
+    renderHook(() => useKeepPushDeviceFresh());
+    await waitFor(() =>
+      expect(m.registerThisDevice).toHaveBeenCalledWith("athlete-1", {
+        force: false,
+        fresh: true,
+      }),
+    );
   });
 
   it("runs once per app start, not on every render or profile change", async () => {
@@ -168,7 +185,10 @@ describe("useKeepPushDeviceFresh", () => {
     m.readLocalDevice.mockReturnValue({ uid: "athlete-3", fid: "fid-3", lastUploadAt: 0 });
     rerender();
     await waitFor(() =>
-      expect(m.registerThisDevice).toHaveBeenCalledWith("athlete-3", { force: false }),
+      expect(m.registerThisDevice).toHaveBeenCalledWith("athlete-3", {
+        force: false,
+        fresh: false,
+      }),
     );
   });
 });
@@ -185,7 +205,10 @@ describe("useKeepPushDeviceFresh in the iPhone or iPad Home Screen app", () => {
   it("joins a device that already has permission, with no tap", async () => {
     renderHook(() => useKeepPushDeviceFresh());
     await waitFor(() =>
-      expect(m.registerThisDevice).toHaveBeenCalledWith("athlete-1", { force: true }),
+      expect(m.registerThisDevice).toHaveBeenCalledWith("athlete-1", {
+        force: true,
+        fresh: false,
+      }),
     );
   });
 

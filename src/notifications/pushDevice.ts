@@ -5,7 +5,7 @@
 //
 // This device's state is also saved in the browser, so the app can tell
 // "reminders are on for this device" apart from "on for another device".
-import { deleteDoc, doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { deleteDoc, doc, getDocFromServer, serverTimestamp, setDoc } from "firebase/firestore";
 import { onRegistered, register, unregister, type Unsubscribe } from "firebase/messaging";
 import { db, getMessagingLazy, VAPID_KEY } from "../firebase";
 import { logError } from "../utils/logError";
@@ -116,15 +116,21 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 // Registers this device and saves its FID under the athlete. Resolves with
 // the FID. Call it after notification permission is granted. `force` uploads
 // the FID even if it was uploaded less than a day ago.
+//
+// `fresh` also makes a new registration with FCM, and implies `force`.
+// register() alone sends the registration to FCM only the first time, when
+// the FID changes, or once a week. So after FCM drops this device (the
+// server then removes its doc), register() alone leaves it dropped for up to
+// a week. unregister() first clears the SDK's saved registration.
 export async function registerThisDevice(
   uid: string,
-  { force = false }: { force?: boolean } = {},
+  { force = false, fresh = false }: { force?: boolean; fresh?: boolean } = {},
 ): Promise<string> {
   const messaging = await getMessagingLazy();
   if (!messaging) throw new Error("Push reminders aren't available on this device");
 
   callbackUid = uid;
-  forceNextUpload = forceNextUpload || force;
+  forceNextUpload = forceNextUpload || force || fresh;
   latestUpload = null;
   // The callback must be set before register(), which fails without one.
   stopCallback?.();
@@ -140,6 +146,13 @@ export async function registerThisDevice(
   return withTimeout(
     (async () => {
       const serviceWorkerRegistration = await navigator.serviceWorker.ready;
+      if (fresh) {
+        // A failure here (for example, no registration to delete) still
+        // leaves the SDK's saved registration cleared, so go on.
+        await unregister(messaging).catch((err) =>
+          logError(err, { stage: "pushDevice.freshUnregister" }),
+        );
+      }
       await register(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration });
       // register() calls the callback before it finishes.
       if (latestUpload === null) throw new Error("register() finished without an FID");
@@ -147,6 +160,20 @@ export async function registerThisDevice(
     })(),
     REGISTER_TIMEOUT_MS,
   );
+}
+
+// True when the server removed this device's doc, which it does when FCM
+// reports the device gone. Asks the server, not the local cache, which may
+// still hold the doc. False when the answer is unknown (for example,
+// offline) or when this device has no record for the athlete.
+export async function isDeviceDocMissing(uid: string): Promise<boolean> {
+  const local = readLocalDevice();
+  if (local?.uid !== uid) return false;
+  try {
+    return !(await getDocFromServer(deviceDoc(uid, local.fid))).exists();
+  } catch {
+    return false;
+  }
 }
 
 export function isThisDeviceRegistered(uid: string): boolean {

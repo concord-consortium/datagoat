@@ -2,7 +2,9 @@
 // - Clears a push record that another athlete left on this device.
 // - Registers this device again when it gets reminders, so the SDK can
 //   refresh the registration and the FID is uploaded (at most once a day
-//   unless it changed).
+//   unless it changed). If the server removed this device's doc (FCM
+//   reported the device gone), makes a fresh registration and saves the doc
+//   again.
 // - In the iPhone or iPad Home Screen app, registers a device that isn't
 //   registered yet when reminders are on and permission is already granted.
 // - Saves this device's time zone when reminders are on and it changed, so
@@ -12,6 +14,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useUser } from "../contexts/UserContext";
 import { logError } from "../utils/logError";
 import {
+  isDeviceDocMissing,
   isThisDeviceRegistered,
   readLocalDevice,
   registerThisDevice,
@@ -63,7 +66,8 @@ export function useKeepPushDeviceFresh(): void {
       const joinQuietly = !registered && isIosDevice() && isStandalone() && permissionGranted();
       if (!registered && !joinQuietly) return;
       if ((await pushAvailability()) !== "available") return;
-      await registerThisDevice(uid, { force: joinQuietly });
+      const fresh = registered && (await isDeviceDocMissing(uid));
+      await registerThisDevice(uid, { force: joinQuietly, fresh });
     })().catch((err) => logError(err, { stage: "pushDevice.refresh" }));
   }, [uid, profile, updateProfile]);
 }

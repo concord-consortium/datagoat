@@ -7,6 +7,8 @@ const state = vi.hoisted(() => ({
   docs: new Map<string, Record<string, unknown>>(),
   setDocError: null as Error | null,
   deleteDocError: null as Error | null,
+  getDocError: null as Error | null,
+  unregisterError: null as Error | null,
   // The fake SDK keeps one onRegistered callback, like the real one.
   callback: null as ((fid: string) => void) | null,
   fid: "fid-1",
@@ -20,6 +22,10 @@ vi.mock("firebase/firestore", () => ({
   setDoc: vi.fn(async (path: string, data: Record<string, unknown>) => {
     if (state.setDocError) throw state.setDocError;
     state.docs.set(path, { ...state.docs.get(path), ...data });
+  }),
+  getDocFromServer: vi.fn(async (path: string) => {
+    if (state.getDocError) throw state.getDocError;
+    return { exists: () => state.docs.has(path) };
   }),
   deleteDoc: vi.fn(async (path: string) => {
     if (state.deleteDocError) throw state.deleteDocError;
@@ -44,6 +50,7 @@ vi.mock("firebase/messaging", () => ({
   }),
   unregister: vi.fn(async () => {
     state.calls.push("unregister");
+    if (state.unregisterError) throw state.unregisterError;
   }),
 }));
 
@@ -89,6 +96,8 @@ beforeEach(async () => {
   state.docs.clear();
   state.setDocError = null;
   state.deleteDocError = null;
+  state.getDocError = null;
+  state.unregisterError = null;
   state.callback = null;
   state.fid = "fid-1";
   state.messaging = {};
@@ -222,6 +231,27 @@ describe("registerThisDevice", () => {
     expect(mod.readLocalDevice()).toBeNull();
   });
 
+  it("makes a fresh registration: unregister() before register(), and uploads", async () => {
+    await mod.registerThisDevice(UID);
+    state.docs.clear();
+    state.calls = [];
+
+    await mod.registerThisDevice(UID, { fresh: true });
+    expect(state.calls).toEqual(["onRegistered", "unregister", "register"]);
+    expect(state.docs.has(docPath("fid-1"))).toBe(true);
+  });
+
+  it("still registers when the fresh unregister() fails", async () => {
+    state.unregisterError = new Error("network");
+    expect(await mod.registerThisDevice(UID, { fresh: true })).toBe("fid-1");
+    expect(state.calls).toEqual(["onRegistered", "unregister", "register"]);
+  });
+
+  it("doesn't unregister() without fresh", async () => {
+    await mod.registerThisDevice(UID, { force: true });
+    expect(state.calls).not.toContain("unregister");
+  });
+
   it("rejects when push isn't available on this device", async () => {
     state.messaging = null;
     await expect(mod.registerThisDevice(UID)).rejects.toThrow("aren't available");
@@ -235,6 +265,32 @@ describe("registerThisDevice", () => {
     const check = expect(result).rejects.toThrow("timed out");
     await vi.advanceTimersByTimeAsync(mod.REGISTER_TIMEOUT_MS);
     await check;
+  });
+});
+
+describe("isDeviceDocMissing", () => {
+  it("is false while the server has this device's doc", async () => {
+    await mod.registerThisDevice(UID);
+    expect(await mod.isDeviceDocMissing(UID)).toBe(false);
+  });
+
+  it("is true after the server removed the doc", async () => {
+    await mod.registerThisDevice(UID);
+    state.docs.clear();
+    expect(await mod.isDeviceDocMissing(UID)).toBe(true);
+  });
+
+  it("is false when the server can't be reached", async () => {
+    await mod.registerThisDevice(UID);
+    state.docs.clear();
+    state.getDocError = new Error("offline");
+    expect(await mod.isDeviceDocMissing(UID)).toBe(false);
+  });
+
+  it("is false with no local record, or another athlete's", async () => {
+    expect(await mod.isDeviceDocMissing(UID)).toBe(false);
+    await mod.registerThisDevice("athlete-2");
+    expect(await mod.isDeviceDocMissing(UID)).toBe(false);
   });
 });
 

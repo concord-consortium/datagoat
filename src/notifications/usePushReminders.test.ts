@@ -16,7 +16,7 @@ const updateProfile = vi.hoisted(() =>
   }),
 );
 const registerThisDevice = vi.hoisted(() =>
-  vi.fn(async (_uid: string, _options?: { force?: boolean }) => {
+  vi.fn(async (_uid: string, _options?: { force?: boolean; fresh?: boolean }) => {
     state.calls.push("register");
     return "fid-1";
   }),
@@ -133,7 +133,7 @@ describe("usePushReminders.enable", () => {
     });
 
     expect(state.calls).toEqual(["requestPermission", "register", "updateProfile"]);
-    expect(registerThisDevice).toHaveBeenCalledWith("athlete-1", { force: true });
+    expect(registerThisDevice).toHaveBeenCalledWith("athlete-1", { fresh: true });
     expect(updateProfile).toHaveBeenCalledWith({
       reminders: { timeZone: ZONE, push: { enabled: true, times: ["18:00"] } },
     });
@@ -207,7 +207,7 @@ describe("usePushReminders.addThisDevice", () => {
     await act(async () => {
       expect(await result.current.addThisDevice()).toBe("enabled");
     });
-    expect(registerThisDevice).toHaveBeenCalledWith("athlete-1", { force: true });
+    expect(registerThisDevice).toHaveBeenCalledWith("athlete-1", { fresh: true });
     expect(updateProfile).not.toHaveBeenCalled();
   });
 });

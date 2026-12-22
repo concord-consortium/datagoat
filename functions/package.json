@@ -24,5 +24,9 @@
   "devDependencies": {
     "typescript": "~5.9.3",
     "vitest": "^4.1.5"
+  },
+  "//": "The override holds @firebase/database-compat at 2.1.7. Later versions, and the @firebase packages they bring in, need Node 24.12 or later, but these functions run on Node 22. Remove it when the functions move to Node 24.",
+  "overrides": {
+    "@firebase/database-compat": "2.1.7"
   }
 }

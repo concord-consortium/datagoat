@@ -7,6 +7,8 @@ const state = vi.hoisted(() => ({
   docs: new Map<string, Record<string, unknown>>(),
   setDocError: null as Error | null,
   deleteDocError: null as Error | null,
+  // Offline, a delete waits for the server.
+  deleteDocPending: false,
   getDocError: null as Error | null,
   unregisterError: null as Error | null,
   deleteInstallationError: null as Error | null,
@@ -30,6 +32,7 @@ vi.mock("firebase/firestore", () => ({
   }),
   deleteDoc: vi.fn(async (path: string) => {
     if (state.deleteDocError) throw state.deleteDocError;
+    if (state.deleteDocPending) return new Promise<never>(() => {});
     state.docs.delete(path);
   }),
 }));
@@ -103,6 +106,7 @@ beforeEach(async () => {
   state.docs.clear();
   state.setDocError = null;
   state.deleteDocError = null;
+  state.deleteDocPending = false;
   state.getDocError = null;
   state.unregisterError = null;
   state.deleteInstallationError = null;
@@ -364,6 +368,16 @@ describe("unregisterThisDevice", () => {
     expect(logError).toHaveBeenCalledWith(state.deleteDocError, {
       stage: "pushDevice.deleteDevice",
     });
+  });
+
+  it("unregisters and clears the record at once while the doc delete waits offline", async () => {
+    await mod.registerThisDevice(UID);
+    state.deleteDocPending = true;
+
+    void mod.unregisterThisDevice(UID);
+
+    expect(mod.readLocalDevice()).toBeNull();
+    await vi.waitFor(() => expect(state.calls).toContain("unregister"));
   });
 
   it("doesn't throw when unregister() fails", async () => {

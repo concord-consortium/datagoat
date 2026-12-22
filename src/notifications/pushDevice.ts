@@ -200,28 +200,31 @@ export function isThisDeviceRegistered(uid: string): boolean {
   );
 }
 
-// Removes this device: deletes its doc under the athlete (when the saved
-// record is theirs), unregisters it from FCM, and clears the saved record.
+// Removes this device: clears the saved record, deletes its doc under the
+// athlete (when the saved record is theirs), and unregisters it from FCM.
 // Never throws, so it can't make a sign-out fail.
+//
+// The doc delete and unregister() run side by side. Offline, the delete
+// waits for the server, and sign-out stops waiting after a few seconds;
+// unregister() must not wait behind it. The record is cleared first, so
+// nothing that finishes late can clear a later athlete's record.
 export async function unregisterThisDevice(uid: string): Promise<void> {
   const local = readLocalDevice();
   stopCallback?.();
   stopCallback = null;
   callbackUid = null;
   forceNextUpload = false;
+  clearLocalDevice();
 
-  if (local?.uid === uid) {
-    try {
-      await deleteDoc(deviceDoc(uid, local.fid));
-    } catch (err) {
-      logError(err, { stage: "pushDevice.deleteDevice" });
-    }
-  }
-  try {
+  const deleteTheDoc =
+    local?.uid === uid
+      ? deleteDoc(deviceDoc(uid, local.fid)).catch((err) =>
+          logError(err, { stage: "pushDevice.deleteDevice" }),
+        )
+      : Promise.resolve();
+  const unregisterHere = (async () => {
     const messaging = await getMessagingLazy();
     if (messaging) await unregister(messaging);
-  } catch (err) {
-    logError(err, { stage: "pushDevice.unregister" });
-  }
-  clearLocalDevice();
+  })().catch((err) => logError(err, { stage: "pushDevice.unregister" }));
+  await Promise.all([deleteTheDoc, unregisterHere]);
 }

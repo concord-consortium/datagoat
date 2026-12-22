@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrackedMetric } from "../components/logs/useTrackedMetrics";
 import type { UserProfile } from "../types/profile";
@@ -217,5 +217,60 @@ describe("useReportDayComplete", () => {
     rerender();
     await waitFor(() => expect(m.setDoc).toHaveBeenCalledTimes(2));
     expect(written()[1]).toEqual([LOG, { allLogged: true }]);
+  });
+
+  describe("when the date changes with no data change", () => {
+    const NEXT_LOG = "users/athlete-1/reminderLog/2027-01-16";
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+      vi.setSystemTime(new Date("2027-01-15T17:00:00Z"));
+      // Both days are logged, so the new day's doc gets allLogged: true.
+      m.logged = new Set([
+        "hydration/2027-01-15",
+        "sleepTime/2027-01-15",
+        "hydration/2027-01-16",
+        "sleepTime/2027-01-16",
+      ]);
+    });
+
+    it("writes the new day's doc soon after midnight while the app is open", () => {
+      render();
+      expect(written()).toEqual([[LOG, { allLogged: true }]]);
+
+      // 00:00 on Jan 16 in New York is 05:00 UTC.
+      vi.setSystemTime(new Date("2027-01-16T05:00:00Z"));
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(written()).toEqual([
+        [LOG, { allLogged: true }],
+        [NEXT_LOG, { allLogged: true }],
+      ]);
+    });
+
+    it("writes the new day's doc when the app comes back the next day", () => {
+      render();
+      expect(written()).toEqual([[LOG, { allLogged: true }]]);
+
+      // 07:00 on Jan 16 in New York. The interval hasn't run yet.
+      vi.setSystemTime(new Date("2027-01-16T12:00:00Z"));
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(written()).toEqual([
+        [LOG, { allLogged: true }],
+        [NEXT_LOG, { allLogged: true }],
+      ]);
+    });
+
+    it("writes nothing more while the date stays the same", () => {
+      render();
+      act(() => {
+        vi.advanceTimersByTime(5 * 60_000);
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(written()).toEqual([[LOG, { allLogged: true }]]);
+    });
   });
 });

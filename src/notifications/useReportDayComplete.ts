@@ -11,7 +11,7 @@
 // A missing or false marker means the reminder goes out. So this writes
 // `true` only when every list it needs has loaded, and a failed write only
 // means one reminder the athlete didn't need.
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { doc, setDoc } from "firebase/firestore";
 import { metricRendersRow, useTrackedMetrics } from "../components/logs/useTrackedMetrics";
 import { useAuth } from "../contexts/AuthContext";
@@ -24,6 +24,32 @@ import { metricsDueOn, remainingToLog } from "../metrics/dueToday";
 import { buildWasLogged } from "../utils/healthCompleteness";
 import { logError } from "../utils/logError";
 import { activeReminderTimeZone, midnightOf, reminderLocalDate } from "./reminderDate";
+
+// How often the open app checks the date. The date changes at most a minute
+// after midnight in the reminder time zone, long before the first reminder.
+const DATE_CHECK_MS = 60_000;
+
+// The athlete's date in their reminder time zone. It stays current when the
+// app stays open across midnight, or comes back from the background the next
+// day with no data change that would run the effect again.
+function useReminderDate(timeZone: string | undefined): string | null {
+  const [date, setDate] = useState(() => reminderLocalDate(new Date(), timeZone));
+  useEffect(() => {
+    const check = () => setDate(reminderLocalDate(new Date(), timeZone));
+    check();
+    // Timers are slowed in a background tab, so a return to the page checks too.
+    const timer = window.setInterval(check, DATE_CHECK_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [timeZone]);
+  return date;
+}
 
 export function useReportDayComplete(): void {
   const { user } = useAuth();
@@ -41,6 +67,7 @@ export function useReportDayComplete(): void {
   const uid = user?.uid ?? null;
   const profile = loadState.status === "loaded" ? loadState.profile : null;
   const timeZone = activeReminderTimeZone(profile);
+  const date = useReminderDate(timeZone);
   const loaded =
     !customsLoading &&
     !overridesLoading &&
@@ -49,9 +76,7 @@ export function useReportDayComplete(): void {
     competition.status === "loaded";
 
   useEffect(() => {
-    if (uid === null || timeZone === undefined || !loaded) return;
-    const date = reminderLocalDate(new Date(), timeZone);
-    if (date === null) return;
+    if (uid === null || timeZone === undefined || !loaded || date === null) return;
 
     const day = midnightOf(date);
     const wasLogged = buildWasLogged(tracked, {
@@ -76,5 +101,5 @@ export function useReportDayComplete(): void {
         logError(err, { stage: "reminders.reportDayComplete" });
       },
     );
-  }, [uid, timeZone, loaded, tracked, health, performance, competition]);
+  }, [uid, timeZone, date, loaded, tracked, health, performance, competition]);
 }

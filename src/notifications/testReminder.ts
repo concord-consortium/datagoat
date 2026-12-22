@@ -48,14 +48,19 @@ export async function sendTestReminder(delaySeconds: TestReminderDelay): Promise
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const body = (await response.json().catch(() => null)) as {
-      result?: { sent?: unknown; skipped?: unknown };
+      result?: { sent?: unknown; failed?: unknown; removed?: unknown; skipped?: unknown };
       error?: { status?: string };
     } | null;
     if (response.ok) {
       const skipped = body?.result?.skipped;
       if (skipped === "rest-day" || skipped === "all-logged") return skipped;
-      // No device got it: none is saved, or each one was found gone.
-      return body?.result?.sent === 0 ? "no-device" : "sent";
+      const result = body?.result;
+      if (result?.sent !== 0) return "sent";
+      // Nothing sent, and some device that failed is still saved: trying
+      // again may work. Otherwise none is saved, or each one was found gone.
+      const failed = typeof result.failed === "number" ? result.failed : 0;
+      const removed = typeof result.removed === "number" ? result.removed : 0;
+      return failed > removed ? "failed" : "no-device";
     }
     return body?.error?.status === "RESOURCE_EXHAUSTED" ? "too-soon" : "failed";
   } catch {

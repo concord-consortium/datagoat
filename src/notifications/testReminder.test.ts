@@ -65,6 +65,18 @@ describe("sendTestReminder", () => {
     expect(await sendTestReminder(0)).toBe("no-device");
   });
 
+  it("reports a failure when nothing was sent and a failed device is still saved", async () => {
+    reply(200, { result: { sent: 0, failed: 1, removed: 0 } });
+    expect(await sendTestReminder(0)).toBe("failed");
+    reply(200, { result: { sent: 0, failed: 2, removed: 1 } });
+    expect(await sendTestReminder(0)).toBe("failed");
+  });
+
+  it("reports it sent when at least one device got it", async () => {
+    reply(200, { result: { sent: 1, failed: 1, removed: 0 } });
+    expect(await sendTestReminder(0)).toBe("sent");
+  });
+
   it("reports 'too soon' for the function's rate limit", async () => {
     reply(429, { error: { status: "RESOURCE_EXHAUSTED", message: "Wait" } });
     expect(await sendTestReminder(0)).toBe("too-soon");

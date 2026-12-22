@@ -5,7 +5,11 @@ import type { UserProfile } from "../types/profile";
 
 const m = vi.hoisted(() => ({
   uid: "athlete-1" as string | null,
-  loadState: { status: "loading" } as { status: string; profile?: Partial<UserProfile> },
+  loadState: { status: "loading" } as {
+    status: string;
+    profile?: Partial<UserProfile>;
+    fromCache?: boolean;
+  },
   updateProfile: vi.fn(),
   readLocalDevice: vi.fn(),
   isThisDeviceRegistered: vi.fn(),
@@ -90,6 +94,22 @@ describe("useKeepPushDeviceFresh", () => {
         fresh: true,
       }),
     );
+  });
+
+  it("waits for the server's copy of the profile, not the local one", async () => {
+    // The local copy says reminders are off; the server's says on.
+    m.loadState = {
+      status: "loaded",
+      profile: { reminders: { timeZone: HERE, push: { enabled: false, times: ["18:00"] } } },
+      fromCache: true,
+    };
+    const { rerender } = renderHook(() => useKeepPushDeviceFresh());
+    await flush();
+    expect(m.registerThisDevice).not.toHaveBeenCalled();
+
+    loaded({ timeZone: HERE, push: { enabled: true, times: ["18:00"] } });
+    rerender();
+    await waitFor(() => expect(m.registerThisDevice).toHaveBeenCalledTimes(1));
   });
 
   it("runs once per app start, not on every render or profile change", async () => {

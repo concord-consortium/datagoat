@@ -30,7 +30,11 @@ export function useKeepPushDeviceFresh(): void {
   const { user } = useAuth();
   const { loadState, updateProfile } = useUser();
   const uid = user?.uid ?? null;
-  const profile = loadState.status === "loaded" ? loadState.profile : null;
+  // Wait for the server's copy. The local copy can be out of date (for
+  // example, reminders turned on from another device), and this runs only
+  // once per app start.
+  const profile =
+    loadState.status === "loaded" && loadState.fromCache !== true ? loadState.profile : null;
   // The athlete this already ran for. A different athlete signing in later
   // in the same app start gets their own run.
   const doneFor = useRef<string | null>(null);

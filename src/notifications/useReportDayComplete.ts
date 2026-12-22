@@ -54,8 +54,8 @@ function useReminderDate(timeZone: string | undefined): string | null {
 export function useReportDayComplete(): void {
   const { user } = useAuth();
   const { loadState } = useUser();
-  const { loading: customsLoading } = useCustomMetrics();
-  const { loading: overridesLoading } = useMetricOverrides();
+  const { loading: customsLoading, failed: customsFailed } = useCustomMetrics();
+  const { loading: overridesLoading, failed: overridesFailed } = useMetricOverrides();
   const { health, performance, competition } = useData();
   const allTracked = useTrackedMetrics();
   const tracked = useMemo(() => allTracked.filter(metricRendersRow), [allTracked]);
@@ -68,9 +68,14 @@ export function useReportDayComplete(): void {
   const profile = loadState.status === "loaded" ? loadState.profile : null;
   const timeZone = activeReminderTimeZone(profile);
   const date = useReminderDate(timeZone);
+  // After a failed read of the metric definitions or schedules, some due
+  // metric may be missing, so "all logged" could be wrong. Save nothing
+  // then: a missing marker means the reminder goes out.
   const loaded =
     !customsLoading &&
     !overridesLoading &&
+    !customsFailed &&
+    !overridesFailed &&
     health.status === "loaded" &&
     performance.status === "loaded" &&
     competition.status === "loaded";

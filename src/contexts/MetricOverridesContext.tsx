@@ -75,6 +75,10 @@ interface MetricOverridesValue {
   // True until the first snapshot lands (or there is no user / a test
   // seed short-circuits the subscription).
   loading: boolean;
+  // True when the subscription failed. Firestore stops a listener after an
+  // error, so `overrides` may be missing some for the rest of the session.
+  // Code that saves something worked out from them should check it.
+  failed: boolean;
   getOverride: (metricId: string) => MetricOverride | undefined;
   saveOverride: (metricId: string, patch: MetricOverridePatch) => Promise<void>;
 }
@@ -173,6 +177,7 @@ export function MetricOverridesProvider({
   const [loading, setLoading] = useState<boolean>(
     initialOverrides === undefined,
   );
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (initialOverrides !== undefined) {
@@ -185,6 +190,7 @@ export function MetricOverridesProvider({
       return;
     }
     setLoading(true);
+    setFailed(false);
     // Every doc in this subcollection is by construction owned by the
     // path uid, so no ownerId where-clause is needed.
     const overridesRef = collection(
@@ -206,6 +212,7 @@ export function MetricOverridesProvider({
       (err) => {
         // eslint-disable-next-line no-console
         console.error("MetricOverrides onSnapshot error", err);
+        setFailed(true);
         setLoading(false);
       },
     );
@@ -284,11 +291,12 @@ export function MetricOverridesProvider({
     () => ({
       overrides,
       loading,
+      failed,
       getOverride: (metricId) =>
         overrides.find((o) => o.metricId === metricId),
       saveOverride,
     }),
-    [overrides, loading, saveOverride],
+    [overrides, loading, failed, saveOverride],
   );
 
   return (
@@ -303,6 +311,7 @@ export function MetricOverridesProvider({
 const NOOP_VALUE: MetricOverridesValue = {
   overrides: [],
   loading: false,
+  failed: false,
   getOverride: () => undefined,
   saveOverride: async () => {
     throw new Error("saveOverride called without MetricOverridesProvider");

@@ -48,6 +48,10 @@ interface CustomMetricsValue {
   // the snapshot having actually arrived — e.g., the edit form should
   // not Navigate away until it knows whether the metricId resolves.
   loading: boolean;
+  // True when the subscription failed. Firestore stops a listener after an
+  // error, so `metrics` may be missing some definitions for the rest of the
+  // session. Code that saves something worked out from them should check it.
+  failed: boolean;
   addMetric: (
     input: Omit<CustomMetricDef, "id" | "ownerId" | "createdAt" | "updatedAt">,
   ) => Promise<CustomMetricDef>;
@@ -205,6 +209,7 @@ export function CustomMetricsProvider({ children, initialMetrics }: ProviderProp
   // false in tests. In production, we start in loading state until the
   // first onSnapshot emission lands (or until we know there's no user).
   const [loading, setLoading] = useState<boolean>(initialMetrics === undefined);
+  const [failed, setFailed] = useState(false);
 
   // Subscribe to the current user's metric definitions. Skipped when
   // initialMetrics is provided (test seam) or when no user is signed in.
@@ -221,6 +226,7 @@ export function CustomMetricsProvider({ children, initialMetrics }: ProviderProp
       return;
     }
     setLoading(true);
+    setFailed(false);
     const q = query(
       collection(db, COLLECTION),
       where("ownerId", "==", user.uid),
@@ -249,6 +255,7 @@ export function CustomMetricsProvider({ children, initialMetrics }: ProviderProp
         // "not-found → Navigate" branch instead of spinning forever.
         // eslint-disable-next-line no-console
         console.error("CustomMetrics onSnapshot error", err);
+        setFailed(true);
         setLoading(false);
       },
     );
@@ -394,12 +401,13 @@ export function CustomMetricsProvider({ children, initialMetrics }: ProviderProp
     () => ({
       metrics,
       loading,
+      failed,
       addMetric,
       updateMetric,
       deleteMetric,
       getMetric: (id) => metrics.find((m) => m.id === id),
     }),
-    [metrics, loading, addMetric, updateMetric, deleteMetric],
+    [metrics, loading, failed, addMetric, updateMetric, deleteMetric],
   );
 
   return (
@@ -419,6 +427,7 @@ const NOOP_VALUE: CustomMetricsValue = {
   // unauthenticated production tree would settle to so consumers gating
   // on `loading` don't spin forever.
   loading: false,
+  failed: false,
   addMetric: async () => {
     throw new Error("addMetric called without CustomMetricsProvider");
   },

@@ -22,8 +22,8 @@ function sameList(a: number[] | undefined, b: number[]): boolean {
 export function useReportDueWeekdays(): void {
   const { user } = useAuth();
   const { loadState } = useUser();
-  const { loading: customsLoading } = useCustomMetrics();
-  const { loading: overridesLoading } = useMetricOverrides();
+  const { loading: customsLoading, failed: customsFailed } = useCustomMetrics();
+  const { loading: overridesLoading, failed: overridesFailed } = useMetricOverrides();
   const allTracked = useTrackedMetrics();
   const dueWeekdays = useMemo(
     () => weekdaysWithDue(allTracked.filter(metricRendersRow)),
@@ -40,7 +40,9 @@ export function useReportDueWeekdays(): void {
   const profile = loadState.status === "loaded" ? loadState.profile : null;
   const active = activeReminderTimeZone(profile) !== undefined;
   const saved = profile?.reminders?.dueWeekdays;
-  const loaded = !customsLoading && !overridesLoading;
+  // After a failed read the schedules may be missing some metrics, so the
+  // list could be wrong. Save nothing then: the saved list stays.
+  const loaded = !customsLoading && !overridesLoading && !customsFailed && !overridesFailed;
 
   useEffect(() => {
     if (uid === null || !active || !loaded || sameList(saved, dueWeekdays)) return;

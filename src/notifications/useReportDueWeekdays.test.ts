@@ -9,6 +9,8 @@ const m = vi.hoisted(() => ({
   loadState: { status: "loading" } as { status: string; profile?: Partial<UserProfile> },
   customsLoading: false,
   overridesLoading: false,
+  customsFailed: false,
+  overridesFailed: false,
   tracked: [] as TrackedMetric[],
   setDoc: vi.fn(),
   logError: vi.fn(),
@@ -19,10 +21,10 @@ vi.mock("../contexts/AuthContext", () => ({
 }));
 vi.mock("../contexts/UserContext", () => ({ useUser: () => ({ loadState: m.loadState }) }));
 vi.mock("../contexts/CustomMetricsContext", () => ({
-  useCustomMetrics: () => ({ loading: m.customsLoading }),
+  useCustomMetrics: () => ({ loading: m.customsLoading, failed: m.customsFailed }),
 }));
 vi.mock("../contexts/MetricOverridesContext", () => ({
-  useMetricOverrides: () => ({ loading: m.overridesLoading }),
+  useMetricOverrides: () => ({ loading: m.overridesLoading, failed: m.overridesFailed }),
 }));
 vi.mock("../components/logs/useTrackedMetrics", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../components/logs/useTrackedMetrics")>()),
@@ -72,6 +74,8 @@ beforeEach(() => {
   m.loadState = { status: "loaded", profile: profile() };
   m.customsLoading = false;
   m.overridesLoading = false;
+  m.customsFailed = false;
+  m.overridesFailed = false;
   m.tracked = THREE_A_WEEK;
   m.setDoc.mockReset().mockResolvedValue(undefined);
   m.logError.mockReset();
@@ -159,6 +163,8 @@ describe("useReportDueWeekdays", () => {
     it.each([
       ["while custom metrics load", () => (m.customsLoading = true)],
       ["while overrides load", () => (m.overridesLoading = true)],
+      ["when custom metrics failed to load", () => (m.customsFailed = true)],
+      ["when overrides failed to load", () => (m.overridesFailed = true)],
       ["while the profile loads", () => (m.loadState = { status: "loading" })],
       ["when signed out", () => (m.uid = null)],
       [

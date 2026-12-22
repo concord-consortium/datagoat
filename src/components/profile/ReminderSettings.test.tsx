@@ -18,6 +18,12 @@ vi.mock("../../notifications/testReminder", () => ({
   sendTestReminder: vi.fn(),
 }));
 
+const device = vi.hoisted(() => ({ androidTab: false }));
+
+vi.mock("../../notifications/pushSupport", () => ({
+  isAndroidBrowserTab: () => device.androidTab,
+}));
+
 import { ReminderSettings } from "./ReminderSettings";
 
 function setHook(overrides: Partial<PushReminders> = {}) {
@@ -52,6 +58,7 @@ const timeBox = (name: string) => screen.getByRole("checkbox", { name });
 beforeEach(() => {
   vi.clearAllMocks();
   build.staging = false;
+  device.androidTab = false;
   setHook();
 });
 
@@ -95,6 +102,30 @@ describe("ReminderSettings by availability", () => {
     expect(hook.value.enable).toHaveBeenCalledTimes(1);
   });
 
+  it("suggests the Home screen app in an Android browser tab, with the switch working", () => {
+    device.androidTab = true;
+    renderSection();
+    expect(
+      screen.getByText(
+        /On Android, reminders work best in the Home screen app\. In your browser's menu, tap Add to Home screen or Install app, and open DataGOAT from there\./,
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(reminderSwitch());
+    expect(hook.value.enable).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no Android note elsewhere", () => {
+    renderSection();
+    expect(screen.queryByText(/On Android/)).toBeNull();
+  });
+
+  it("shows no Android note when reminders aren't available", () => {
+    device.androidTab = true;
+    setHook({ availability: "unsupported" });
+    renderSection();
+    expect(screen.queryByText(/On Android/)).toBeNull();
+  });
+
   it.each(["unsupported", "not-configured"] as const)(
     "says reminders aren't available when %s",
     (availability) => {
@@ -127,6 +158,14 @@ describe("ReminderSettings onboarding lines", () => {
     setHook({ availability: "needs-home-screen" });
     renderSection({ onboarding: true });
     expect(screen.getByText(/You can do this after you finish setting up\./)).toBeInTheDocument();
+  });
+
+  it("adds 'after you finish setting up' to the Android note during onboarding", () => {
+    device.androidTab = true;
+    renderSection({ onboarding: true });
+    expect(
+      screen.getByText(/Install app, and open DataGOAT from there\. You can do this after you finish setting up\./),
+    ).toBeInTheDocument();
   });
 });
 

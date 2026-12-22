@@ -22,6 +22,18 @@ export function isIosDevice(): boolean {
   return /Macintosh/.test(ua) && (navigator.maxTouchPoints ?? 0) > 1;
 }
 
+export function isAndroidDevice(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Android/.test(navigator.userAgent ?? "");
+}
+
+// An Android browser tab, not the installed app. Push works in the tab, but
+// the installed app has its own notification setting in Android, so the
+// Daily Reminders section suggests it.
+export function isAndroidBrowserTab(): boolean {
+  return isAndroidDevice() && !isStandalone();
+}
+
 // True when the app runs as an installed (Home Screen) app. Safari on iOS
 // reports this through navigator.standalone.
 export function isStandalone(): boolean {

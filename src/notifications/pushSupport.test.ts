@@ -18,7 +18,13 @@ vi.mock("firebase/messaging", () => ({
       : Promise.resolve(state.supported),
 }));
 
-import { isIosDevice, isStandalone, pushAvailability } from "./pushSupport";
+import {
+  isAndroidBrowserTab,
+  isAndroidDevice,
+  isIosDevice,
+  isStandalone,
+  pushAvailability,
+} from "./pushSupport";
 
 const UA = {
   iphone:
@@ -78,6 +84,38 @@ describe("isIosDevice", () => {
   it("is false for Android", () => {
     fakeDevice({ userAgent: UA.android, maxTouchPoints: 5 });
     expect(isIosDevice()).toBe(false);
+  });
+});
+
+describe("isAndroidDevice", () => {
+  it("is true for Android", () => {
+    fakeDevice({ userAgent: UA.android, maxTouchPoints: 5 });
+    expect(isAndroidDevice()).toBe(true);
+  });
+
+  it.each([
+    ["an iPhone", UA.iphone],
+    ["a Mac", UA.mac],
+  ])("is false for %s", (_name, userAgent) => {
+    fakeDevice({ userAgent });
+    expect(isAndroidDevice()).toBe(false);
+  });
+});
+
+describe("isAndroidBrowserTab", () => {
+  it("is true in an Android browser tab", () => {
+    fakeDevice({ userAgent: UA.android });
+    expect(isAndroidBrowserTab()).toBe(true);
+  });
+
+  it("is false in the installed Android app", () => {
+    fakeDevice({ userAgent: UA.android, displayModeStandalone: true });
+    expect(isAndroidBrowserTab()).toBe(false);
+  });
+
+  it("is false on other devices", () => {
+    fakeDevice({ userAgent: UA.mac });
+    expect(isAndroidBrowserTab()).toBe(false);
   });
 });
 

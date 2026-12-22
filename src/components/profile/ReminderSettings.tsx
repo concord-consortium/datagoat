@@ -6,6 +6,7 @@ import { useId, useState, type ChangeEvent } from "react";
 import clsx from "clsx";
 import type { ReminderTime } from "../../types/profile";
 import { usePushReminders, type EnableResult } from "../../notifications/usePushReminders";
+import { isAndroidBrowserTab } from "../../notifications/pushSupport";
 import { TEST_REMINDERS_IN_THIS_BUILD } from "../../notifications/testReminder";
 import common from "../common.module.css";
 import buttons from "../form/buttons.module.css";
@@ -32,6 +33,8 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
   // can take a while on a slow connection, so the section shows it's working.
   const [turningOn, setTurningOn] = useState(false);
   const headingId = useId();
+  // Checked once: a tab doesn't become the installed app.
+  const [androidTab] = useState(isAndroidBrowserTab);
 
   // While turning on, the switch already shows on.
   const on = state === "on-here" || state === "on-elsewhere" || turningOn;
@@ -85,6 +88,18 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
             <p className={css.text}>
               On iPhone and iPad, reminders work only in the Home Screen app. Tap
               Share, then Add to Home Screen, and open DataGOAT from there.
+              {onboarding && " You can do this after you finish setting up."}
+            </p>
+          )}
+
+          {/* Push works in an Android tab too, so the switch works here. The
+              installed app has its own notification setting in Android, so
+              reminders there are less likely to be blocked without a sign. */}
+          {availability === "available" && androidTab && (
+            <p className={css.text}>
+              On Android, reminders work best in the Home screen app. In your
+              browser's menu, tap Add to Home screen or Install app, and open
+              DataGOAT from there.
               {onboarding && " You can do this after you finish setting up."}
             </p>
           )}

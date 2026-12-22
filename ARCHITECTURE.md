@@ -202,7 +202,7 @@ The activity calendar, the "Log N metrics" header and the log page's "Data enter
 
 ## Daily reminders
 
-Athletes can get a push notification at 9 AM and 6 PM in their own time zone. They turn it on in the "Daily Reminders" section of the Profile page ([ReminderSettings](src/components/profile/ReminderSettings.tsx), state in [usePushReminders](src/notifications/usePushReminders.ts)). On iPhone and iPad, push works only after Add to Home Screen; the section explains this, and athletes can opt in from Safari first.
+Athletes can get a push notification at 9 AM and 6 PM in their own time zone. They turn it on in the "Daily Reminders" section of the Profile page ([ReminderSettings](src/components/profile/ReminderSettings.tsx), state in [usePushReminders](src/notifications/usePushReminders.ts)). On iPhone and iPad, push works only after Add to Home Screen; the section explains this, and athletes can opt in from Safari first. In an Android browser tab push works, but the section suggests the installed app: it has its own notification setting in Android, while a tab depends on Chrome's, and Chrome can report "granted" while Android hides its notifications.
 
 **Devices.** [pushDevice.ts](src/notifications/pushDevice.ts) registers the device with Firebase Cloud Messaging and saves its FID (Firebase Installation ID) under `pushDevices`. It uses the FID API (`register` / `unregister`), not the older token API. Two rules that are easy to break:
 

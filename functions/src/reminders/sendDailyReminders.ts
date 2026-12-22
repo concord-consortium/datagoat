@@ -237,10 +237,15 @@ export async function runDailyReminders(now: Date, enabled: string): Promise<Run
     .collectionGroup("profile")
     .where("reminders.push.enabled", "==", true)
     .get();
-  // Only users/{uid}/profile/main is an athlete's profile.
-  const athletes = snap.docs
-    .filter((d) => d.id === "main" && d.ref.parent.parent?.parent.id === "users")
-    .map((d) => ({ uid: d.ref.parent.parent!.id, profile: d.data() as ReminderProfile }));
+  // Only users/{uid}/profile/main is an athlete's profile. Check the whole
+  // path: the rules let athletes write any doc under their own user doc, so
+  // a doc at users/{own}/users/{other}/profile/main must not count as
+  // {other}'s profile.
+  const athletes = snap.docs.flatMap((d) => {
+    const [root, uid, collection, id, ...rest] = d.ref.path.split("/");
+    if (root !== "users" || collection !== "profile" || id !== "main" || rest.length > 0) return [];
+    return [{ uid, profile: d.data() as ReminderProfile }];
+  });
 
   await forEachLimited(athletes, PARALLEL_ATHLETES, async ({ uid, profile }) => {
     summary.checked += 1;

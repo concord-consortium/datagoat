@@ -302,6 +302,8 @@ describe("runDailyReminders", () => {
     // A doc with the same shape somewhere else isn't an athlete.
     fake.store.set("users/u1/profile/draft", doc("users/u1/profile/main")!);
     fake.store.set("teams/t1/profile/main", doc("users/u1/profile/main")!);
+    // Written by u1 under their own user doc, naming another athlete.
+    fake.store.set("users/u1/users/u2/profile/main", doc("users/u1/profile/main")!);
 
     const summary = await runDailyReminders(NINE_AM, "true");
 

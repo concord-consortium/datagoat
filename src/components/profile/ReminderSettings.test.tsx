@@ -27,9 +27,12 @@ vi.mock("../../notifications/pushSupport", () => ({
 import { ReminderSettings } from "./ReminderSettings";
 
 function setHook(overrides: Partial<PushReminders> = {}) {
+  const state = overrides.state ?? "off";
   hook.value = {
     availability: "available",
-    state: "off",
+    state,
+    // On for the athlete when this device gets them or another one does.
+    enabled: state === "on-here" || state === "on-elsewhere",
     times: ["18:00"],
     timeZone: "America/New_York",
     busy: false,
@@ -203,12 +206,28 @@ describe("ReminderSettings states", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("blocked: explains how to unblock, with the switch off and disabled", () => {
+  it("blocked and off: explains how to unblock, with the switch off and disabled", () => {
     setHook({ state: "blocked" });
     renderSection();
-    expect(screen.getByText(/Notifications are blocked for DataGOAT/)).toBeInTheDocument();
+    expect(screen.getByText(/^Notifications are blocked for DataGOAT/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Reminders are on, but notifications are blocked/)).toBeNull();
     expect(reminderSwitch()).not.toBeChecked();
     expect(reminderSwitch()).toBeDisabled();
+    expect(timeBox("6:00 PM")).toBeDisabled();
+  });
+
+  it("blocked but on for the athlete: shows on, and says this device can't show them", () => {
+    setHook({ state: "blocked", enabled: true });
+    renderSection();
+    expect(
+      screen.getByText(/^Reminders are on, but notifications are blocked for DataGOAT/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Notifications are blocked for DataGOAT/)).toBeNull();
+    expect(reminderSwitch()).toBeChecked();
+    expect(reminderSwitch()).toBeEnabled();
+    expect(timeBox("6:00 PM")).toBeChecked();
+    expect(timeBox("6:00 PM")).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Get them on this device" })).toBeNull();
   });
 
   it("disables the switch while an action runs", () => {
@@ -219,6 +238,22 @@ describe("ReminderSettings states", () => {
 });
 
 describe("ReminderSettings actions", () => {
+  it("blocked but on for the athlete: turning the switch off calls disable", () => {
+    setHook({ state: "blocked", enabled: true });
+    renderSection();
+    fireEvent.click(reminderSwitch());
+    expect(hook.value.disable).toHaveBeenCalledTimes(1);
+    expect(hook.value.enable).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("blocked but on for the athlete: the times can still change", () => {
+    setHook({ state: "blocked", enabled: true, times: ["18:00"] });
+    renderSection();
+    fireEvent.click(timeBox("9:00 AM"));
+    expect(hook.value.setTimes).toHaveBeenCalledWith(["18:00", "09:00"]);
+  });
+
   it("turning the switch on calls enable, without submitting the form", async () => {
     renderSection();
     fireEvent.click(reminderSwitch());

@@ -17,6 +17,7 @@ export type ReminderState =
   | "on-elsewhere"
   // Notifications are blocked for the app on this device. This wins over the
   // others: whatever the profile says, this device can't show reminders.
+  // `enabled` tells whether reminders are on for the athlete.
   | "blocked";
 
 export type EnableResult = "enabled" | "denied" | "dismissed" | "failed";
@@ -45,6 +46,8 @@ export interface PushReminders {
   // Null until the check finishes.
   availability: PushAvailability | null;
   state: ReminderState;
+  // Whether reminders are on for the athlete, whatever this device can do.
+  enabled: boolean;
   // The saved times. When reminders are off, the times they come back with.
   times: ReminderTime[];
   timeZone: string;
@@ -95,10 +98,11 @@ export function usePushReminders(): PushReminders {
   }, []);
 
   const registeredHere = uid !== null && isThisDeviceRegistered(uid);
+  const enabled = push?.enabled === true;
   const state: ReminderState =
     permission === "denied"
       ? "blocked"
-      : !push?.enabled
+      : !enabled
         ? "off"
         : registeredHere
           ? "on-here"
@@ -205,5 +209,16 @@ export function usePushReminders(): PushReminders {
     [disable, savePush, timeZone],
   );
 
-  return { availability, state, times, timeZone, busy, enable, addThisDevice, disable, setTimes };
+  return {
+    availability,
+    state,
+    enabled,
+    times,
+    timeZone,
+    busy,
+    enable,
+    addThisDevice,
+    disable,
+    setTimes,
+  };
 }

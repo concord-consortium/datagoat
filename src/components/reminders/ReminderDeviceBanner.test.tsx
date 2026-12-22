@@ -27,9 +27,11 @@ const IPHONE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1";
 
 function setHook(overrides: Partial<PushReminders> = {}) {
+  const state = overrides.state ?? "on-elsewhere";
   m.hook = {
     availability: "available",
-    state: "on-elsewhere",
+    state,
+    enabled: state === "on-here" || state === "on-elsewhere",
     times: ["18:00"],
     timeZone: "America/New_York",
     busy: false,

@@ -37,7 +37,10 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
   const [androidTab] = useState(isAndroidBrowserTab);
 
   // While turning on, the switch already shows on.
-  const on = state === "on-here" || state === "on-elsewhere" || turningOn;
+  const on = reminders.enabled || turningOn;
+  // With notifications blocked here, the athlete can't turn reminders on from
+  // this device, but can still turn them off and change the times.
+  const cantTurnOn = state === "blocked" && !on;
 
   // "denied" needs no message here: it shows the blocked message through
   // `state`. A dismissed prompt gets one, since otherwise the switch just goes
@@ -114,7 +117,7 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
               role="switch"
               className={css.switch}
               checked={on}
-              disabled={busy || state === "blocked"}
+              disabled={busy || cantTurnOn}
               onChange={onToggle}
             />
             <span>Send me reminders</span>
@@ -126,10 +129,18 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
             </p>
           )}
 
-          {state === "blocked" && (
+          {cantTurnOn && (
             <p className={css.text} role="status">
               Notifications are blocked for DataGOAT. Turn them on in your device or
               browser settings, then try again.
+            </p>
+          )}
+
+          {state === "blocked" && on && (
+            <p className={css.text} role="status">
+              Reminders are on, but notifications are blocked for DataGOAT on this
+              device. To get them here, turn notifications on in your device or
+              browser settings.
             </p>
           )}
 

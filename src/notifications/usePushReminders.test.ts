@@ -105,6 +105,25 @@ describe("usePushReminders state", () => {
     state.registeredHere = true;
     const { result } = renderHook(() => usePushReminders());
     expect(result.current.state).toBe("blocked");
+    expect(result.current.enabled).toBe(true);
+  });
+
+  it("reports reminders off for the athlete when blocked and off", () => {
+    fakeNotification("denied");
+    state.reminders = { timeZone: ZONE, push: { enabled: false, times: ["18:00"] } };
+    const { result } = renderHook(() => usePushReminders());
+    expect(result.current.state).toBe("blocked");
+    expect(result.current.enabled).toBe(false);
+  });
+
+  it("can turn reminders off while notifications are blocked", () => {
+    fakeNotification("denied");
+    state.reminders = { timeZone: ZONE, push: { enabled: true, times: ["09:00"] } };
+    const { result } = renderHook(() => usePushReminders());
+    act(() => result.current.disable());
+    expect(updateProfile).toHaveBeenCalledWith({
+      reminders: { timeZone: ZONE, push: { enabled: false, times: ["09:00"] } },
+    });
   });
 
   it("reads the permission again when the app becomes visible", () => {

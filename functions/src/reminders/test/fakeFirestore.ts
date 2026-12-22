@@ -64,6 +64,7 @@ function docRef(path: string): any {
       write(path, data, { merge: true });
     },
     delete: async () => {
+      if (fake.deleteError) throw fake.deleteError;
       store.delete(path);
     },
   };
@@ -94,9 +95,12 @@ let txChain: Promise<unknown> = Promise.resolve();
 export const fake = {
   store,
   queries: 0,
+  // When set, every delete() fails with it.
+  deleteError: null as Error | null,
   reset() {
     store.clear();
     fake.queries = 0;
+    fake.deleteError = null;
     txChain = Promise.resolve();
   },
   serverTimestamp: () => new FakeTimestamp(Date.now()),

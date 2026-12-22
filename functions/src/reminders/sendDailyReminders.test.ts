@@ -100,6 +100,21 @@ describe("runDailyReminders", () => {
     expect(summary).toMatchObject({ checked: 1, due: 1, claimed: 1, sent: 2, failed: 0, removed: 0 });
   });
 
+  it("still records a sent reminder when removing a gone device fails", async () => {
+    addAthlete("u1", { fids: ["fid-ok", "fid-gone"] });
+    fcm.outcome = { "fid-gone": "gone" };
+    fake.deleteError = new Error("14 UNAVAILABLE");
+
+    const summary = await runDailyReminders(NINE_AM, "true");
+
+    expect(doc(LOG("u1"))?.result["09:00"]).toEqual({ sent: 1, failed: 1 });
+    expect(summary).toMatchObject({ sent: 1, failed: 1, removed: 0, errors: 0 });
+    expect(log.warn).toHaveBeenCalledWith("Couldn't remove a gone device.", {
+      uid: "u1",
+      error: "Error: 14 UNAVAILABLE",
+    });
+  });
+
   it("removes only the devices FCM reports gone, and logs FCM's error", async () => {
     addAthlete("u1", { fids: ["fid-ok", "fid-gone", "fid-flaky"] });
     fcm.outcome = { "fid-gone": "gone", "fid-flaky": "error" };

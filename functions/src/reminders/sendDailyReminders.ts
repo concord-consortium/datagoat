@@ -119,7 +119,20 @@ async function sendToDevices(
 
   const devices = db().collection(`users/${uid}/pushDevices`);
   await Promise.all([
-    ...gone.map((fid) => devices.doc(fid).delete()),
+    // Best effort, like the update below: the reminder was already sent, so
+    // a failed delete mustn't make the send count as failed. The next send
+    // reports the device gone again and tries the delete again.
+    ...gone.map((fid) =>
+      devices
+        .doc(fid)
+        .delete()
+        .then(
+          () => {
+            result.removed += 1;
+          },
+          (err) => logger.warn("Couldn't remove a gone device.", { uid, error: String(err) }),
+        ),
+    ),
     // update(), not set(): if the device signed out meanwhile and its doc is
     // gone, this fails instead of writing the doc back.
     ...delivered.map((fid) =>
@@ -129,7 +142,6 @@ async function sendToDevices(
         .catch(() => undefined),
     ),
   ]);
-  result.removed = gone.length;
   return result;
 }
 

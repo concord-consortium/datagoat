@@ -98,8 +98,8 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
           {availability === "available" && androidTab && (
             <p className={css.text}>
               On Android, reminders work best in the Home screen app. In your
-              browser's menu, tap Add to Home screen or Install app, and open
-              DataGOAT from there.
+              browser's menu, choose the option to install DataGOAT or add it to
+              your Home screen, then open DataGOAT from there.
               {onboarding && " You can do this after you finish setting up."}
             </p>
           )}

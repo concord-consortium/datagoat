@@ -107,7 +107,7 @@ describe("ReminderSettings by availability", () => {
     renderSection();
     expect(
       screen.getByText(
-        /On Android, reminders work best in the Home screen app\. In your browser's menu, tap Add to Home screen or Install app, and open DataGOAT from there\./,
+        /On Android, reminders work best in the Home screen app\. In your browser's menu, choose the option to install DataGOAT or add it to your Home screen, then open DataGOAT from there\./,
       ),
     ).toBeInTheDocument();
     fireEvent.click(reminderSwitch());
@@ -164,7 +164,7 @@ describe("ReminderSettings onboarding lines", () => {
     device.androidTab = true;
     renderSection({ onboarding: true });
     expect(
-      screen.getByText(/Install app, and open DataGOAT from there\. You can do this after you finish setting up\./),
+      screen.getByText(/your Home screen, then open DataGOAT from there\. You can do this after you finish setting up\./),
     ).toBeInTheDocument();
   });
 });

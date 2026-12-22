@@ -30,10 +30,11 @@ export function useReportDueWeekdays(): void {
     [allTracked],
   );
 
-  // Each "uid:list" tried in this app start. A failed write rolls the
-  // profile back, which would run this again; trying each list once stops
-  // that from repeating.
-  const tried = useRef(new Set<string>());
+  // The last "uid:list" tried. A failed write rolls the profile back, which
+  // would run this again with the same list; skipping a repeat of the last
+  // try stops that loop. Only the last one: a schedule that changes and then
+  // changes back must be saved again.
+  const lastTried = useRef<string | null>(null);
 
   const uid = user?.uid ?? null;
   const profile = loadState.status === "loaded" ? loadState.profile : null;
@@ -44,8 +45,8 @@ export function useReportDueWeekdays(): void {
   useEffect(() => {
     if (uid === null || !active || !loaded || sameList(saved, dueWeekdays)) return;
     const key = `${uid}:${dueWeekdays.join(",")}`;
-    if (tried.current.has(key)) return;
-    tried.current.add(key);
+    if (lastTried.current === key) return;
+    lastTried.current = key;
     // Only this field, merged. updateProfile would also need the time zone,
     // and could overwrite a time zone update made at the same app start.
     // Not awaited: offline, the promise waits for the server.

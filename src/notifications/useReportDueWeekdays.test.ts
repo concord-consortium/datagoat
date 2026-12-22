@@ -132,6 +132,29 @@ describe("useReportDueWeekdays", () => {
     expect(m.setDoc).toHaveBeenCalledTimes(1);
   });
 
+  it("saves a list again when the schedule changes and then changes back", async () => {
+    const daily = [...THREE_A_WEEK, metric("sleep", { period: "daily" })];
+    // Writes show in the profile at once, like Firestore's local snapshot.
+    m.setDoc.mockImplementation(async (_path, data: { reminders: { dueWeekdays: number[] } }) => {
+      m.loadState = { status: "loaded", profile: profile({}, data.reminders.dueWeekdays) };
+    });
+    const { rerender } = render();
+    await waitFor(() => expect(m.setDoc).toHaveBeenCalledTimes(1));
+    rerender();
+    m.tracked = daily;
+    rerender();
+    await waitFor(() => expect(m.setDoc).toHaveBeenCalledTimes(2));
+    rerender();
+    m.tracked = THREE_A_WEEK;
+    rerender();
+    await waitFor(() => expect(m.setDoc).toHaveBeenCalledTimes(3));
+    expect(m.setDoc.mock.calls.map((c) => c[1].reminders.dueWeekdays)).toEqual([
+      [1, 3, 5],
+      [0, 1, 2, 3, 4, 5, 6],
+      [1, 3, 5],
+    ]);
+  });
+
   describe("writes nothing", () => {
     it.each([
       ["while custom metrics load", () => (m.customsLoading = true)],

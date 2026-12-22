@@ -136,6 +136,29 @@ describe("useReportDueWeekdays", () => {
     expect(m.setDoc).toHaveBeenCalledTimes(1);
   });
 
+  it("saves a list again after another tab saved a different one", async () => {
+    const daily = [...THREE_A_WEEK, metric("sleep", { period: "daily" })];
+    // This tab saves [1, 3, 5].
+    const { rerender } = render();
+    await waitFor(() => expect(m.setDoc).toHaveBeenCalledTimes(1));
+    m.loadState = { status: "loaded", profile: profile({}, [1, 3, 5]) };
+    rerender();
+
+    // Another tab makes a metric daily and saves all seven days. This tab
+    // gets both changes from Firestore, so it has nothing to save.
+    m.tracked = daily;
+    m.loadState = { status: "loaded", profile: profile({}, [0, 1, 2, 3, 4, 5, 6]) };
+    rerender();
+    await Promise.resolve();
+    expect(m.setDoc).toHaveBeenCalledTimes(1);
+
+    // This tab changes the metric back.
+    m.tracked = THREE_A_WEEK;
+    rerender();
+    await waitFor(() => expect(m.setDoc).toHaveBeenCalledTimes(2));
+    expect(m.setDoc.mock.calls[1][1]).toEqual({ reminders: { dueWeekdays: [1, 3, 5] } });
+  });
+
   it("saves a list again when the schedule changes and then changes back", async () => {
     const daily = [...THREE_A_WEEK, metric("sleep", { period: "daily" })];
     // Writes show in the profile at once, like Firestore's local snapshot.

@@ -45,8 +45,15 @@ export function useReportDueWeekdays(): void {
   const loaded = !customsLoading && !overridesLoading && !customsFailed && !overridesFailed;
 
   useEffect(() => {
-    if (uid === null || !active || !loaded || sameList(saved, dueWeekdays)) return;
+    if (uid === null || !active || !loaded) return;
     const key = `${uid}:${dueWeekdays.join(",")}`;
+    if (sameList(saved, dueWeekdays)) {
+      // Saved by another tab or device: forget the last try, so a change
+      // back to it is saved again. Not when it's this hook's own write,
+      // which shows in the profile at once and can still be rolled back.
+      if (lastTried.current !== key) lastTried.current = null;
+      return;
+    }
     if (lastTried.current === key) return;
     lastTried.current = key;
     // Only this field, merged. updateProfile would also need the time zone,

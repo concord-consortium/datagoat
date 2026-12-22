@@ -79,12 +79,35 @@ function collRef(path: string): any {
       return segs.length > 1 ? docRef(segs.slice(0, -1).join("/")) : null;
     },
     doc: (id: string) => docRef(`${path}/${id}`),
-    get: async () => ({
-      docs: [...store.keys()]
-        .filter((p) => p.startsWith(`${path}/`) && p.split("/").length === segs.length + 1)
-        .map(snap),
+    get: async () => ({ docs: childPaths().map(snap) }),
+    // Like Firestore, leaves out docs without the field.
+    orderBy: (orderField: string, _dir: "desc") => ({
+      limit: (n: number) => ({
+        get: async () => ({
+          docs: childPaths()
+            .filter((p) => field(store.get(p), orderField) !== undefined)
+            .sort((a, b) =>
+              compare(field(store.get(b), orderField), field(store.get(a), orderField)),
+            )
+            .slice(0, n)
+            .map(snap),
+        }),
+      }),
     }),
   };
+
+  function childPaths(): string[] {
+    return [...store.keys()].filter(
+      (p) => p.startsWith(`${path}/`) && p.split("/").length === segs.length + 1,
+    );
+  }
+}
+
+// Orders timestamps and strings, the field values the tests use.
+function compare(a: unknown, b: unknown): number {
+  const key = (v: unknown) => (v instanceof FakeTimestamp ? v.ms : (v as string | number));
+  const [x, y] = [key(a), key(b)];
+  return x < y ? -1 : x > y ? 1 : 0;
 }
 
 const field = (data: unknown, dotted: string) =>

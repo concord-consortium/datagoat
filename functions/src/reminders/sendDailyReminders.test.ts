@@ -25,7 +25,7 @@ vi.mock("./reminderMessage", async (importOriginal) => {
 
 import { fake, FakeTimestamp } from "./test/fakeFirestore";
 import { buildReminderMessage, REMINDER_BODY } from "./reminderMessage";
-import { FID_GONE, runDailyReminders } from "./sendDailyReminders";
+import { FID_GONE, MAX_DEVICES_PER_ATHLETE, runDailyReminders } from "./sendDailyReminders";
 
 // 09:00 in New York (UTC-5 in January).
 const NINE_AM = new Date("2027-01-15T14:00:00Z");
@@ -310,6 +310,21 @@ describe("runDailyReminders", () => {
     expect(summary).toMatchObject({ checked: 2, badTimeZone: 1, claimed: 1 });
     expect(log.warn).toHaveBeenCalledWith(expect.any(String), { uid: "bad" });
     expect(fcm.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends to at most MAX_DEVICES_PER_ATHLETE devices, the ones seen most recently", async () => {
+    addAthlete("u1", { fids: [] });
+    for (let day = 1; day <= MAX_DEVICES_PER_ATHLETE + 3; day += 1) {
+      const date = `2027-01-${String(day).padStart(2, "0")}`;
+      fake.store.set(`users/u1/pushDevices/fid-${day}`, { fid: `fid-${day}`, lastSeenAt: date });
+    }
+
+    await runDailyReminders(NINE_AM, "true");
+
+    expect(fcm.send).toHaveBeenCalledTimes(1);
+    const sentTo: string[] = fcm.send.mock.calls[0][0].fids;
+    expect(sentTo).toHaveLength(MAX_DEVICES_PER_ATHLETE);
+    expect(sentTo).toEqual(["fid-8", "fid-7", "fid-6", "fid-5", "fid-4"]);
   });
 
   it("only reads users/{uid}/profile/main", async () => {

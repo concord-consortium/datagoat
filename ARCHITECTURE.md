@@ -216,7 +216,7 @@ On each app start, [useKeepPushDeviceFresh](src/notifications/useKeepPushDeviceF
 1. Finds athletes with `reminders.push.enabled` (a collection-group query on `profile`; its index is in [firestore.indexes.json](firestore.indexes.json)).
 2. Works out who is due now in their own time zone ([dueReminders.ts](functions/src/reminders/dueReminders.ts)). Setup must be finished, and today's weekday must be in `reminders.dueWeekdays` if that list exists.
 3. Claims each send in a transaction on `reminderLog/{date}` (`claimed.{time}`), so overlapping runs can't send twice. A failure after the claim means one missed reminder, on purpose.
-4. Skips the send if `allLogged` is `true`, and records `result.{time}.skipped`. Otherwise sends to every device and records the counts.
+4. Skips the send if `allLogged` is `true`, and records `result.{time}.skipped`. Otherwise sends to the athlete's devices and records the counts. It sends to at most 5 devices, the ones seen most recently (`MAX_DEVICES_PER_ATHLETE`), so one account can't add unbounded reads and sends to a run.
 
 **What the app tells the server.** The server doesn't read entries. Two hooks in [AppShell](src/routes/AppShell.tsx) save what it needs, using the Dashboard's own due-today logic ([dueToday.ts](src/metrics/dueToday.ts)):
 

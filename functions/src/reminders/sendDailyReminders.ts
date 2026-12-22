@@ -22,6 +22,12 @@ const REMINDERS_ENABLED = defineString("REMINDERS_ENABLED", { default: "true" })
 // Athletes handled at the same time in one run.
 const PARALLEL_ATHLETES = 10;
 
+// The most devices one athlete's reminder goes to: the ones seen most
+// recently. A real athlete has one to three. The limit keeps one account
+// from adding unbounded reads and sends to a run, since athletes can write
+// any number of device docs under their own user doc.
+export const MAX_DEVICES_PER_ATHLETE = 5;
+
 // FCM's limit on FIDs in one multicast send.
 const MAX_FIDS_PER_SEND = 500;
 
@@ -151,7 +157,11 @@ export async function sendToAthleteDevices(
   uid: string,
   message: ReminderMessage,
 ): Promise<SendResult> {
-  const snap = await db().collection(`users/${uid}/pushDevices`).get();
+  const snap = await db()
+    .collection(`users/${uid}/pushDevices`)
+    .orderBy("lastSeenAt", "desc")
+    .limit(MAX_DEVICES_PER_ATHLETE)
+    .get();
   const fids = snap.docs.map((d) => d.id);
   return fids.length > 0 ? sendToDevices(uid, fids, message) : { sent: 0, failed: 0, removed: 0 };
 }

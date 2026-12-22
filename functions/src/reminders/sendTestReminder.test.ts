@@ -39,7 +39,9 @@ function addAthlete(uid: string, fids: string[], times = ["18:00"]) {
     trackingSetupComplete: true,
     reminders: { timeZone: "America/New_York", push: { enabled: true, times } },
   });
-  for (const fid of fids) fake.store.set(`users/${uid}/pushDevices/${fid}`, { fid });
+  for (const fid of fids) {
+    fake.store.set(`users/${uid}/pushDevices/${fid}`, { fid, lastSeenAt: "2027-01-01" });
+  }
 }
 
 beforeEach(() => {

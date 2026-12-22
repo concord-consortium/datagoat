@@ -16,6 +16,8 @@ const MESSAGES: Record<Exclude<Status, "idle">, string> = {
   "sending-now": "Sending a test reminder…",
   waiting: "A test reminder will arrive in about 15 seconds. You can close the app now.",
   sent: "Test reminder sent.",
+  "no-device":
+    "No device got the test reminder. Turn Daily Reminders off and on again on this device, then try again.",
   "rest-day": "No reminder sent: nothing is due today. Daily reminders skip rest days too.",
   "all-logged":
     "No reminder sent: you've logged everything due today. Daily reminders skip that day too.",

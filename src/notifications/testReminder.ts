@@ -14,7 +14,13 @@ export const TEST_REMINDERS_IN_THIS_BUILD = import.meta.env.MODE === "staging";
 
 export type TestReminderDelay = 0 | 15;
 
-export type TestReminderResult = "sent" | "rest-day" | "all-logged" | "too-soon" | "failed";
+export type TestReminderResult =
+  | "sent"
+  | "no-device"
+  | "rest-day"
+  | "all-logged"
+  | "too-soon"
+  | "failed";
 
 const PROJECT_ID = import.meta.env.VITE_FIREBASE_PROJECT_ID;
 
@@ -42,12 +48,14 @@ export async function sendTestReminder(delaySeconds: TestReminderDelay): Promise
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const body = (await response.json().catch(() => null)) as {
-      result?: { skipped?: unknown };
+      result?: { sent?: unknown; skipped?: unknown };
       error?: { status?: string };
     } | null;
     if (response.ok) {
       const skipped = body?.result?.skipped;
-      return skipped === "rest-day" || skipped === "all-logged" ? skipped : "sent";
+      if (skipped === "rest-day" || skipped === "all-logged") return skipped;
+      // No device got it: none is saved, or each one was found gone.
+      return body?.result?.sent === 0 ? "no-device" : "sent";
     }
     return body?.error?.status === "RESOURCE_EXHAUSTED" ? "too-soon" : "failed";
   } catch {

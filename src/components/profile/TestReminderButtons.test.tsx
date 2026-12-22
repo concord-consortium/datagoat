@@ -62,6 +62,10 @@ describe("TestReminderButtons", () => {
       "all-logged",
       "No reminder sent: you've logged everything due today. Daily reminders skip that day too.",
     ],
+    [
+      "no-device",
+      "No device got the test reminder. Turn Daily Reminders off and on again on this device, then try again.",
+    ],
   ] as const)("says why nothing was sent (%s)", async (result, text) => {
     pendingSend()(result);
     fireEvent.click(now());

@@ -58,6 +58,13 @@ describe("sendTestReminder", () => {
     },
   );
 
+  it("reports that no device got it when nothing was sent", async () => {
+    reply(200, { result: { sent: 0, failed: 0, removed: 0 } });
+    expect(await sendTestReminder(0)).toBe("no-device");
+    reply(200, { result: { sent: 0, failed: 1, removed: 1 } });
+    expect(await sendTestReminder(0)).toBe("no-device");
+  });
+
   it("reports 'too soon' for the function's rate limit", async () => {
     reply(429, { error: { status: "RESOURCE_EXHAUSTED", message: "Wait" } });
     expect(await sendTestReminder(0)).toBe("too-soon");

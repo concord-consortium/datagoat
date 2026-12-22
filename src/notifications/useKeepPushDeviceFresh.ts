@@ -56,10 +56,11 @@ export function useKeepPushDeviceFresh(): void {
     void (async () => {
       const local = readLocalDevice();
       if (local !== null && local.uid !== uid) {
-        // Left by an athlete whose sign-out didn't finish its cleanup. Their
-        // doc can't be deleted from here (the rules allow only its owner),
-        // so it stays until a send reports the FID gone.
-        await unregisterThisDevice(uid);
+        // Another athlete registered this device and has signed out. Sign-out
+        // keeps the device registered, so an owner who signs out still gets
+        // reminders. When someone else signs in, the device stops getting
+        // the first athlete's reminders.
+        await unregisterThisDevice();
         return;
       }
       if (!reminders?.push?.enabled) return;

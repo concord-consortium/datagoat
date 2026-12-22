@@ -6,9 +6,6 @@ const state = vi.hoisted(() => ({
   // Firestore docs by path.
   docs: new Map<string, Record<string, unknown>>(),
   setDocError: null as Error | null,
-  deleteDocError: null as Error | null,
-  // Offline, a delete waits for the server.
-  deleteDocPending: false,
   getDocError: null as Error | null,
   unregisterError: null as Error | null,
   deleteInstallationError: null as Error | null,
@@ -31,8 +28,6 @@ vi.mock("firebase/firestore", () => ({
     return { exists: () => state.docs.has(path) };
   }),
   deleteDoc: vi.fn(async (path: string) => {
-    if (state.deleteDocError) throw state.deleteDocError;
-    if (state.deleteDocPending) return new Promise<never>(() => {});
     state.docs.delete(path);
   }),
 }));
@@ -105,8 +100,6 @@ function setUpGlobals({
 beforeEach(async () => {
   state.docs.clear();
   state.setDocError = null;
-  state.deleteDocError = null;
-  state.deleteDocPending = false;
   state.getDocError = null;
   state.unregisterError = null;
   state.deleteInstallationError = null;
@@ -346,38 +339,16 @@ describe("isThisDeviceRegistered", () => {
 });
 
 describe("unregisterThisDevice", () => {
-  it("deletes the doc, unregisters from FCM, and clears the local record", async () => {
+  it("unregisters from FCM and clears the local record, but keeps the doc", async () => {
     await mod.registerThisDevice(UID);
 
-    await mod.unregisterThisDevice(UID);
-
-    expect(state.docs.has(docPath("fid-1"))).toBe(false);
-    expect(state.calls).toContain("unregister");
-    expect(mod.readLocalDevice()).toBeNull();
-  });
-
-  it("still unregisters and clears the record when the doc delete fails", async () => {
-    const { logError } = await import("../utils/logError");
-    await mod.registerThisDevice(UID);
-    state.deleteDocError = new Error("offline");
-
-    await expect(mod.unregisterThisDevice(UID)).resolves.toBeUndefined();
+    await mod.unregisterThisDevice();
 
     expect(state.calls).toContain("unregister");
     expect(mod.readLocalDevice()).toBeNull();
-    expect(logError).toHaveBeenCalledWith(state.deleteDocError, {
-      stage: "pushDevice.deleteDevice",
-    });
-  });
-
-  it("unregisters and clears the record at once while the doc delete waits offline", async () => {
-    await mod.registerThisDevice(UID);
-    state.deleteDocPending = true;
-
-    void mod.unregisterThisDevice(UID);
-
-    expect(mod.readLocalDevice()).toBeNull();
-    await vi.waitFor(() => expect(state.calls).toContain("unregister"));
+    // Only its owner can delete it; the server removes it once a send
+    // reports the FID gone.
+    expect(state.docs.has(docPath("fid-1"))).toBe(true);
   });
 
   it("doesn't throw when unregister() fails", async () => {
@@ -385,24 +356,13 @@ describe("unregisterThisDevice", () => {
     vi.mocked(unregister).mockRejectedValueOnce(new Error("network"));
     await mod.registerThisDevice(UID);
 
-    await expect(mod.unregisterThisDevice(UID)).resolves.toBeUndefined();
-    expect(mod.readLocalDevice()).toBeNull();
-  });
-
-  it("only unregisters and clears a record that belongs to another athlete", async () => {
-    mod.writeLocalDevice({ uid: "athlete-2", fid: "old-fid", lastUploadAt: Date.now() });
-    state.docs.set(docPath("old-fid", "athlete-2"), { fid: "old-fid" });
-
-    await mod.unregisterThisDevice(UID);
-
-    expect(state.docs.has(docPath("old-fid", "athlete-2"))).toBe(true);
-    expect(state.calls).toContain("unregister");
+    await expect(mod.unregisterThisDevice()).resolves.toBeUndefined();
     expect(mod.readLocalDevice()).toBeNull();
   });
 
   it("stops uploading FIDs the SDK reports after it", async () => {
     await mod.registerThisDevice(UID);
-    await mod.unregisterThisDevice(UID);
+    await mod.unregisterThisDevice();
     expect(state.callback).toBeNull();
   });
 });

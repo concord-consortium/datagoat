@@ -9,8 +9,9 @@
 // name the same doc.
 //
 // A missing or false marker means the reminder goes out. So this writes
-// `true` only when every list it needs has loaded, and a failed write only
-// means one reminder the athlete didn't need.
+// `true` only when every list it needs has loaded, writes `false` when a
+// list failed to load, and a failed write only means one reminder the
+// athlete didn't need.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { doc, setDoc } from "firebase/firestore";
 import { metricRendersRow, useTrackedMetrics } from "../components/logs/useTrackedMetrics";
@@ -69,30 +70,35 @@ export function useReportDayComplete(): void {
   const timeZone = activeReminderTimeZone(profile);
   const date = useReminderDate(timeZone);
   // After a failed read of the metric definitions or schedules, some due
-  // metric may be missing, so "all logged" could be wrong. Save nothing
-  // then: a missing marker means the reminder goes out.
+  // metric may be missing, so "all logged" could be wrong. Save false then,
+  // so a true saved earlier today doesn't stop a reminder the athlete needs.
+  const schedulesFailed = customsFailed || overridesFailed;
   const loaded =
     !customsLoading &&
     !overridesLoading &&
-    !customsFailed &&
-    !overridesFailed &&
     health.status === "loaded" &&
     performance.status === "loaded" &&
     competition.status === "loaded";
 
   useEffect(() => {
-    if (uid === null || timeZone === undefined || !loaded || date === null) return;
+    if (uid === null || timeZone === undefined || date === null) return;
+    if (!schedulesFailed && !loaded) return;
 
-    const day = midnightOf(date);
-    const wasLogged = buildWasLogged(tracked, {
-      healthEntries: health.status === "loaded" ? health.entries : [],
-      performanceEntries: performance.status === "loaded" ? performance.entries : [],
-      competitionEntries: competition.status === "loaded" ? competition.entries : [],
-    });
-    // A day with nothing due isn't "all logged". Rest days are skipped
-    // through `reminders.dueWeekdays` instead (useReportDueWeekdays).
-    const allLogged =
-      metricsDueOn(tracked, day).length > 0 && remainingToLog(tracked, day, wasLogged).length === 0;
+    const isAllLogged = () => {
+      const day = midnightOf(date);
+      const wasLogged = buildWasLogged(tracked, {
+        healthEntries: health.status === "loaded" ? health.entries : [],
+        performanceEntries: performance.status === "loaded" ? performance.entries : [],
+        competitionEntries: competition.status === "loaded" ? competition.entries : [],
+      });
+      // A day with nothing due isn't "all logged". Rest days are skipped
+      // through `reminders.dueWeekdays` instead (useReportDueWeekdays).
+      return (
+        metricsDueOn(tracked, day).length > 0 &&
+        remainingToLog(tracked, day, wasLogged).length === 0
+      );
+    };
+    const allLogged = !schedulesFailed && isAllLogged();
 
     const key = `${uid}/${date}`;
     if (written.current.get(key) === allLogged) return;
@@ -106,5 +112,5 @@ export function useReportDayComplete(): void {
         logError(err, { stage: "reminders.reportDayComplete" });
       },
     );
-  }, [uid, timeZone, date, loaded, tracked, health, performance, competition]);
+  }, [uid, timeZone, date, schedulesFailed, loaded, tracked, health, performance, competition]);
 }

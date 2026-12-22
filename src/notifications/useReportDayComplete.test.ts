@@ -178,8 +178,6 @@ describe("useReportDayComplete", () => {
       ["while the entries load", () => (m.data = { ...m.data, performance: { status: "loading" } })],
       ["while custom metrics load", () => (m.customsLoading = true)],
       ["while overrides load", () => (m.overridesLoading = true)],
-      ["when custom metrics failed to load", () => (m.customsFailed = true)],
-      ["when overrides failed to load", () => (m.overridesFailed = true)],
       ["while the profile loads", () => (m.loadState = { status: "loading" })],
       ["when signed out", () => (m.uid = null)],
       [
@@ -211,6 +209,34 @@ describe("useReportDayComplete", () => {
       await Promise.resolve();
       expect(m.setDoc).not.toHaveBeenCalled();
     });
+  });
+
+  it.each([
+    ["custom metrics", () => (m.customsFailed = true)],
+    ["overrides", () => (m.overridesFailed = true)],
+  ])("saves allLogged: false when %s failed to load", async (_label, setUp) => {
+    m.logged = new Set(["hydration/2027-01-15", "sleepTime/2027-01-15"]);
+    setUp();
+    render();
+    await waitFor(() => expect(m.setDoc).toHaveBeenCalled());
+    expect(written()).toEqual([[LOG, { allLogged: false }]]);
+  });
+
+  it("replaces a saved true with false after a failed read, and saves true once it works", async () => {
+    m.logged = new Set(["hydration/2027-01-15", "sleepTime/2027-01-15"]);
+    const { rerender } = render();
+    await waitFor(() => expect(m.setDoc).toHaveBeenCalledTimes(1));
+    expect(written()[0]).toEqual([LOG, { allLogged: true }]);
+
+    m.overridesFailed = true;
+    rerender();
+    await waitFor(() => expect(m.setDoc).toHaveBeenCalledTimes(2));
+    expect(written()[1]).toEqual([LOG, { allLogged: false }]);
+
+    m.overridesFailed = false;
+    rerender();
+    await waitFor(() => expect(m.setDoc).toHaveBeenCalledTimes(3));
+    expect(written()[2]).toEqual([LOG, { allLogged: true }]);
   });
 
   it("logs a failed write and tries again on the next change", async () => {

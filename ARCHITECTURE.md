@@ -221,7 +221,7 @@ On each app start, [useKeepPushDeviceFresh](src/notifications/useKeepPushDeviceF
 **What the app tells the server.** The server doesn't read entries. Two hooks in [AppShell](src/routes/AppShell.tsx) save what it needs, using the Dashboard's own due-today logic ([dueToday.ts](src/metrics/dueToday.ts)):
 
 - [useReportDueWeekdays](src/notifications/useReportDueWeekdays.ts) saves `reminders.dueWeekdays`: the weekdays with at least one tracked metric due. Other days are rest days, with no reminder.
-- [useReportDayComplete](src/notifications/useReportDayComplete.ts) saves `allLogged` on today's `reminderLog` doc when it changes. So an athlete who logged everything that day gets no reminder. One who hasn't opened the app that day still gets it.
+- [useReportDayComplete](src/notifications/useReportDayComplete.ts) saves `allLogged` on today's `reminderLog` doc when it changes. So an athlete who logged everything that day gets no reminder. One who hasn't opened the app that day still gets it. If the metric definitions or schedules fail to load, it saves `false`, so the reminder goes out.
 
 **Testing.** [sendTestReminder](functions/src/reminders/sendTestReminder.ts) is a callable function that sends the reminder to the caller's own devices, now or in 15 seconds. It follows the same rest-day and all-logged rules, but skips the claim. Its buttons show only in staging builds, and `TEST_REMINDERS_ENABLED` is off on production. See CLAUDE.md for the kill switches and the `send-test-reminder` script.
 

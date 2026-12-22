@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   registeredHere: false,
   availability: "available" as string,
   calls: [] as string[],
+  listeners: new Set<() => void>(),
 }));
 
 const updateProfile = vi.hoisted(() =>
@@ -15,9 +16,12 @@ const updateProfile = vi.hoisted(() =>
     state.calls.push("updateProfile");
   }),
 );
+// Like the real one: saving the local record sends the change notice.
 const registerThisDevice = vi.hoisted(() =>
   vi.fn(async (_uid: string, _options?: { force?: boolean; fresh?: boolean }) => {
     state.calls.push("register");
+    state.registeredHere = true;
+    state.listeners.forEach((listener) => listener());
     return "fid-1";
   }),
 );
@@ -36,6 +40,11 @@ vi.mock("../contexts/UserContext", () => ({
 vi.mock("./pushDevice", () => ({
   registerThisDevice,
   isThisDeviceRegistered: () => state.registeredHere,
+  onThisDeviceChange: (listener: () => void) => {
+    state.listeners.add(listener);
+    return () => state.listeners.delete(listener);
+  },
+  thisDeviceChanged: () => state.listeners.forEach((listener) => listener()),
 }));
 
 vi.mock("./pushSupport", () => ({
@@ -66,6 +75,7 @@ beforeEach(() => {
   state.registeredHere = false;
   state.availability = "available";
   state.calls = [];
+  state.listeners.clear();
   vi.clearAllMocks();
   fakeNotification("default", "granted");
 });
@@ -311,5 +321,42 @@ describe("usePushReminders on an iPhone or iPad browser tab", () => {
     expect(updateProfile).toHaveBeenCalledWith({
       reminders: { timeZone: ZONE, push: { enabled: true, times: ["18:00"] } },
     });
+  });
+});
+
+describe("usePushReminders with two copies, like the banner and the Profile section", () => {
+  beforeEach(() => {
+    state.reminders = { timeZone: ZONE, push: { enabled: true, times: ["18:00"] } };
+  });
+
+  it("shows this device as registered in both after one registers it", async () => {
+    const banner = renderHook(() => usePushReminders());
+    const settings = renderHook(() => usePushReminders());
+    // Let both finish their own checks, so only the notice can redraw them.
+    await waitFor(() => expect(settings.result.current.availability).toBe("available"));
+    await waitFor(() => expect(banner.result.current.availability).toBe("available"));
+    expect(settings.result.current.state).toBe("on-elsewhere");
+
+    await act(async () => {
+      expect(await banner.result.current.addThisDevice()).toBe("enabled");
+    });
+
+    expect(banner.result.current.state).toBe("on-here");
+    expect(settings.result.current.state).toBe("on-here");
+  });
+
+  it("shows blocked in both after one gets a Don't Allow", async () => {
+    fakeNotification("default", "denied");
+    const banner = renderHook(() => usePushReminders());
+    const settings = renderHook(() => usePushReminders());
+    await waitFor(() => expect(settings.result.current.availability).toBe("available"));
+    await waitFor(() => expect(banner.result.current.availability).toBe("available"));
+
+    await act(async () => {
+      expect(await banner.result.current.addThisDevice()).toBe("denied");
+    });
+
+    expect(banner.result.current.state).toBe("blocked");
+    expect(settings.result.current.state).toBe("blocked");
   });
 });

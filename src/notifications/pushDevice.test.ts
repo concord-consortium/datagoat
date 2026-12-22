@@ -466,6 +466,28 @@ describe("registerThisDevice after another athlete", () => {
   });
 });
 
+describe("onThisDeviceChange", () => {
+  it("is told when the local record is saved or cleared", async () => {
+    const listener = vi.fn();
+    mod.onThisDeviceChange(listener);
+
+    await mod.registerThisDevice(UID);
+    expect(listener).toHaveBeenCalled();
+
+    listener.mockClear();
+    mod.clearLocalDevice();
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("isn't told after it stops listening", () => {
+    const listener = vi.fn();
+    const stop = mod.onThisDeviceChange(listener);
+    stop();
+    mod.thisDeviceChanged();
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
+
 describe("readLocalDevice", () => {
   it("ignores a saved value with the wrong shape", () => {
     storage.items.set("datagoat:pushDevice", JSON.stringify({ uid: UID }));

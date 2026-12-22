@@ -4,7 +4,12 @@ import { useAuth } from "../contexts/AuthContext";
 import { useUser } from "../contexts/UserContext";
 import type { ReminderSettings, ReminderTime } from "../types/profile";
 import { logError } from "../utils/logError";
-import { isThisDeviceRegistered, registerThisDevice } from "./pushDevice";
+import {
+  isThisDeviceRegistered,
+  onThisDeviceChange,
+  registerThisDevice,
+  thisDeviceChanged,
+} from "./pushDevice";
 import { pushAvailability, type PushAvailability } from "./pushSupport";
 
 export type ReminderState =
@@ -76,7 +81,7 @@ export function usePushReminders(): PushReminders {
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   // isThisDeviceRegistered reads browser storage, which React can't watch.
-  // Bumped after each registration so the state is read again.
+  // Bumped on each change notice, so the state is read again.
   const [, setDeviceVersion] = useState(0);
 
   useEffect(() => {
@@ -88,6 +93,18 @@ export function usePushReminders(): PushReminders {
       cancelled = true;
     };
   }, []);
+
+  // Another copy of this hook (for example the banner, beside the Profile
+  // section) or the app-start refresh can register this device or get a
+  // permission answer. Read both again when it says so.
+  useEffect(
+    () =>
+      onThisDeviceChange(() => {
+        setPermission(notificationPermission());
+        setDeviceVersion((v) => v + 1);
+      }),
+    [],
+  );
 
   // The athlete can change the permission in their settings while the app is
   // in the background.
@@ -135,7 +152,9 @@ export function usePushReminders(): PushReminders {
     } finally {
       busyRef.current = false;
       setBusy(false);
-      setDeviceVersion((v) => v + 1);
+      // Also reaches the other copies of this hook, for a permission answer
+      // with no registration.
+      thisDeviceChanged();
     }
   }, []);
 

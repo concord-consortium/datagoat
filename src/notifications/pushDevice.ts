@@ -33,6 +33,24 @@ export interface LocalPushDevice {
   lastUploadAt: number;
 }
 
+// Hooks that show this device's state listen here, since React can't watch
+// browser storage. Each copy of a hook (for example the reminder banner and
+// the Profile section) then reads the state again.
+const changeListeners = new Set<() => void>();
+
+export function onThisDeviceChange(listener: () => void): () => void {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
+  };
+}
+
+// Tells every listener that this device's record or permission may have
+// changed.
+export function thisDeviceChanged(): void {
+  changeListeners.forEach((listener) => listener());
+}
+
 // Browser storage can be missing or throw (for example when the browser
 // blocks site data), so every access is wrapped. registerThisDevice()
 // refuses to register without it (see canSaveLocally).
@@ -60,6 +78,7 @@ export function writeLocalDevice(record: LocalPushDevice): void {
   } catch {
     // See readLocalDevice.
   }
+  thisDeviceChanged();
 }
 
 export function clearLocalDevice(): void {
@@ -68,6 +87,7 @@ export function clearLocalDevice(): void {
   } catch {
     // See readLocalDevice.
   }
+  thisDeviceChanged();
 }
 
 // True when the local record can be saved and read back. Without it, the

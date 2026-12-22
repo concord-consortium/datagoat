@@ -161,11 +161,37 @@ describe("useKeepPushDeviceFresh", () => {
     expect(m.registerThisDevice).not.toHaveBeenCalled();
   });
 
-  it("clears another athlete's record first, and doesn't register", async () => {
+  it("unregisters a device another athlete registered, and doesn't register it", async () => {
     m.readLocalDevice.mockReturnValue({ uid: "athlete-2", fid: "fid-2", lastUploadAt: 0 });
+    m.isThisDeviceRegistered.mockReturnValue(false);
     renderHook(() => useKeepPushDeviceFresh());
     await waitFor(() => expect(m.unregisterThisDevice).toHaveBeenCalledTimes(1));
+    await flush();
     expect(m.registerThisDevice).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["has no profile yet", { status: "missing" }],
+    ["is still loading the profile", { status: "loading" }],
+    ["has only the local copy of the profile", { status: "loaded", profile: {}, fromCache: true }],
+  ])(
+    "unregisters another athlete's device when the new athlete %s",
+    async (_name, loadState) => {
+      m.loadState = loadState;
+      m.readLocalDevice.mockReturnValue({ uid: "athlete-2", fid: "fid-2", lastUploadAt: 0 });
+      renderHook(() => useKeepPushDeviceFresh());
+      await waitFor(() => expect(m.unregisterThisDevice).toHaveBeenCalledTimes(1));
+    },
+  );
+
+  it("checks for another athlete's device once per athlete, not on every render", async () => {
+    m.readLocalDevice.mockReturnValue({ uid: "athlete-2", fid: "fid-2", lastUploadAt: 0 });
+    m.isThisDeviceRegistered.mockReturnValue(false);
+    const { rerender } = renderHook(() => useKeepPushDeviceFresh());
+    await waitFor(() => expect(m.unregisterThisDevice).toHaveBeenCalledTimes(1));
+    rerender();
+    await flush();
+    expect(m.unregisterThisDevice).toHaveBeenCalledTimes(1);
   });
 
   it("logs a failed registration", async () => {

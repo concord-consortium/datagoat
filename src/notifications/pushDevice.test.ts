@@ -216,7 +216,8 @@ describe("registerThisDevice", () => {
     await mod.registerThisDevice(UID);
 
     expect(state.docs.has(docPath("old-fid", "athlete-2"))).toBe(true);
-    expect(mod.readLocalDevice()).toMatchObject({ uid: UID, fid: "fid-1" });
+    // The other athlete's device is unregistered first, so the FID is new.
+    expect(mod.readLocalDevice()).toMatchObject({ uid: UID, fid: "fid-new" });
   });
 
   it("still registers when browser storage throws, uploading every time", async () => {
@@ -339,31 +340,81 @@ describe("isThisDeviceRegistered", () => {
 });
 
 describe("unregisterThisDevice", () => {
-  it("unregisters from FCM and clears the local record, but keeps the doc", async () => {
+  it("unregisters from FCM, gets a new FID, and clears the record, but keeps the doc", async () => {
     await mod.registerThisDevice(UID);
+    state.calls = [];
 
     await mod.unregisterThisDevice();
 
-    expect(state.calls).toContain("unregister");
+    expect(state.calls).toEqual(["unregister", "deleteInstallation"]);
+    expect(state.fid).toBe("fid-new");
     expect(mod.readLocalDevice()).toBeNull();
     // Only its owner can delete it; the server removes it once a send
     // reports the FID gone.
     expect(state.docs.has(docPath("fid-1"))).toBe(true);
   });
 
-  it("doesn't throw when unregister() fails", async () => {
-    const { unregister } = await import("firebase/messaging");
-    vi.mocked(unregister).mockRejectedValueOnce(new Error("network"));
+  it("still gets a new FID and clears the record when unregister() fails", async () => {
     await mod.registerThisDevice(UID);
+    state.calls = [];
+    state.unregisterError = new Error("network");
 
     await expect(mod.unregisterThisDevice()).resolves.toBeUndefined();
+    expect(state.calls).toEqual(["unregister", "deleteInstallation"]);
     expect(mod.readLocalDevice()).toBeNull();
+  });
+
+  it("keeps the record to try again when the FID can't be deleted", async () => {
+    await mod.registerThisDevice(UID);
+    state.deleteInstallationError = new Error("offline");
+
+    await expect(mod.unregisterThisDevice()).resolves.toBeUndefined();
+    expect(mod.readLocalDevice()).toMatchObject({ uid: UID, fid: "fid-1" });
+
+    state.deleteInstallationError = null;
+    await mod.unregisterThisDevice();
+    expect(mod.readLocalDevice()).toBeNull();
+  });
+
+  it("runs once when called again before it finishes", async () => {
+    await mod.registerThisDevice(UID);
+    state.calls = [];
+
+    await Promise.all([mod.unregisterThisDevice(), mod.unregisterThisDevice()]);
+    expect(state.calls).toEqual(["unregister", "deleteInstallation"]);
   });
 
   it("stops uploading FIDs the SDK reports after it", async () => {
     await mod.registerThisDevice(UID);
     await mod.unregisterThisDevice();
     expect(state.callback).toBeNull();
+  });
+});
+
+describe("registerThisDevice after another athlete", () => {
+  const OTHER = "athlete-2";
+
+  it("unregisters the other athlete's device first, then registers with a new FID", async () => {
+    await mod.registerThisDevice(OTHER);
+    state.calls = [];
+
+    expect(await mod.registerThisDevice(UID)).toBe("fid-new");
+    expect(state.calls).toEqual(["unregister", "deleteInstallation", "onRegistered", "register"]);
+    expect(mod.readLocalDevice()).toMatchObject({ uid: UID, fid: "fid-new" });
+    expect(state.docs.has(docPath("fid-new"))).toBe(true);
+    // The other athlete's doc keeps the old FID, which no longer exists.
+    expect(state.docs.has(docPath("fid-1", OTHER))).toBe(true);
+  });
+
+  it("rejects without registering when the other athlete's device can't be unregistered", async () => {
+    await mod.registerThisDevice(OTHER);
+    state.calls = [];
+    state.deleteInstallationError = new Error("offline");
+
+    await expect(mod.registerThisDevice(UID)).rejects.toThrow("another athlete");
+    expect(state.calls).not.toContain("register");
+    expect(mod.readLocalDevice()).toMatchObject({ uid: OTHER, fid: "fid-1" });
+    expect(state.docs.has(docPath("fid-1"))).toBe(false);
   });
 });
 

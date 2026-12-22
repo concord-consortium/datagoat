@@ -1,5 +1,8 @@
 // Runs once per app start for the signed-in athlete:
-// - Clears a push record that another athlete left on this device.
+// - As soon as the athlete is known, unregisters a device that another
+//   athlete registered, so it stops getting their reminders. This doesn't
+//   wait for the profile: a new athlete has none until onboarding saves it.
+// Then, once the server's copy of the profile loads:
 // - Registers this device again when it gets reminders, so the SDK can
 //   refresh the registration and the FID is uploaded (at most once a day
 //   unless it changed). If the server removed this device's doc (FCM
@@ -35,9 +38,23 @@ export function useKeepPushDeviceFresh(): void {
   // once per app start.
   const profile =
     loadState.status === "loaded" && loadState.fromCache !== true ? loadState.profile : null;
-  // The athlete this already ran for. A different athlete signing in later
+  // The athletes these already ran for. A different athlete signing in later
   // in the same app start gets their own run.
+  const checkedFor = useRef<string | null>(null);
   const doneFor = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (uid === null || checkedFor.current === uid) return;
+    checkedFor.current = uid;
+    const local = readLocalDevice();
+    if (local !== null && local.uid !== uid) {
+      // Another athlete registered this device and has signed out. Sign-out
+      // keeps the device registered, so an owner who signs out still gets
+      // reminders. When someone else signs in, the device stops getting the
+      // first athlete's reminders. Never throws.
+      void unregisterThisDevice();
+    }
+  }, [uid]);
 
   useEffect(() => {
     if (uid === null || profile === null || doneFor.current === uid) return;
@@ -54,15 +71,6 @@ export function useKeepPushDeviceFresh(): void {
     }
 
     void (async () => {
-      const local = readLocalDevice();
-      if (local !== null && local.uid !== uid) {
-        // Another athlete registered this device and has signed out. Sign-out
-        // keeps the device registered, so an owner who signs out still gets
-        // reminders. When someone else signs in, the device stops getting
-        // the first athlete's reminders.
-        await unregisterThisDevice();
-        return;
-      }
       if (!reminders?.push?.enabled) return;
       const registered = isThisDeviceRegistered(uid);
       // An iPhone or iPad Home Screen app that already has permission (for

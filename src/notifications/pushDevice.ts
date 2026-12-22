@@ -110,6 +110,8 @@ let callbackUid: string | null = null;
 let forceNextUpload = false;
 let latestUpload: Promise<string> | null = null;
 let stopCallback: Unsubscribe | null = null;
+// The unregisterThisDevice() run in progress, so a second call shares it.
+let pendingUnregister: Promise<void> | null = null;
 
 function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -134,6 +136,13 @@ export async function registerThisDevice(
 ): Promise<string> {
   const messaging = await getMessagingLazy();
   if (!messaging) throw new Error("Push reminders aren't available on this device");
+
+  // Another athlete's record means the device may still get their
+  // reminders, and still has their FID. Registering now would reuse it.
+  if (otherAthletesRecord(uid)) await unregisterThisDevice();
+  if (otherAthletesRecord(uid)) {
+    throw new Error("Couldn't unregister another athlete's device");
+  }
 
   callbackUid = uid;
   forceNextUpload = forceNextUpload || force || fresh;
@@ -200,21 +209,43 @@ export function isThisDeviceRegistered(uid: string): boolean {
   );
 }
 
-// Unregisters this device from FCM and clears the saved record, so it stops
-// getting the athlete's reminders. Leaves the athlete's device doc: only its
-// owner can delete it, and the server removes it once a send reports the
-// FID gone. Never throws.
-export async function unregisterThisDevice(): Promise<void> {
-  stopCallback?.();
-  stopCallback = null;
-  callbackUid = null;
-  forceNextUpload = false;
-  // First, so nothing that finishes late can clear a later record.
-  clearLocalDevice();
-  try {
-    const messaging = await getMessagingLazy();
-    if (messaging) await unregister(messaging);
-  } catch (err) {
-    logError(err, { stage: "pushDevice.unregister" });
-  }
+function otherAthletesRecord(uid: string): boolean {
+  const local = readLocalDevice();
+  return local !== null && local.uid !== uid;
+}
+
+// Stops this device getting the reminders of the athlete in the local
+// record. Unregisters it from FCM, then deletes its FID, so the device gets a
+// new one. The athlete's doc keeps the old FID: only its owner can delete
+// it, and their next send reports the FID gone, so the server removes it.
+//
+// Clears the local record only when the FID is deleted. If that fails (for
+// example, offline), the record stays, and the next app start or
+// registration tries again. A failed unregister() alone is only logged:
+// deleting the FID also ends its FCM registration. Never throws.
+export function unregisterThisDevice(): Promise<void> {
+  pendingUnregister ??= (async () => {
+    stopCallback?.();
+    stopCallback = null;
+    callbackUid = null;
+    forceNextUpload = false;
+    const local = readLocalDevice();
+    try {
+      const messaging = await getMessagingLazy();
+      if (messaging) await unregister(messaging);
+    } catch (err) {
+      logError(err, { stage: "pushDevice.unregister" });
+    }
+    try {
+      await deleteThisInstallation();
+    } catch (err) {
+      logError(err, { stage: "pushDevice.deleteInstallation" });
+      return;
+    }
+    const now = readLocalDevice();
+    if (now?.uid === local?.uid && now?.fid === local?.fid) clearLocalDevice();
+  })().finally(() => {
+    pendingUnregister = null;
+  });
+  return pendingUnregister;
 }

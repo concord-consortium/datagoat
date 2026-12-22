@@ -220,15 +220,29 @@ describe("registerThisDevice", () => {
     expect(mod.readLocalDevice()).toMatchObject({ uid: UID, fid: "fid-new" });
   });
 
-  it("still registers when browser storage throws, uploading every time", async () => {
+  it("refuses to register when browser storage throws", async () => {
     const { setDoc } = await import("firebase/firestore");
     setUpGlobals({ storageThrows: true });
 
-    expect(await mod.registerThisDevice(UID)).toBe("fid-1");
-    await mod.registerThisDevice(UID);
+    await expect(mod.registerThisDevice(UID)).rejects.toThrow("browser storage");
+    expect(state.calls).toEqual([]);
+    expect(setDoc).not.toHaveBeenCalled();
+  });
 
-    expect(setDoc).toHaveBeenCalledTimes(2);
-    expect(mod.readLocalDevice()).toBeNull();
+  it("refuses to register when browser storage doesn't keep what it saves", async () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => null,
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    });
+
+    await expect(mod.registerThisDevice(UID)).rejects.toThrow("browser storage");
+    expect(state.calls).toEqual([]);
+  });
+
+  it("leaves no storage check value behind", async () => {
+    await mod.registerThisDevice(UID);
+    expect([...storage.items.keys()]).toEqual(["datagoat:pushDevice"]);
   });
 
   it("rejects, without saving the local record, when the upload fails", async () => {

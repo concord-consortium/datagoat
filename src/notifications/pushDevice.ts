@@ -33,9 +33,9 @@ export interface LocalPushDevice {
   lastUploadAt: number;
 }
 
-// Browser storage can be missing or throw (for example in private
-// browsing), so every access is wrapped. Without it, the device still
-// registers, but uploads its FID on every app start.
+// Browser storage can be missing or throw (for example when the browser
+// blocks site data), so every access is wrapped. registerThisDevice()
+// refuses to register without it (see canSaveLocally).
 export function readLocalDevice(): LocalPushDevice | null {
   try {
     const raw = localStorage.getItem(LOCAL_KEY);
@@ -67,6 +67,22 @@ export function clearLocalDevice(): void {
     localStorage.removeItem(LOCAL_KEY);
   } catch {
     // See readLocalDevice.
+  }
+}
+
+// True when the local record can be saved and read back. Without it, the
+// app can't tell later that this athlete registered the device. Another
+// athlete who signs in would then skip the cleanup and could register the
+// same FID, so the device would get both athletes' reminders.
+function canSaveLocally(): boolean {
+  const key = `${LOCAL_KEY}:check`;
+  try {
+    localStorage.setItem(key, "1");
+    const saved = localStorage.getItem(key) === "1";
+    localStorage.removeItem(key);
+    return saved;
+  } catch {
+    return false;
   }
 }
 
@@ -134,6 +150,9 @@ export async function registerThisDevice(
   uid: string,
   { force = false, fresh = false }: { force?: boolean; fresh?: boolean } = {},
 ): Promise<string> {
+  if (!canSaveLocally()) {
+    throw new Error("Push reminders need browser storage, which isn't available");
+  }
   const messaging = await getMessagingLazy();
   if (!messaging) throw new Error("Push reminders aren't available on this device");
 

@@ -304,6 +304,22 @@ describe("DashboardHeaderSlide", () => {
       expect(goatProps.last).toMatchObject({ active: true, holding: true });
     });
 
+    it("keeps the goat going until its slide has fully left", async () => {
+      header.state = SUMMARY_STATE();
+      render(<DashboardHeaderSlide />);
+      await act(async () => {
+        vi.advanceTimersByTime(WORDMARK_HOLD_MS + 10);
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(MOTIVATION_HOLD_MS + 10);
+      });
+      expect(goatProps.last).toMatchObject({ active: true });
+      await act(async () => {
+        vi.advanceTimersByTime(EXIT_RESET_MS + 10);
+      });
+      expect(goatProps.last).toMatchObject({ active: false });
+    });
+
     it("hides the card while it is closed", () => {
       header.state = SUMMARY_STATE();
       const { queryByRole } = render(<DashboardHeaderSlide />);

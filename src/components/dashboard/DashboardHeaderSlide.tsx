@@ -55,6 +55,9 @@ export function DashboardHeaderSlide() {
   // Everything keys off the card actually rendering, so the carousel never
   // holds with no card on screen.
   const cardShown = header.cardOpen && header.summary !== null && header.message?.kind === "summary";
+  // The goat keeps going until its slide is fully off screen, so its reset
+  // to the starting pose never shows.
+  const goatActive = slide === 1 || exitingSlide === 1;
 
   const advance = useCallback(() => {
     setSlide((prev) => {
@@ -207,10 +210,10 @@ export function DashboardHeaderSlide() {
               tabIndex={slide === 1 ? 0 : -1}
               data-skip-link-exclude
             >
-              <MotivationMessage message={header.message} active={slide === 1} holding={cardShown} />
+              <MotivationMessage message={header.message} active={goatActive} holding={cardShown} />
             </button>
           ) : (
-            <MotivationMessage message={header.message} active={slide === 1} holding={cardShown} />
+            <MotivationMessage message={header.message} active={goatActive} holding={cardShown} />
           )}
         </div>
       </div>

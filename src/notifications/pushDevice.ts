@@ -6,8 +6,14 @@
 // This device's state is also saved in the browser, so the app can tell
 // "reminders are on for this device" apart from "on for another device".
 import { deleteDoc, doc, getDocFromServer, serverTimestamp, setDoc } from "firebase/firestore";
-import { onRegistered, register, unregister, type Unsubscribe } from "firebase/messaging";
-import { db, getMessagingLazy, VAPID_KEY } from "../firebase";
+import {
+  onRegistered,
+  register,
+  unregister,
+  type Messaging,
+  type Unsubscribe,
+} from "firebase/messaging";
+import { db, deleteThisInstallation, getMessagingLazy, VAPID_KEY } from "../firebase";
 import { logError } from "../utils/logError";
 
 const LOCAL_KEY = "datagoat:pushDevice";
@@ -121,7 +127,7 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 // register() alone sends the registration to FCM only the first time, when
 // the FID changes, or once a week. So after FCM drops this device (the
 // server then removes its doc), register() alone leaves it dropped for up to
-// a week. unregister() first clears the SDK's saved registration.
+// a week. See clearSavedRegistration.
 export async function registerThisDevice(
   uid: string,
   { force = false, fresh = false }: { force?: boolean; fresh?: boolean } = {},
@@ -146,13 +152,7 @@ export async function registerThisDevice(
   return withTimeout(
     (async () => {
       const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-      if (fresh) {
-        // A failure here (for example, no registration to delete) still
-        // leaves the SDK's saved registration cleared, so go on.
-        await unregister(messaging).catch((err) =>
-          logError(err, { stage: "pushDevice.freshUnregister" }),
-        );
-      }
+      if (fresh) await clearSavedRegistration(messaging);
       await register(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration });
       // register() calls the callback before it finishes.
       if (latestUpload === null) throw new Error("register() finished without an FID");
@@ -174,6 +174,22 @@ export async function isDeviceDocMissing(uid: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+// Makes the next register() send a new registration to FCM. unregister()
+// deletes the registration at FCM, then clears the SDK's saved one; if the
+// delete fails (for example, FCM has already dropped it), it throws and
+// keeps the saved one. Then a new FID does it instead: register() always
+// sends the registration for a changed FID. Throws if both fail, so the
+// caller reports the failure and the next app start tries again.
+async function clearSavedRegistration(messaging: Messaging): Promise<void> {
+  try {
+    await unregister(messaging);
+    return;
+  } catch (err) {
+    logError(err, { stage: "pushDevice.freshUnregister" });
+  }
+  await deleteThisInstallation();
 }
 
 export function isThisDeviceRegistered(uid: string): boolean {

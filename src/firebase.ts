@@ -7,6 +7,7 @@ import {
   connectFirestoreEmulator,
 } from "firebase/firestore";
 import { getAnalytics, isSupported, type Analytics } from "firebase/analytics";
+import { deleteInstallations, getInstallations } from "firebase/installations";
 import {
   getMessaging,
   isSupported as isMessagingSupported,
@@ -68,6 +69,12 @@ export function getAnalyticsLazy(): Promise<Analytics | null> {
 export const VAPID_KEY: string = import.meta.env.VITE_FIREBASE_VAPID_KEY ?? "";
 
 let messagingPromise: Promise<Messaging | null> | null = null;
+
+// Deletes this browser's Firebase Installation ID (FID). The next use makes
+// a new one.
+export function deleteThisInstallation(): Promise<void> {
+  return deleteInstallations(getInstallations(app));
+}
 
 // Null when this browser can't receive web push or no VAPID key is set.
 export function getMessagingLazy(): Promise<Messaging | null> {

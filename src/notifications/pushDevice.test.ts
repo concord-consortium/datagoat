@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   deleteDocError: null as Error | null,
   getDocError: null as Error | null,
   unregisterError: null as Error | null,
+  deleteInstallationError: null as Error | null,
   // The fake SDK keeps one onRegistered callback, like the real one.
   callback: null as ((fid: string) => void) | null,
   fid: "fid-1",
@@ -58,6 +59,12 @@ vi.mock("../firebase", () => ({
   db: {},
   VAPID_KEY: "test-vapid-key",
   getMessagingLazy: () => Promise.resolve(state.messaging),
+  // Like the real one: the next FID is a new one.
+  deleteThisInstallation: vi.fn(async () => {
+    state.calls.push("deleteInstallation");
+    if (state.deleteInstallationError) throw state.deleteInstallationError;
+    state.fid = "fid-new";
+  }),
 }));
 
 vi.mock("../utils/logError", () => ({ logError: vi.fn() }));
@@ -98,6 +105,7 @@ beforeEach(async () => {
   state.deleteDocError = null;
   state.getDocError = null;
   state.unregisterError = null;
+  state.deleteInstallationError = null;
   state.callback = null;
   state.fid = "fid-1";
   state.messaging = {};
@@ -241,10 +249,27 @@ describe("registerThisDevice", () => {
     expect(state.docs.has(docPath("fid-1"))).toBe(true);
   });
 
-  it("still registers when the fresh unregister() fails", async () => {
-    state.unregisterError = new Error("network");
-    expect(await mod.registerThisDevice(UID, { fresh: true })).toBe("fid-1");
-    expect(state.calls).toEqual(["onRegistered", "unregister", "register"]);
+  it("uses a new FID when the fresh unregister() fails, and replaces the doc", async () => {
+    await mod.registerThisDevice(UID);
+    state.calls = [];
+    state.unregisterError = new Error("not found");
+
+    expect(await mod.registerThisDevice(UID, { fresh: true })).toBe("fid-new");
+    expect(state.calls).toEqual(["onRegistered", "unregister", "deleteInstallation", "register"]);
+    expect(state.docs.has(docPath("fid-new"))).toBe(true);
+    expect(state.docs.has(docPath("fid-1"))).toBe(false);
+  });
+
+  it("rejects without registering or saving when both ways to start fresh fail", async () => {
+    await mod.registerThisDevice(UID);
+    state.docs.clear();
+    state.calls = [];
+    state.unregisterError = new Error("not found");
+    state.deleteInstallationError = new Error("offline");
+
+    await expect(mod.registerThisDevice(UID, { fresh: true })).rejects.toThrow("offline");
+    expect(state.calls).not.toContain("register");
+    expect(state.docs.size).toBe(0);
   });
 
   it("doesn't unregister() without fresh", async () => {

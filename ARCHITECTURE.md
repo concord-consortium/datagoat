@@ -232,7 +232,7 @@ Configured in [vite.config.ts](vite.config.ts) (`vite-plugin-pwa`) with two inte
 - **HTML uses `NetworkFirst` (not precached)** so deploys are visible immediately without manual reload.
 - **Static assets (JS / CSS / images) are precached** with content-hashed filenames.
 
-[firebase.json](firebase.json) sets `Cache-Control: no-store` on `/sw.js` and `/registerSW.js` to prevent CDN caching of the service worker itself, and `Cache-Control: no-cache` on `/index.html`. Long-lived `/assets/**` get `max-age=31536000, immutable`.
+[firebase.json](firebase.json) sets `Cache-Control: no-store` on `/sw.js`, `/registerSW.js` and `/push-sw.js` to prevent CDN caching of the service worker itself (`sw.js` loads `push-sw.js` with `importScripts`, and browsers use the HTTP cache for those), and `Cache-Control: no-cache` on `/index.html`. Long-lived `/assets/**` get `max-age=31536000, immutable`.
 
 The generated service worker also loads [public/push-sw.js](public/push-sw.js) with `importScripts` (set in `vite.config.ts`), so the app has one service worker. It shows each reminder, sets the app icon badge where supported, and opens `/log` on a tap. It doesn't load the Firebase SDK. The app clears the badge when it opens ([appBadge.ts](src/notifications/appBadge.ts)).
 

@@ -111,7 +111,7 @@ Key behaviors in `main.tsx`:
 - Checks for SW updates on `visibilitychange` (fixes home-screen PWA staleness)
 - Auto-reloads when a new SW takes control (skips first install)
 
-`sw.js` and `registerSW.js` use `Cache-Control: no-store` in `firebase.json` to prevent CDN caching.
+`sw.js`, `registerSW.js` and `push-sw.js` use `Cache-Control: no-store` in `firebase.json` to prevent CDN caching. `push-sw.js` needs it too: `sw.js` loads it with `importScripts`, and browsers use the HTTP cache for those, so a cached copy could put an old push handler in a new service worker.
 
 ### Firebase
 

@@ -11,10 +11,13 @@
 // - In the iPhone or iPad Home Screen app, registers a device that isn't
 //   registered yet when reminders are on and permission is already granted.
 // - Saves this device's time zone when reminders are on and it changed, so
-//   reminders follow the athlete when they travel.
+//   reminders follow the athlete when they travel. This also runs each time
+//   the app comes back into view, since an installed app is often resumed
+//   without a reload.
 import { useEffect, useRef } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useUser } from "../contexts/UserContext";
+import type { UserProfile } from "../types/profile";
 import { logError } from "../utils/logError";
 import {
   isDeviceDocMissing,
@@ -27,6 +30,20 @@ import { isIosDevice, isStandalone, pushAvailability } from "./pushSupport";
 
 function permissionGranted(): boolean {
   return typeof Notification !== "undefined" && Notification.permission === "granted";
+}
+
+function saveTimeZoneIfChanged(
+  profile: UserProfile,
+  updateProfile: (partial: Partial<UserProfile>) => Promise<void>,
+): void {
+  const reminders = profile.reminders;
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (!reminders?.push?.enabled || reminders.timeZone === timeZone) return;
+  // Not awaited, like the reminder settings' own saves: offline, the
+  // promise waits for the server.
+  void updateProfile({ reminders: { timeZone } }).catch((err) =>
+    logError(err, { stage: "pushDevice.updateTimeZone" }),
+  );
 }
 
 export function useKeepPushDeviceFresh(): void {
@@ -60,15 +77,7 @@ export function useKeepPushDeviceFresh(): void {
     if (uid === null || profile === null || doneFor.current === uid) return;
     doneFor.current = uid;
     const reminders = profile.reminders;
-
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (reminders?.push?.enabled && reminders.timeZone !== timeZone) {
-      // Not awaited, like the reminder settings' own saves: offline, the
-      // promise waits for the server.
-      void updateProfile({ reminders: { timeZone } }).catch((err) =>
-        logError(err, { stage: "pushDevice.updateTimeZone" }),
-      );
-    }
+    saveTimeZoneIfChanged(profile, updateProfile);
 
     void (async () => {
       if (!reminders?.push?.enabled) return;
@@ -83,4 +92,23 @@ export function useKeepPushDeviceFresh(): void {
       await registerThisDevice(uid, { force: joinQuietly, fresh });
     })().catch((err) => logError(err, { stage: "pushDevice.refresh" }));
   }, [uid, profile, updateProfile]);
+
+  // The latest values, for the listener below.
+  const latest = useRef({ profile, updateProfile });
+  useEffect(() => {
+    latest.current = { profile, updateProfile };
+  });
+
+  // Checks the time zone again when the app comes back into view. Not on
+  // each profile change: two open devices in different time zones would then
+  // keep saving over each other's zone.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      const { profile: current, updateProfile: update } = latest.current;
+      if (current !== null) saveTimeZoneIfChanged(current, update);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
 }

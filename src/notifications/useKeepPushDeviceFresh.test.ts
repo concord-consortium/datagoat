@@ -224,6 +224,53 @@ describe("useKeepPushDeviceFresh", () => {
     expect(m.updateProfile).not.toHaveBeenCalled();
   });
 
+  describe("when the app comes back into view", () => {
+    function setVisibility(value: "visible" | "hidden") {
+      Object.defineProperty(document, "visibilityState", { value, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+
+    afterEach(() => {
+      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    });
+
+    it("saves the time zone if it changed since the app started", async () => {
+      const { rerender } = renderHook(() => useKeepPushDeviceFresh());
+      await waitFor(() => expect(m.registerThisDevice).toHaveBeenCalled());
+      // The saved zone no longer matches this device's zone.
+      loaded({ timeZone: ELSEWHERE, push: { enabled: true, times: ["18:00"] } });
+      rerender();
+      setVisibility("hidden");
+      expect(m.updateProfile).not.toHaveBeenCalled();
+
+      setVisibility("visible");
+      expect(m.updateProfile).toHaveBeenCalledWith({ reminders: { timeZone: HERE } });
+    });
+
+    it("doesn't save on a profile change alone, so two devices don't save over each other", async () => {
+      const { rerender } = renderHook(() => useKeepPushDeviceFresh());
+      await waitFor(() => expect(m.registerThisDevice).toHaveBeenCalled());
+      loaded({ timeZone: ELSEWHERE, push: { enabled: true, times: ["18:00"] } });
+      rerender();
+      await flush();
+      expect(m.updateProfile).not.toHaveBeenCalled();
+    });
+
+    it("leaves the time zone alone when it hasn't changed", async () => {
+      renderHook(() => useKeepPushDeviceFresh());
+      await waitFor(() => expect(m.registerThisDevice).toHaveBeenCalled());
+      setVisibility("visible");
+      expect(m.updateProfile).not.toHaveBeenCalled();
+    });
+
+    it("does nothing before the server's profile loads", () => {
+      m.loadState = { status: "loading" };
+      renderHook(() => useKeepPushDeviceFresh());
+      setVisibility("visible");
+      expect(m.updateProfile).not.toHaveBeenCalled();
+    });
+  });
+
   it("runs again for a different athlete who signs in later", async () => {
     const { rerender } = renderHook(() => useKeepPushDeviceFresh());
     await waitFor(() => expect(m.registerThisDevice).toHaveBeenCalledTimes(1));

@@ -16,8 +16,8 @@ export type ReminderTime = "09:00" | "18:00";
 // `email` beside `push`.
 export interface ReminderSettings {
   // IANA time zone name, e.g. "America/New_York". The app updates it on
-  // start when the device's zone changed, so reminders follow the device
-  // that last opened the app.
+  // start, and when it comes back into view, if the device's zone changed.
+  // So reminders follow the device that last opened the app.
   timeZone: string;
   push?: { enabled: boolean; times: ReminderTime[] };
   // The weekdays (0 = Sunday … 6 = Saturday) with at least one tracked

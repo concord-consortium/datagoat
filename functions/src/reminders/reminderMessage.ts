@@ -1,6 +1,7 @@
 // The daily reminder's text. The one real source of it: the test script
 // (functions/scripts/send-test-reminder.mjs) imports it from the build, and
-// public/push-sw.js keeps a fallback copy that must match REMINDER_BODY.
+// public/push-sw.js keeps a fallback copy that src/notifications/push-sw.test.ts
+// checks against it.
 import type { ReminderProfile, ReminderTime } from "./dueReminders";
 
 export const REMINDER_TITLE = "DataGOAT";

@@ -9,9 +9,10 @@
 //   { data: { title, body, link }, from, fcmMessageId, priority }
 
 // Fallbacks, used only when a push can't be read. The server sends the real
-// text. DEFAULT_BODY must match the body in
-// functions/src/reminders/reminderMessage.ts; this file can't import it,
-// since the browser loads it outside the app's build.
+// text. These must match the title, body and link in
+// functions/src/reminders/reminderMessage.ts, which push-sw.test.ts checks.
+// This file can't import them, since the browser loads it outside the app's
+// build.
 const DEFAULT_TITLE = "DataGOAT";
 const DEFAULT_BODY =
   "Don't forget to fill out your daily metrics — consistency is the key to improvement!";

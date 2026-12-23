@@ -3,10 +3,14 @@
 // in a fake worker and send it push and notificationclick events.
 import { describe, expect, it, vi } from "vitest";
 import SOURCE from "../../public/push-sw.js?raw";
+// The server's text. The worker's fallbacks must match it.
+import {
+  REMINDER_BODY,
+  REMINDER_LINK,
+  REMINDER_TITLE,
+} from "../../functions/src/reminders/reminderMessage";
 
 const ORIGIN = "https://app.example";
-const DEFAULT_BODY =
-  "Don't forget to fill out your daily metrics — consistency is the key to improvement!";
 
 interface FakeWindow {
   url: string;
@@ -78,8 +82,8 @@ describe("push-sw push handler", () => {
     const worker = loadWorker();
     await worker.pushJson({ title: "Top level is not read" });
     expect(worker.showNotification).toHaveBeenCalledWith(
-      "DataGOAT",
-      expect.objectContaining({ body: DEFAULT_BODY, data: { link: "/log" } }),
+      REMINDER_TITLE,
+      expect.objectContaining({ body: REMINDER_BODY, data: { link: REMINDER_LINK } }),
     );
   });
 
@@ -87,8 +91,8 @@ describe("push-sw push handler", () => {
     const worker = loadWorker();
     await worker.pushJson({ data: { title: 42, body: "", link: ["/x"] } });
     expect(worker.showNotification).toHaveBeenCalledWith(
-      "DataGOAT",
-      expect.objectContaining({ body: DEFAULT_BODY, data: { link: "/log" } }),
+      REMINDER_TITLE,
+      expect.objectContaining({ body: REMINDER_BODY, data: { link: REMINDER_LINK } }),
     );
   });
 
@@ -98,12 +102,12 @@ describe("push-sw push handler", () => {
     "/\\evil.example/log",
     "log",
     "javascript:alert(1)",
-  ])("replaces the link %s, which isn't a path on this site, with /log", async (link) => {
+  ])("replaces the link %s, which isn't a path on this site, with the fallback", async (link) => {
     const worker = loadWorker();
     await worker.pushJson({ data: { title: "T", body: "B", link } });
     expect(worker.showNotification).toHaveBeenCalledWith(
       "T",
-      expect.objectContaining({ data: { link: "/log" } }),
+      expect.objectContaining({ data: { link: REMINDER_LINK } }),
     );
   });
 
@@ -115,8 +119,8 @@ describe("push-sw push handler", () => {
       },
     });
     expect(worker.showNotification).toHaveBeenCalledWith(
-      "DataGOAT",
-      expect.objectContaining({ body: DEFAULT_BODY }),
+      REMINDER_TITLE,
+      expect.objectContaining({ body: REMINDER_BODY }),
     );
   });
 

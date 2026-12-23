@@ -37,6 +37,8 @@ The `beforeUserCreated` blocking trigger that rejects Facebook sign-ins missing 
 
 Kill switch: the trigger reads a `FACEBOOK_BLOCKER_ENABLED` runtime parameter (default `'true'`), which is **per project**. The deploy-time value comes from the committed `functions/.env.datagoat-<projectId>` files (`functions/.env.datagoat-staging`, `functions/.env.datagoat-b07dd`); set it to `'false'` in the relevant file (or in the Firebase console under Functions → Configuration) and run `npm run deploy:staging:functions` / `npm run deploy:production:functions` to disable the rule on that project without a code change. Flipping it on one project does not affect the other. Existing instances pick up the new value on next cold-start.
 
+Region: the `blockFacebookMissingEmail` region differs by project: production in `us-central1`, staging in `us-east1`. The code sets no region, and the Firebase CLI keeps an existing function where it is, but creates a new sign-in blocking function in `us-east1`. Both work the same. The other functions are in `us-central1` on both projects.
+
 First-deploy gotcha — Artifact Registry cleanup policy: a project's **first** functions deploy prompts to set up an Artifact Registry cleanup policy (old build images otherwise accumulate). In non-interactive mode (`deploy:staging` / CI) the CLI skips the prompt and **exits non-zero** with a cleanup-policy error — and because that error short-circuits the run, a combined `deploy:staging` (hosting + functions + firestore) can finalize functions but leave the **hosting release un-finalized**, so the site serves a cached "Site Not Found" 404 despite "file upload complete". Fix once per project: `firebase functions:artifacts:setpolicy --days 1 --force --location <region> -P <staging|production>`. After the policy is set, subsequent deploys don't hit this. If you suspect a half-finalized hosting release, re-run `deploy:<env>:hosting` alone — it ends with `release complete` / `Deploy complete!` when the release is truly live.
 
 #### Verifying the trigger is wired
@@ -57,6 +59,36 @@ The smoke script POSTs a Facebook-shaped sign-in with no email to the auth emula
 1. `firebase functions:list -P staging | grep blockFacebookMissingEmail` (or `-P production`) - confirm the function is deployed and the trigger type is `providers/cloud.auth/eventTypes/user.beforeCreate`
 2. Firebase console → Auth → Settings - confirm the project still says "Identity Platform" (a downgrade silently disables blocking triggers)
 3. Firebase console → Functions → `blockFacebookMissingEmail` → Configuration - confirm `FACEBOOK_BLOCKER_ENABLED` is `true` (unless you intentionally killed the rule)
+
+### Cloud Functions — daily reminders
+
+Two functions send push reminders (see [ARCHITECTURE.md](ARCHITECTURE.md#daily-reminders) for how they work):
+
+- `sendDailyReminders` runs every 15 minutes and sends each athlete's 9 AM and 6 PM reminders in their own time zone.
+- `sendTestReminder` lets a tester send themselves a reminder from the Daily Reminders section on the Profile page. The buttons show only in staging builds.
+
+Each has a kill switch, set per project in `functions/.env.datagoat-<projectId>` like `FACEBOOK_BLOCKER_ENABLED`. To change one, edit the file and run `npm run deploy:<env>:functions`:
+
+| Parameter | Staging | Production | When `false` |
+|---|---|---|---|
+| `REMINDERS_ENABLED` | `true` | `true` | No daily reminders are sent. |
+| `TEST_REMINDERS_ENABLED` | `true` | `false` | `sendTestReminder` refuses every request. |
+
+To send a reminder to one athlete's devices from your computer (for example on production, where the test buttons are off), run:
+
+```bash
+npm --prefix functions run build
+node functions/scripts/send-test-reminder.mjs <uid> -P staging   # or -P production
+```
+
+It signs in with application-default credentials (`gcloud auth application-default login`). `-P` is required, so a test never goes to production by accident. Unlike the test buttons, it sends even on a rest day or a fully logged day.
+
+What you can't test locally:
+
+- **Push delivery.** The emulators don't include Firebase Cloud Messaging, and the dev server registers no service worker. `.env.emulators` leaves the VAPID key empty, so the app shows reminders as not available. Use a preview link or staging to test notifications.
+- **The schedule.** The functions emulator doesn't run scheduled functions on its own. Call the handler (`runDailyReminders`) from a script with a fixed time instead.
+
+Each project needs, once: a Web Push certificate (VAPID key) from the Firebase console (Project settings → Cloud Messaging → Web configuration), and the Cloud Scheduler API turned on (the first deploy of a scheduled function usually turns it on, but it can need a project owner). See [Env-file pattern](#env-file-pattern) for where the VAPID key goes.
 
 ## Architecture
 
@@ -79,7 +111,7 @@ Key behaviors in `main.tsx`:
 - Checks for SW updates on `visibilitychange` (fixes home-screen PWA staleness)
 - Auto-reloads when a new SW takes control (skips first install)
 
-`sw.js` and `registerSW.js` use `Cache-Control: no-store` in `firebase.json` to prevent CDN caching.
+`sw.js`, `registerSW.js` and `push-sw.js` use `Cache-Control: no-store` in `firebase.json` to prevent CDN caching. `push-sw.js` needs it too: `sw.js` loads it with `importScripts`, and browsers use the HTTP cache for those, so a cached copy could put an old push handler in a new service worker.
 
 ### Firebase
 
@@ -114,6 +146,8 @@ VITE_FIREBASE_API_KEY=${FIREBASE_STAGING_API_KEY}
 ```
 
 The `VITE_` prefix is intentionally **omitted** on the source vars: Vite only exposes `VITE_`-prefixed vars to the client bundle, so prefixing the source vars would bundle *both* project IDs into *every* build. Keeping them unprefixed means each mode-scoped build (`--mode staging` / `--mode production`) emits exactly one project's config. `src/firebase.ts` reads `VITE_FIREBASE_*` generically and is unchanged by this scheme. Copy `.env.example` to `.env.local` and fill in both sets of values from the Firebase console (or the team password-manager entry).
+
+The sets include `FIREBASE_STAGING_VAPID_KEY` / `FIREBASE_PRODUCTION_VAPID_KEY`, the public Web Push key for daily reminders (Project settings → Cloud Messaging → Web configuration). If it is empty, the build still works, but the app shows reminders as not available. Fill it in before a `build:production` that goes live. The preview workflow reads the staging key from a repo variable (see [CI workflows](#ci-workflows)).
 
 ### Deploy scripts
 
@@ -199,7 +233,7 @@ GitHub Actions workflows live in `.github/workflows/`:
 - `ci.yaml` - builds the app (production and staging modes, with dummy Firebase config) and the functions, and runs both test suites. Runs on every push and on PRs to `main`. Needs no secrets.
 - `preview.yaml` - builds the PR with `--mode staging` and deploys it to a Firebase Hosting preview channel on `datagoat-staging` (hosting only, never production). Posts the link as a PR comment. Kept separate from `ci.yaml` so a missing secret or a Firebase outage can't turn the main CI check red. It needs:
   - repo secret `FIREBASE_SERVICE_ACCOUNT_DATAGOAT_STAGING` - a service account key with Firebase Hosting Admin on `datagoat-staging`;
-  - repo variables (Settings -> Secrets and variables -> Actions -> Variables) `FIREBASE_STAGING_API_KEY`, `FIREBASE_STAGING_AUTH_DOMAIN`, `FIREBASE_STAGING_PROJECT_ID`, `FIREBASE_STAGING_STORAGE_BUCKET`, `FIREBASE_STAGING_MESSAGING_SENDER_ID`, `FIREBASE_STAGING_APP_ID`, and optionally `FIREBASE_STAGING_MEASUREMENT_ID`. These are the staging web config values (the same ones as in `.env.local`). They end up in the public JS bundle anyway, so they are variables, not secrets.
+  - repo variables (Settings -> Secrets and variables -> Actions -> Variables) `FIREBASE_STAGING_API_KEY`, `FIREBASE_STAGING_AUTH_DOMAIN`, `FIREBASE_STAGING_PROJECT_ID`, `FIREBASE_STAGING_STORAGE_BUCKET`, `FIREBASE_STAGING_MESSAGING_SENDER_ID`, `FIREBASE_STAGING_APP_ID`, and optionally `FIREBASE_STAGING_MEASUREMENT_ID` and `FIREBASE_STAGING_VAPID_KEY` (without it, the preview shows reminders as not available). These are the staging web config values (the same ones as in `.env.local`). They end up in the public JS bundle anyway, so they are variables, not secrets.
 
   The workflow fails before building if a required variable is empty, or if `FIREBASE_STAGING_PROJECT_ID` isn't `datagoat-staging`. Setting up the secret and variables needs a `datagoat-staging` owner and a repo admin.
 

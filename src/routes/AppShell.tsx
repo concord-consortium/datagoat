@@ -5,9 +5,13 @@ import { DashboardHeaderSlide } from "../components/dashboard/DashboardHeaderSli
 import { SectionHeading } from "../components/layout/SectionHeading";
 import { HamburgerMenu } from "../components/layout/HamburgerMenu";
 import { VerificationBanner } from "../components/auth/VerificationBanner";
+import { ReminderDeviceBanner } from "../components/reminders/ReminderDeviceBanner";
 import { useAuth } from "../contexts/AuthContext";
 import { useCustomMetrics } from "../contexts/CustomMetricsContext";
 import { useOnboardingGate } from "../hooks/useOnboardingGate";
+import { useKeepPushDeviceFresh } from "../notifications/useKeepPushDeviceFresh";
+import { useReportDayComplete } from "../notifications/useReportDayComplete";
+import { useReportDueWeekdays } from "../notifications/useReportDueWeekdays";
 import { NavMenuProvider, useNavMenu } from "../contexts/NavMenuContext";
 import { OverlayProvider } from "../contexts/OverlayContext";
 import { CoachMarkProvider } from "../onboarding/CoachMarkContext";
@@ -72,6 +76,13 @@ export function AppShell() {
 function AppShellInner() {
   const { isOpen: menuOpen, setIsOpen: setMenuOpen } = useNavMenu();
   const { user } = useAuth();
+  // Once per app start: refresh this device's push registration and the
+  // reminder time zone. /codap is outside the AppShell, so it never runs there.
+  useKeepPushDeviceFresh();
+  // Saves whether today is fully logged, and which weekdays have anything
+  // due, so the daily reminder skips athletes with nothing left to log.
+  useReportDayComplete();
+  useReportDueWeekdays();
   const { pathname: rawPathname, state: locationState } = useLocation();
   // Shadow pathname with its normalized form so every pathname-keyed
   // check below (isAuthRoute, isDashboard, AUTH_TITLES, resolveRouteMeta,
@@ -333,6 +344,9 @@ function AppShellInner() {
             the new uid - otherwise an account switch within the same
             SPA session would inherit the previous uid's dismissal. */}
         <VerificationBanner key={user?.uid ?? "anon"} />
+        {/* iPhone and iPad Home Screen app only: one tap to get reminders
+            on this device. Keyed by uid like the banner above. */}
+        <ReminderDeviceBanner key={`reminders-${user?.uid ?? "anon"}`} />
         {outlet}
         {/* Mounted inside <main> so the Dialog's absolute-positioned
             backdrop scopes to the content area below the AppHeader,

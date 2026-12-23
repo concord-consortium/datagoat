@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import {
   render,
   screen,
@@ -27,6 +27,15 @@ const ctx = vi.hoisted(() => ({
     async (..._args: unknown[]) => undefined,
   ) as (...args: unknown[]) => Promise<undefined>,
   logErrorMock: vi.fn() as (...args: unknown[]) => void,
+  // When true, the real Daily Reminders section renders, with its hook
+  // faked below. Otherwise a stand-in does.
+  realReminders: false,
+  reminderActions: {
+    enable: vi.fn(async () => "enabled" as const),
+    addThisDevice: vi.fn(async () => "enabled" as const),
+    disable: vi.fn(),
+    setTimes: vi.fn(),
+  },
 }));
 
 vi.mock("../../contexts/AuthContext", () => ({
@@ -58,6 +67,35 @@ vi.mock("firebase/auth", () => ({
 
 vi.mock("../../firebase", () => ({
   auth: { currentUser: { uid: "u1", displayName: "" } },
+}));
+
+// The section's own behavior is tested in ReminderSettings.test.tsx. Here a
+// stand-in shows where the form puts it and what it passes. The tests that
+// tap its controls render the real section instead.
+vi.mock("./ReminderSettings", async () => {
+  const actual = await vi.importActual<typeof import("./ReminderSettings")>(
+    "./ReminderSettings",
+  );
+  return {
+    ReminderSettings: ({ onboarding }: { onboarding: boolean }) =>
+      ctx.realReminders ? (
+        <actual.ReminderSettings onboarding={onboarding} />
+      ) : (
+        <div data-testid="reminder-settings" data-onboarding={String(onboarding)} />
+      ),
+  };
+});
+
+vi.mock("../../notifications/usePushReminders", () => ({
+  usePushReminders: () => ({
+    availability: "available",
+    state: "on-elsewhere",
+    enabled: true,
+    times: ["18:00"],
+    timeZone: "America/Chicago",
+    busy: false,
+    ...ctx.reminderActions,
+  }),
 }));
 
 vi.mock("../../utils/logError", () => ({
@@ -572,5 +610,119 @@ describe("ProfileForm guided-tour hooks", () => {
     renderForm();
     expect(tourTargetIds()).not.toContain("profile-setup-tracking");
     expect(tourTargetIds()).not.toContain("profile-fullname");
+  });
+});
+
+describe("ProfileForm Daily Reminders section", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ctx.user = {
+      uid: "u1",
+      email: "u@example.com",
+      displayName: "Existing Name",
+    };
+  });
+
+  const follows = (later: Node, earlier: Node) =>
+    (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+  it("sits in the form right after Competition Term and before the setup button while onboarding", () => {
+    ctx.loadState = { status: "missing" };
+    renderForm();
+    const section = screen.getByTestId("reminder-settings");
+    const competitionTerm = document.getElementById("profile-competition-term")!;
+    const setupButton = screen.getByRole("button", { name: /set up your tracked data/i });
+
+    expect(section.closest("form")).not.toBeNull();
+    expect(follows(section, competitionTerm)).toBe(true);
+    expect(follows(setupButton, section)).toBe(true);
+    expect(section).toHaveAttribute("data-onboarding", "true");
+  });
+
+  it("shows in the same place in edit mode, without the onboarding lines", () => {
+    ctx.loadState = { status: "loaded", profile: makeProfile() };
+    renderForm();
+    const section = screen.getByTestId("reminder-settings");
+    const competitionTerm = document.getElementById("profile-competition-term")!;
+
+    expect(follows(section, competitionTerm)).toBe(true);
+    expect(section).toHaveAttribute("data-onboarding", "false");
+  });
+
+  it("leaves reminders out of the onboarding submit, so the merge keeps any turned on earlier", async () => {
+    ctx.loadState = {
+      status: "loaded",
+      profile: makeProfile({
+        profileComplete: false,
+        reminders: { timeZone: "America/Chicago", push: { enabled: true, times: ["18:00"] } },
+      }),
+    };
+    renderForm();
+
+    fillRequiredOnboardingFields();
+    fireEvent.click(screen.getByRole("button", { name: /set up your tracked data/i }));
+
+    await waitFor(() => expect(ctx.navigateMock).toHaveBeenCalledWith("/setup/tracking"));
+    for (const [partial] of (ctx.updateProfileMock as Mock).mock.calls) {
+      expect(partial).not.toHaveProperty("reminders");
+    }
+  });
+
+  describe("with the real section", () => {
+    beforeEach(() => {
+      ctx.realReminders = true;
+    });
+    afterEach(() => {
+      ctx.realReminders = false;
+      vi.useRealTimers();
+    });
+
+    // Taps every reminder control: the switch, both times, and the
+    // "this device" button. The fake hook state is on-elsewhere, so all
+    // of them show.
+    async function tapEveryReminderControl() {
+      fireEvent.click(screen.getByRole("checkbox", { name: "9:00 AM" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "6:00 PM" }));
+      // The switch before the button: while the button adds this device,
+      // the switch ignores taps.
+      fireEvent.click(screen.getByRole("switch", { name: "Send me reminders" }));
+      fireEvent.click(screen.getByRole("button", { name: "Get them on this device" }));
+      // Past the form's autosave delay.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+    }
+
+    it("in edit mode, its controls act on reminders only: no autosave, no submit", async () => {
+      vi.useFakeTimers();
+      ctx.loadState = { status: "loaded", profile: makeProfile() };
+      renderForm();
+
+      await tapEveryReminderControl();
+
+      expect(ctx.reminderActions.setTimes).toHaveBeenCalledTimes(2);
+      expect(ctx.reminderActions.addThisDevice).toHaveBeenCalledTimes(1);
+      expect(ctx.reminderActions.disable).toHaveBeenCalledTimes(1);
+      expect(ctx.updateProfileMock).not.toHaveBeenCalled();
+      expect(ctx.navigateMock).not.toHaveBeenCalled();
+    });
+
+    it("while onboarding, its controls don't submit the form or autosave", async () => {
+      vi.useFakeTimers();
+      ctx.loadState = { status: "missing" };
+      renderForm();
+      // A valid form, so a submit would go through and navigate.
+      fillRequiredOnboardingFields();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      (ctx.updateProfileMock as Mock).mockClear();
+
+      await tapEveryReminderControl();
+
+      expect(ctx.reminderActions.addThisDevice).toHaveBeenCalledTimes(1);
+      expect(ctx.updateProfileMock).not.toHaveBeenCalled();
+      expect(ctx.navigateMock).not.toHaveBeenCalled();
+    });
   });
 });

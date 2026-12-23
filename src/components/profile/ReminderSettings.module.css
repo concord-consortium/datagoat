@@ -1,0 +1,181 @@
+/* Daily Reminders section of the Profile form. The switch and checkboxes use
+   the same sizes and tokens as the app's other checkboxes (24px boxes,
+   --surface2 fill, --muted border, --accent when on). */
+
+.section {
+  margin-top: 8px;
+}
+
+/* The heading uses the shared field-label look. */
+.heading {
+  margin-top: 0;
+}
+
+/* Focused only from code, after adding this device, so focus isn't lost.
+   It isn't a control, so it shows no focus ring. */
+.heading:focus {
+  outline: none;
+}
+
+.text {
+  color: var(--subtext);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.4;
+  margin: 0 0 12px;
+  /* Avoids a single word on the last line, where supported. */
+  text-wrap: pretty;
+}
+
+.note {
+  color: var(--subtext);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.4;
+  margin: 4px 0 0;
+  text-wrap: pretty;
+}
+
+/* Rows are at least 44px tall, so the whole row is an easy tap target. */
+.switchRow,
+.checkRow {
+  align-items: center;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  font-family: var(--font-body);
+  font-size: 16px;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.switch {
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--surface2);
+  border: 2px solid var(--muted);
+  border-radius: 13px;
+  cursor: pointer;
+  flex: none;
+  height: 26px;
+  margin: 0;
+  position: relative;
+  transition: background var(--dur-quick) var(--ease-default),
+              border-color var(--dur-quick) var(--ease-default);
+  width: 46px;
+}
+
+/* The switch's knob. */
+.switch::before {
+  background: var(--muted);
+  border-radius: 50%;
+  content: '';
+  height: 18px;
+  left: 2px;
+  position: absolute;
+  top: 2px;
+  transition: background var(--dur-quick) var(--ease-default),
+              transform var(--dur-quick) var(--ease-default);
+  width: 18px;
+}
+
+.switch:checked {
+  border-color: var(--accent);
+}
+
+.switch:checked::before {
+  background: var(--accent);
+  transform: translateX(20px);
+}
+
+.switch:hover:not(:disabled):not([aria-disabled="true"]),
+.check:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.switch:disabled,
+.switch[aria-disabled="true"],
+.check:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.times {
+  border: 0;
+  margin: 4px 0 0;
+  min-width: 0;
+  padding: 0;
+}
+
+/* Both times on one line. A wrapper div, because a fieldset's own flex
+   layout is uneven across browsers. */
+.timesRow {
+  column-gap: 32px;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.times:disabled .checkRow {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.check {
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--surface2);
+  border: 2px solid var(--muted);
+  border-radius: 4px;
+  cursor: pointer;
+  flex: none;
+  height: 24px;
+  margin: 0;
+  position: relative;
+  width: 24px;
+}
+
+.check:checked {
+  border-color: var(--accent);
+}
+
+/* The check mark. */
+.check:checked::after {
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  content: '';
+  height: 12px;
+  left: 7px;
+  position: absolute;
+  top: 2px;
+  transform: rotate(45deg);
+  width: 6px;
+}
+
+.switch:focus-visible,
+.check:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.elsewhere {
+  margin-top: 16px;
+}
+
+/* Staging-only test reminder buttons. */
+.testTools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.testTools .text {
+  margin: 4px 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch,
+  .switch::before {
+    transition: none;
+  }
+}

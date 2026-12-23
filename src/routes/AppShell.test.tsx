@@ -33,6 +33,28 @@ vi.mock("../components/auth/VerificationBanner", () => ({
   VerificationBanner: () => null,
 }));
 
+// The reminder hooks read the profile, the device and the metric and entry
+// lists, which these tests don't provide. They have their own tests. Spies
+// here check that the shell uses them, and the banner stand-in that it
+// renders the banner.
+const reminders = vi.hoisted(() => ({
+  useKeepPushDeviceFresh: vi.fn(),
+  useReportDayComplete: vi.fn(),
+  useReportDueWeekdays: vi.fn(),
+}));
+vi.mock("../notifications/useKeepPushDeviceFresh", () => ({
+  useKeepPushDeviceFresh: reminders.useKeepPushDeviceFresh,
+}));
+vi.mock("../notifications/useReportDayComplete", () => ({
+  useReportDayComplete: reminders.useReportDayComplete,
+}));
+vi.mock("../notifications/useReportDueWeekdays", () => ({
+  useReportDueWeekdays: reminders.useReportDueWeekdays,
+}));
+vi.mock("../components/reminders/ReminderDeviceBanner", () => ({
+  ReminderDeviceBanner: () => <div data-testid="reminder-device-banner" />,
+}));
+
 vi.mock("../components/layout/HamburgerMenu", () => ({
   HamburgerMenu: () => null,
 }));
@@ -308,5 +330,13 @@ describe("AppShell", () => {
       renderShell("/test", <div>content</div>);
       expect(screen.getByTestId("app-header").getAttribute("data-coach-card")).toBe("");
     });
+  });
+
+  it("keeps reminders up to date and shows the reminder device banner", () => {
+    renderShell("/log", <div>content</div>);
+    expect(reminders.useKeepPushDeviceFresh).toHaveBeenCalled();
+    expect(reminders.useReportDayComplete).toHaveBeenCalled();
+    expect(reminders.useReportDueWeekdays).toHaveBeenCalled();
+    expect(screen.getByTestId("reminder-device-banner")).toBeInTheDocument();
   });
 });

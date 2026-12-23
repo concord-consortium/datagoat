@@ -8,6 +8,8 @@ const firestoreState = vi.hoisted(() => {
   return {
     docs: [] as DocSnap[],
     listeners: [] as Listener[],
+    // When set, the next subscription fails with it.
+    snapshotError: null as Error | null,
     setDoc: vi.fn(async (ref: { id: string }, data: Record<string, unknown>) => {
       firestoreState.docs.push({ id: ref.id, data: { ...data, createdAt: { toMillis: () => 0 }, updatedAt: { toMillis: () => 0 } } });
       firestoreState.fire();
@@ -33,6 +35,7 @@ const firestoreState = vi.hoisted(() => {
     reset() {
       firestoreState.docs = [];
       firestoreState.listeners = [];
+      firestoreState.snapshotError = null;
       firestoreState.setDoc.mockClear();
       firestoreState.updateDoc.mockClear();
       firestoreState.deleteDoc.mockClear();
@@ -50,7 +53,15 @@ const DELETE_FIELD_SENTINEL = vi.hoisted(() => ({
 vi.mock("firebase/firestore", () => ({
   collection: () => ({}),
   doc: (_db: unknown, _col: string, id: string) => ({ id }),
-  onSnapshot: (_q: unknown, listener: (snap: unknown) => void) => {
+  onSnapshot: (
+    _q: unknown,
+    listener: (snap: unknown) => void,
+    onError?: (err: Error) => void,
+  ) => {
+    if (firestoreState.snapshotError) {
+      onError?.(firestoreState.snapshotError);
+      return () => {};
+    }
     firestoreState.listeners.push(listener);
     listener({
       forEach: (cb: (d: { id: string; data(): Record<string, unknown> }) => void) => {
@@ -242,6 +253,15 @@ describe("CustomMetricsContext (Firestore-backed)", () => {
   it("starts with no metrics", () => {
     const { result } = renderHook(() => useCustomMetrics(), { wrapper });
     expect(result.current.metrics).toEqual([]);
+    expect(result.current.failed).toBe(false);
+  });
+
+  it("reports a failed subscription, and stops loading", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    firestoreState.snapshotError = new Error("permission-denied");
+    const { result } = renderHook(() => useCustomMetrics(), { wrapper });
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(result.current.loading).toBe(false);
   });
 
   it("addMetric writes to Firestore and the subscription reflects it", async () => {

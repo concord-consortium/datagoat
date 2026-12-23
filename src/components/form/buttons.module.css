@@ -49,7 +49,8 @@
   outline-offset: 2px;
 }
 
-.ctaBtn:disabled {
+.ctaBtn:disabled,
+.ctaBtn[aria-disabled="true"] {
   opacity: 0.35;
   cursor: not-allowed;
   filter: none;
@@ -75,7 +76,8 @@
   outline-offset: 2px;
 }
 
-.ctaBtnSecondary:disabled {
+.ctaBtnSecondary:disabled,
+.ctaBtnSecondary[aria-disabled="true"] {
   opacity: 0.35;
   cursor: not-allowed;
   filter: none;

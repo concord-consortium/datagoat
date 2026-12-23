@@ -16,5 +16,5 @@
     "sourceMap": true
   },
   "include": ["src/**/*"],
-  "exclude": ["lib", "node_modules", "**/*.test.ts"]
+  "exclude": ["lib", "node_modules", "**/*.test.ts", "src/**/test/**"]
 }

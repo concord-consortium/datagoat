@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 const setDocSpy = vi.fn<(...args: unknown[]) => Promise<void>>(async () => {});
+// When set, the subscription fails with it.
+const snapshot = vi.hoisted(() => ({ error: null as Error | null }));
 // Sentinel returned by the mocked deleteField() so the test can assert
 // the payload contains it for cleared fields.
 const DELETE_SENTINEL = { __delete: true };
@@ -20,7 +22,10 @@ vi.mock("firebase/firestore", () => ({
     id: segments[segments.length - 1],
     path: segments.join("/"),
   }),
-  onSnapshot: () => () => {},
+  onSnapshot: (_ref: unknown, _next: unknown, onError?: (err: Error) => void) => {
+    if (snapshot.error) onError?.(snapshot.error);
+    return () => {};
+  },
   query: () => ({}),
   serverTimestamp: () => ({ __ts: true }),
   setDoc: (...args: unknown[]) => setDocSpy(...args),
@@ -284,5 +289,36 @@ describe("MetricOverridesContext.fromDoc", () => {
     const bad = fromDoc("fortyYardDash", { heroName: "  ", heroGoalRaw: "4" });
     expect(bad.heroName).toBeUndefined();
     expect(bad.heroGoalRaw).toBeUndefined();
+  });
+});
+
+describe("MetricOverridesProvider subscription", () => {
+  beforeEach(() => {
+    snapshot.error = null;
+  });
+
+  function FailedProbe() {
+    const { failed, loading } = useMetricOverrides();
+    return <div data-testid="state">{`${failed}/${loading}`}</div>;
+  }
+
+  it("isn't failed before the subscription errors", () => {
+    render(
+      <MetricOverridesProvider>
+        <FailedProbe />
+      </MetricOverridesProvider>,
+    );
+    expect(screen.getByTestId("state").textContent).toBe("false/true");
+  });
+
+  it("reports a failed subscription, and stops loading", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    snapshot.error = new Error("permission-denied");
+    render(
+      <MetricOverridesProvider>
+        <FailedProbe />
+      </MetricOverridesProvider>,
+    );
+    expect(screen.getByTestId("state").textContent).toBe("true/false");
   });
 });

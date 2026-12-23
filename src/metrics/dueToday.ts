@@ -103,6 +103,16 @@ export function metricsDueOn<T extends ScheduledMetric>(
   );
 }
 
+// The weekdays (0 = Sunday … 6 = Saturday, like Date.getDay()) on which at
+// least one of the metrics is scheduled. The other weekdays are rest days.
+// Due-ness depends only on the weekday, so one sample week covers every week.
+export function weekdaysWithDue(metrics: ScheduledMetric[]): number[] {
+  // January 3, 2027 is a Sunday.
+  return [0, 1, 2, 3, 4, 5, 6].filter(
+    (weekday) => metricsDueOn(metrics, new Date(2027, 0, 3 + weekday)).length > 0,
+  );
+}
+
 // The metrics scheduled on `date` that are still unlogged (see above) - the
 // set behind the "Log <n> remaining metrics." message (its length is n).
 // `wasLogged(id, day)` keeps the engine pure; the caller supplies the real

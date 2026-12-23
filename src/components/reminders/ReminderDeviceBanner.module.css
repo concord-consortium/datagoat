@@ -1,0 +1,86 @@
+/* Same look as the email verification banner
+   (components/auth/VerificationBanner.module.css). Renders in normal
+   document flow inside <main>; not sticky. */
+
+.banner {
+  align-items: flex-start;
+  background: var(--surface2);
+  border-left: 3px solid var(--secondary);
+  border-radius: 0 6px 6px 0;
+  display: flex;
+  font-family: var(--font-body);
+  gap: 12px;
+  margin: 0 24px 16px;
+  padding: 14px 16px;
+}
+
+.body {
+  color: var(--text);
+  flex: 1;
+  font-size: 15px;
+  line-height: 1.4;
+  margin: 0;
+}
+
+.bodyEmphasis {
+  color: var(--secondary);
+  font-weight: 700;
+}
+
+.action {
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 2px 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.action:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.action:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.error {
+  color: var(--subtext);
+}
+
+.dismiss {
+  align-items: center;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: var(--subtext);
+  cursor: pointer;
+  display: flex;
+  flex-shrink: 0;
+  height: 32px;
+  justify-content: center;
+  transition: background var(--dur-quick) var(--ease-default),
+              color var(--dur-quick) var(--ease-default);
+  width: 32px;
+}
+
+.dismiss:hover {
+  background: rgba(155, 175, 196, 0.12);
+  color: var(--text);
+}
+
+.dismiss:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.dismiss svg {
+  pointer-events: none;
+}

@@ -5,7 +5,7 @@ A high-level tour of how the app is wired together, intended for a developer pic
 ## Tech stack
 
 - **React 19** + **TypeScript** + **Vite** (PWA via `vite-plugin-pwa`)
-- **Firebase** — Auth (email/password + Google + Facebook), Firestore, Hosting, Cloud Functions (Identity Platform blocking trigger)
+- **Firebase** — Auth (email/password + Google + Facebook), Firestore, Hosting, Cloud Functions (Identity Platform blocking trigger, daily reminders), Cloud Messaging (push reminders)
 - **react-router-dom 7**, **react-hook-form** + **zod**, **@dnd-kit** (sortable metric lists)
 - **@concord-consortium/codap-plugin-api** for the CODAP integration
 - **Vitest** + **@testing-library/react** for tests (colocated `*.test.ts(x)`)
@@ -94,9 +94,12 @@ All app data lives under `/users/{uid}/` in Firestore:
 
 | Path | Shape |
 | --- | --- |
-| `/users/{uid}/profile/main` | Singleton [`UserProfile`](src/types/profile.ts) — name, email, age, height, weight, gender, athlete type, competition term, tracked metric ID lists, completion flags |
+| `/users/{uid}/profile/main` | Singleton [`UserProfile`](src/types/profile.ts) — name, email, age, height, weight, gender, athlete type, competition term, tracked metric ID lists, completion flags, and optional `reminders` (time zone, push on/off and times, `dueWeekdays`) |
 | `/users/{uid}/healthEntries/{YYYY-MM-DD}` | One [`HealthEntry`](src/types/data.ts) per day — hydration, sleepTime, sleepEfficiency, protein, leanMass, availability tree, plus the day's `note` and `dayEmoji` |
 | `/users/{uid}/competitionEntries/{YYYY-MM-DD}` | One [`CompetitionEntry`](src/types/data.ts) per day — `metrics: Record<string, number \| string>` keyed by metric id |
+| `/users/{uid}/pushDevices/{fid}` | One doc per device that gets reminders, keyed by its Firebase Installation ID (FID) — `fid`, `createdAt`, `lastSeenAt` and `userAgent` from the app (the browser's description of the device), `lastDeliveredAt` from the server. See [Daily reminders](#daily-reminders) |
+| `/users/{uid}/reminderLog/{YYYY-MM-DD}` | One doc per day in the athlete's time zone — `claimed.{time}` and `result.{time}` from the server, `allLogged` from the app |
+| `/reminderTests/{uid}` | When the athlete last sent a test reminder (`at`), for the 10-second limit. Server only: it sits outside `/users/{uid}`, so the rules let no client read or write it, and an athlete can't delete it to skip the limit |
 
 The doc id IS the date string, which is what makes the per-date upsert trivially correct (no separate query for "today's row"). One entry per metric per day is intentional — see COMPETITION LOG UI for the daily TOTAL column users log against (two-a-day training, prelim+final track days, AM/PM splits all collapse into the day's total). The health side is the same shape for the same reason.
 
@@ -197,6 +200,31 @@ Like the main chart, Quick View cards end today. Each covers the last 7 periods 
 
 The activity calendar, the "Log N metrics" header and the log page's "Data entered" chip share one completeness rule in [healthCompleteness.ts](src/utils/healthCompleteness.ts): `buildWasLogged` defines "logged" across all categories, and `dayChipState` applies the schedule-aware on-pace rule from [dueToday.ts](src/metrics/dueToday.ts), under which a due day is done by an entry on it or since the previous due day, or, for a weekly metric, by a full week's entries in the 7 days ending then.
 
+## Daily reminders
+
+Athletes can get a push notification at 9 AM and 6 PM in their own time zone. They turn it on in the "Daily Reminders" section of the Profile page ([ReminderSettings](src/components/profile/ReminderSettings.tsx), state in [usePushReminders](src/notifications/usePushReminders.ts)). On iPhone and iPad, push works only after Add to Home Screen; the section explains this, and athletes can opt in from Safari first. In an Android browser tab push works, but the section suggests the installed app: it has its own notification setting in Android, while a tab depends on Chrome's, and Chrome can report "granted" while Android hides its notifications.
+
+**Devices.** [pushDevice.ts](src/notifications/pushDevice.ts) registers the device with Firebase Cloud Messaging and saves its FID (Firebase Installation ID) under `pushDevices`. It uses the FID API (`register` / `unregister`), not the older token API. Two rules that are easy to break:
+
+- Don't use the Firebase Functions client in the app. It calls `getToken()`, which unregisters the FID. The app calls `sendTestReminder` with a plain `fetch` instead ([testReminder.ts](src/notifications/testReminder.ts)).
+- Sign-out keeps the device registered, so an athlete who signs out on their own phone still gets reminders. When a different athlete signs in, the app unregisters the device and deletes its FID, so the device gets a new one and stops getting the first athlete's reminders. This runs as soon as the new athlete is known, before their profile loads. The first athlete's device doc keeps the old FID until their next send reports it gone. If the cleanup fails (for example, offline), the app keeps its local record and tries again on the next app start, and the new athlete can't register the device until it succeeds. The app finds the other athlete from a record it saves in the browser, so it doesn't register a device at all when the browser can't save that record.
+
+On each app start, [useKeepPushDeviceFresh](src/notifications/useKeepPushDeviceFresh.ts) registers the device again (uploading the FID at most once a day unless it changed) and updates `reminders.timeZone` if the device's zone changed. It also checks the zone each time the app comes back into view, since an installed app is often resumed without a reload. The server deletes a device doc only when Cloud Messaging says the FID is gone. When the app then finds its doc gone on start, it makes a fresh Cloud Messaging registration (`unregister()`, then `register()`; if `unregister()` fails, a new FID instead) and saves the doc again: `register()` alone sends the registration to Cloud Messaging only the first time, when the FID changes, or once a week. Turning reminders on also makes a fresh registration, so turning them off and on repairs a dropped device.
+
+**Sending.** [sendDailyReminders](functions/src/reminders/sendDailyReminders.ts) runs every 15 minutes (UTC) with no retries. Each run:
+
+1. Finds athletes with `reminders.push.enabled` (a collection-group query on `profile`; its index is in [firestore.indexes.json](firestore.indexes.json)).
+2. Works out who is due now in their own time zone ([dueReminders.ts](functions/src/reminders/dueReminders.ts)). Setup must be finished, and today's weekday must be in `reminders.dueWeekdays` if that list exists.
+3. Claims each send in a transaction on `reminderLog/{date}` (`claimed.{time}`), so overlapping runs can't send twice. A failure after the claim means one missed reminder, on purpose.
+4. Skips the send if `allLogged` is `true`, and records `result.{time}.skipped`. Otherwise sends to the athlete's devices and records the counts. It sends to at most 5 devices, the ones seen most recently (`MAX_DEVICES_PER_ATHLETE`), so one account can't add unbounded reads and sends to a run.
+
+**What the app tells the server.** The server doesn't read entries. Two hooks in [AppShell](src/routes/AppShell.tsx) save what it needs, using the Dashboard's own due-today logic ([dueToday.ts](src/metrics/dueToday.ts)):
+
+- [useReportDueWeekdays](src/notifications/useReportDueWeekdays.ts) saves `reminders.dueWeekdays`: the weekdays with at least one tracked metric due. Other days are rest days, with no reminder.
+- [useReportDayComplete](src/notifications/useReportDayComplete.ts) saves `allLogged` on today's `reminderLog` doc when it changes. So an athlete who logged everything that day gets no reminder. One who hasn't opened the app that day still gets it. If the metric definitions or schedules fail to load, it saves `false`, so the reminder goes out.
+
+**Testing.** [sendTestReminder](functions/src/reminders/sendTestReminder.ts) is a callable function that sends the reminder to the caller's own devices, now or in 15 seconds. It follows the same rest-day and all-logged rules, but skips the claim. Its buttons show only in staging builds, and `TEST_REMINDERS_ENABLED` is off on production. See CLAUDE.md for the kill switches and the `send-test-reminder` script.
+
 ## PWA / service worker
 
 Configured in [vite.config.ts](vite.config.ts) (`vite-plugin-pwa`) with two intentional choices:
@@ -204,7 +232,9 @@ Configured in [vite.config.ts](vite.config.ts) (`vite-plugin-pwa`) with two inte
 - **HTML uses `NetworkFirst` (not precached)** so deploys are visible immediately without manual reload.
 - **Static assets (JS / CSS / images) are precached** with content-hashed filenames.
 
-[firebase.json](firebase.json) sets `Cache-Control: no-store` on `/sw.js` and `/registerSW.js` to prevent CDN caching of the service worker itself, and `Cache-Control: no-cache` on `/index.html`. Long-lived `/assets/**` get `max-age=31536000, immutable`.
+[firebase.json](firebase.json) sets `Cache-Control: no-store` on `/sw.js`, `/registerSW.js` and `/push-sw.js` to prevent CDN caching of the service worker itself (`sw.js` loads `push-sw.js` with `importScripts`, and browsers use the HTTP cache for those), and `Cache-Control: no-cache` on `/index.html`. Long-lived `/assets/**` get `max-age=31536000, immutable`.
+
+The generated service worker also loads [public/push-sw.js](public/push-sw.js) with `importScripts` (set in `vite.config.ts`), so the app has one service worker. It shows each reminder, sets the app icon badge where supported (not while the app is in view), and opens `/log` on a tap. It doesn't load the Firebase SDK. The app clears the badge when it opens ([appBadge.ts](src/notifications/appBadge.ts)).
 
 `main.tsx` also installs a `controllerchange` listener that auto-reloads when a new SW takes control (skipping the first install) so users don't need to manually refresh after a deploy.
 

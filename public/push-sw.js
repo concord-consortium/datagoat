@@ -86,7 +86,9 @@ self.addEventListener("push", (event) => {
       self.registration.showNotification(title, {
         body,
         icon: "/icon-192.png",
-        badge: "/icon-192.png",
+        // Android draws the status bar icon from the image's shape only, so
+        // this is a white goat on a transparent background.
+        badge: "/icons/notification-badge.png",
         // A new reminder replaces an unread one instead of stacking.
         tag: "daily-reminder",
         // Without this, Chrome replaces a notification with the same tag

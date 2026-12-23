@@ -67,7 +67,7 @@ describe("push-sw push handler", () => {
     expect(worker.showNotification).toHaveBeenCalledWith("Hello", {
       body: "Log today",
       icon: "/icon-192.png",
-      badge: "/icon-192.png",
+      badge: "/icons/notification-badge.png",
       tag: "daily-reminder",
       renotify: true,
       data: { link: "/log?date=2026-12-17" },

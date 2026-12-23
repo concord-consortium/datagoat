@@ -263,6 +263,33 @@ describe("useKeepPushDeviceFresh", () => {
       expect(m.updateProfile).not.toHaveBeenCalled();
     });
 
+    it("checks once the server's profile is back, when it came back into view without it", async () => {
+      const { rerender } = renderHook(() => useKeepPushDeviceFresh());
+      await waitFor(() => expect(m.registerThisDevice).toHaveBeenCalled());
+      // Offline on return: only the cached copy, with the old zone.
+      m.loadState = {
+        status: "loaded",
+        profile: { reminders: { timeZone: ELSEWHERE, push: { enabled: true, times: ["18:00"] } } },
+        fromCache: true,
+      };
+      rerender();
+      setVisibility("visible");
+      expect(m.updateProfile).not.toHaveBeenCalled();
+
+      // Back online.
+      loaded({ timeZone: ELSEWHERE, push: { enabled: true, times: ["18:00"] } });
+      rerender();
+      await waitFor(() =>
+        expect(m.updateProfile).toHaveBeenCalledWith({ reminders: { timeZone: HERE } }),
+      );
+
+      // Only once: a later profile change alone saves nothing.
+      loaded({ timeZone: ELSEWHERE, push: { enabled: true, times: ["09:00"] } });
+      rerender();
+      await flush();
+      expect(m.updateProfile).toHaveBeenCalledTimes(1);
+    });
+
     it("does nothing before the server's profile loads", () => {
       m.loadState = { status: "loading" };
       renderHook(() => useKeepPushDeviceFresh());

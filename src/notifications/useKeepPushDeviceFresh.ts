@@ -99,6 +99,10 @@ export function useKeepPushDeviceFresh(): void {
     latest.current = { profile, updateProfile };
   });
 
+  // True when the app came back into view before the server's copy of the
+  // profile was there, for example while still offline after a flight.
+  const zoneCheckWaiting = useRef(false);
+
   // Checks the time zone again when the app comes back into view. Not on
   // each profile change: two open devices in different time zones would then
   // keep saving over each other's zone.
@@ -106,9 +110,17 @@ export function useKeepPushDeviceFresh(): void {
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
       const { profile: current, updateProfile: update } = latest.current;
+      zoneCheckWaiting.current = current === null;
       if (current !== null) saveTimeZoneIfChanged(current, update);
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, []);
+
+  // Does a waiting check once the server's copy arrives.
+  useEffect(() => {
+    if (!zoneCheckWaiting.current || profile === null) return;
+    zoneCheckWaiting.current = false;
+    saveTimeZoneIfChanged(profile, updateProfile);
+  }, [profile, updateProfile]);
 }

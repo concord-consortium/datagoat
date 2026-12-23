@@ -25,11 +25,9 @@ const PARALLEL_ATHLETES = 10;
 // The most devices one athlete's reminder goes to: the ones seen most
 // recently. A real athlete has one to three. The limit keeps one account
 // from adding unbounded reads and sends to a run, since athletes can write
-// any number of device docs under their own user doc.
+// any number of device docs under their own user doc. It also keeps each
+// send within FCM's limit of 500 FIDs, so one send call is enough.
 export const MAX_DEVICES_PER_ATHLETE = 5;
-
-// FCM's limit on FIDs in one multicast send.
-const MAX_FIDS_PER_SEND = 500;
 
 // The Admin SDK's error code for a device FCM no longer knows. Only this one
 // can remove a device doc: other failures may be temporary.
@@ -94,34 +92,31 @@ async function sendToDevices(
   const delivered: string[] = [];
   const gone: string[] = [];
 
-  for (let i = 0; i < fids.length; i += MAX_FIDS_PER_SEND) {
-    const batch = fids.slice(i, i + MAX_FIDS_PER_SEND);
-    const response = await getMessaging().sendEachForMulticast({
-      fids: batch,
-      // Data only, no notification block: public/push-sw.js shows it.
-      data: { ...message },
-      webpush: { headers: { Urgency: "normal", TTL: String(TTL_SECONDS) } },
+  const response = await getMessaging().sendEachForMulticast({
+    fids,
+    // Data only, no notification block: public/push-sw.js shows it.
+    data: { ...message },
+    webpush: { headers: { Urgency: "normal", TTL: String(TTL_SECONDS) } },
+  });
+  response.responses.forEach((r, i) => {
+    if (r.success) {
+      delivered.push(fids[i]);
+      return;
+    }
+    if (r.error?.code === FID_GONE) gone.push(fids[i]);
+    // The SDK keeps FCM's own answer on the error.
+    const http = (r.error as { httpResponse?: { status?: number; data?: unknown } } | undefined)
+      ?.httpResponse;
+    logger.warn("A reminder send to one device failed.", {
+      uid,
+      code: r.error?.code ?? "unknown",
+      fcmMessage: scrubbed(String(r.error?.message ?? ""), fids),
+      httpStatus: http?.status ?? null,
+      fcmResponse: scrubbed(JSON.stringify(http?.data ?? null), fids),
     });
-    response.responses.forEach((r, j) => {
-      if (r.success) {
-        delivered.push(batch[j]);
-        return;
-      }
-      if (r.error?.code === FID_GONE) gone.push(batch[j]);
-      // The SDK keeps FCM's own answer on the error.
-      const http = (r.error as { httpResponse?: { status?: number; data?: unknown } } | undefined)
-        ?.httpResponse;
-      logger.warn("A reminder send to one device failed.", {
-        uid,
-        code: r.error?.code ?? "unknown",
-        fcmMessage: scrubbed(String(r.error?.message ?? ""), batch),
-        httpStatus: http?.status ?? null,
-        fcmResponse: scrubbed(JSON.stringify(http?.data ?? null), batch),
-      });
-    });
-    result.sent += response.successCount;
-    result.failed += response.failureCount;
-  }
+  });
+  result.sent = response.successCount;
+  result.failed = response.failureCount;
 
   const devices = db().collection(`users/${uid}/pushDevices`);
   await Promise.all([

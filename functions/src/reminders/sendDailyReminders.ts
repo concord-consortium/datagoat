@@ -306,8 +306,13 @@ export async function runDailyReminders(now: Date, enabled: string): Promise<Run
 // At :00, :15, :30 and :45 of every hour, in UTC. No retries: a run that fails is not run again,
 // because a missed reminder is better than a double one. A new run can still
 // start while the last one is going, which the claim handles.
+//
+// One run handles every athlete in a time zone who picked the same time,
+// so a run can be large. A run that times out isn't run again, and the
+// next run covers a different 15 minutes, so the athletes it didn't reach
+// get no reminder. So the time limit is 9 minutes, not the default 1.
 export const sendDailyReminders = onSchedule(
-  { schedule: "*/15 * * * *", timeZone: "UTC", retryCount: 0 },
+  { schedule: "*/15 * * * *", timeZone: "UTC", retryCount: 0, timeoutSeconds: 540 },
   async (event) => {
     // The time the run was meant to start, so a run that starts late still
     // handles its own 15 minutes.

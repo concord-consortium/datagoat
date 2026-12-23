@@ -11,6 +11,12 @@
   margin-top: 0;
 }
 
+/* Focused only from code, after adding this device, so focus isn't lost.
+   It isn't a control, so it shows no focus ring. */
+.heading:focus {
+  outline: none;
+}
+
 .text {
   color: var(--subtext);
   font-family: var(--font-body);
@@ -82,12 +88,13 @@
   transform: translateX(20px);
 }
 
-.switch:hover:not(:disabled),
+.switch:hover:not(:disabled):not([aria-disabled="true"]),
 .check:hover:not(:disabled) {
   border-color: var(--accent);
 }
 
 .switch:disabled,
+.switch[aria-disabled="true"],
 .check:disabled {
   cursor: not-allowed;
   opacity: 0.35;

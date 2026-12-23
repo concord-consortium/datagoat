@@ -216,7 +216,7 @@ describe("ReminderSettings states", () => {
     expect(screen.getByText(/^Notifications are blocked for DataGOAT/)).toBeInTheDocument();
     expect(screen.queryByText(/^Reminders are on, but notifications are blocked/)).toBeNull();
     expect(reminderSwitch()).not.toBeChecked();
-    expect(reminderSwitch()).toBeDisabled();
+    expect(reminderSwitch()).toHaveAttribute("aria-disabled", "true");
     expect(timeBox("6:00 PM")).toBeDisabled();
   });
 
@@ -228,16 +228,57 @@ describe("ReminderSettings states", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/^Notifications are blocked for DataGOAT/)).toBeNull();
     expect(reminderSwitch()).toBeChecked();
-    expect(reminderSwitch()).toBeEnabled();
+    expect(reminderSwitch()).toHaveAttribute("aria-disabled", "false");
     expect(timeBox("6:00 PM")).toBeChecked();
     expect(timeBox("6:00 PM")).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Get them on this device" })).toBeNull();
   });
 
-  it("disables the switch while an action runs", () => {
-    setHook({ busy: true });
+  it("disables the switch while an action runs, and ignores changes then", () => {
+    const enable = vi.fn(async () => "enabled" as const);
+    setHook({ busy: true, enable });
     renderSection();
-    expect(reminderSwitch()).toBeDisabled();
+    expect(reminderSwitch()).toHaveAttribute("aria-disabled", "true");
+
+    fireEvent.click(reminderSwitch());
+
+    expect(enable).not.toHaveBeenCalled();
+    expect(reminderSwitch()).not.toBeChecked();
+  });
+
+  it("ignores the switch when notifications are blocked and reminders are off", () => {
+    const enable = vi.fn(async () => "enabled" as const);
+    setHook({ state: "blocked", enable });
+    renderSection();
+
+    fireEvent.click(reminderSwitch());
+
+    expect(enable).not.toHaveBeenCalled();
+    expect(reminderSwitch()).not.toBeChecked();
+  });
+
+  it("keeps focus on the switch while turning on, and after the prompt is blocked", async () => {
+    let finish!: (result: "denied") => void;
+    const enable = vi.fn(() => new Promise<"denied">((resolve) => (finish = resolve)));
+    setHook({ enable });
+    const { rerender } = renderSection();
+    reminderSwitch().focus();
+
+    fireEvent.click(reminderSwitch());
+    expect(reminderSwitch()).toHaveAttribute("aria-disabled", "true");
+    expect(reminderSwitch()).toHaveFocus();
+
+    // Blocking at the prompt makes the state "blocked", so the switch can't turn on.
+    setHook({ state: "blocked", enable });
+    finish("denied");
+    rerender(
+      <form onSubmit={(event) => onSubmit(event.nativeEvent)}>
+        <ReminderSettings onboarding={false} />
+      </form>,
+    );
+    await waitFor(() => expect(screen.queryByText("Turning on reminders…")).toBeNull());
+    expect(reminderSwitch()).toHaveAttribute("aria-disabled", "true");
+    expect(reminderSwitch()).toHaveFocus();
   });
 });
 
@@ -288,19 +329,60 @@ describe("ReminderSettings actions", () => {
     await waitFor(() => expect(screen.queryByText("Turning on reminders…")).toBeNull());
   });
 
-  it("says it's working while adding this device, and hides the button", async () => {
+  it("says it's working while adding this device, and keeps the button for focus", async () => {
     let finish!: (result: "enabled") => void;
     const addThisDevice = vi.fn(() => new Promise<"enabled">((resolve) => (finish = resolve)));
     setHook({ state: "on-elsewhere", addThisDevice });
     renderSection();
+    const button = screen.getByRole("button", { name: "Get them on this device" });
+    button.focus();
 
-    fireEvent.click(screen.getByRole("button", { name: "Get them on this device" }));
+    fireEvent.click(button);
 
     expect(screen.getByText("Turning on reminders…")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Get them on this device" })).toBeNull();
+    expect(button).toBeInTheDocument();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveFocus();
 
     finish("enabled");
     await waitFor(() => expect(screen.queryByText("Turning on reminders…")).toBeNull());
+  });
+
+  it("ignores another tap while adding this device", () => {
+    const addThisDevice = vi.fn(() => new Promise<"enabled">(() => {}));
+    setHook({ state: "on-elsewhere", addThisDevice });
+    renderSection();
+    const button = screen.getByRole("button", { name: "Get them on this device" });
+
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    expect(addThisDevice).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves focus to the heading once this device is added", async () => {
+    setHook({ state: "on-elsewhere" });
+    renderSection();
+    const button = screen.getByRole("button", { name: "Get them on this device" });
+    button.focus();
+
+    fireEvent.click(button);
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Daily Reminders" })).toHaveFocus(),
+    );
+  });
+
+  it("keeps focus on the button when adding this device fails", async () => {
+    setHook({ state: "on-elsewhere", addThisDevice: vi.fn(async () => "failed" as const) });
+    renderSection();
+    const button = screen.getByRole("button", { name: "Get them on this device" });
+    button.focus();
+
+    fireEvent.click(button);
+
+    expect(await screen.findByText(/couldn't be turned on/)).toBeInTheDocument();
+    expect(button).toHaveFocus();
   });
 
   it("goes back to off with the failure message when turning on fails", async () => {

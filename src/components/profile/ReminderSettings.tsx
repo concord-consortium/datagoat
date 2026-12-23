@@ -2,7 +2,7 @@
 // for its place on the screen, but isn't part of it: none of its controls are
 // registered with the form, so autosave and the onboarding submit never see
 // them. It saves through usePushReminders, and every button is type="button".
-import { useId, useState, type ChangeEvent } from "react";
+import { useId, useRef, useState, type ChangeEvent } from "react";
 import clsx from "clsx";
 import type { ReminderTime } from "../../types/profile";
 import { usePushReminders, type EnableResult } from "../../notifications/usePushReminders";
@@ -33,6 +33,7 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
   // can take a while on a slow connection, so the section shows it's working.
   const [turningOn, setTurningOn] = useState(false);
   const headingId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
   // Checked once: a tab doesn't become the installed app.
   const [androidTab] = useState(isAndroidBrowserTab);
 
@@ -46,16 +47,32 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
   // `state`. A dismissed prompt gets one, since otherwise the switch just goes
   // back to off. Some browsers show only a small icon instead of a prompt, or
   // stop asking after a few dismissals, so the athlete may not have seen one.
-  function turnOn(action: () => Promise<EnableResult>) {
+  //
+  // `focusOnSuccess` moves focus to the heading when it works, for a control
+  // that the change removes, so keyboard and screen reader focus isn't lost.
+  function turnOn(action: () => Promise<EnableResult>, { focusOnSuccess = false } = {}) {
     setProblem(null);
     setTurningOn(true);
     void action().then((result) => {
       setTurningOn(false);
       setProblem(result === "failed" || result === "dismissed" ? result : null);
+      if (result === "enabled" && focusOnSuccess) headingRef.current?.focus();
     });
   }
 
+  // aria-disabled, not disabled, while it works: a disabled button loses
+  // focus. So a tap then must be ignored here.
+  function onAddThisDevice() {
+    if (busy || turningOn) return;
+    turnOn(reminders.addThisDevice, { focusOnSuccess: true });
+  }
+
+  // The switch uses aria-disabled, not disabled, for the same reason as the
+  // button below: a disabled control loses focus, for example while turning
+  // on, or when the athlete blocks notifications at the prompt. So changes
+  // then are ignored here, and the switch keeps its shown state.
   function onToggle(event: ChangeEvent<HTMLInputElement>) {
+    if (busy || turningOn || cantTurnOn) return;
     if (event.target.checked) {
       turnOn(reminders.enable);
     } else {
@@ -74,7 +91,12 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
       className={clsx(fields.fieldWrap, css.section)}
       aria-labelledby={headingId}
     >
-      <h2 id={headingId} className={clsx(fields.fieldLabel, css.heading)}>
+      <h2
+        id={headingId}
+        ref={headingRef}
+        tabIndex={-1}
+        className={clsx(fields.fieldLabel, css.heading)}
+      >
         Daily Reminders
       </h2>
       <p className={css.text}>
@@ -120,7 +142,7 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
               role="switch"
               className={css.switch}
               checked={on}
-              disabled={busy || cantTurnOn}
+              aria-disabled={busy || turningOn || cantTurnOn}
               onChange={onToggle}
             />
             <span>Send me reminders</span>
@@ -188,7 +210,8 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
             state === "on-here" &&
             !turningOn && <TestReminderButtons />}
 
-          {availability === "available" && state === "on-elsewhere" && !turningOn && (
+          {/* Stays while adding this device, so the button keeps focus. */}
+          {availability === "available" && state === "on-elsewhere" && (
             <div className={css.elsewhere}>
               <p className={css.text}>
                 Reminders are on, but this device isn't getting them yet.
@@ -196,8 +219,8 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
               <button
                 type="button"
                 className={clsx(buttons.ctaBtn, buttons.ctaBtnSecondary)}
-                disabled={busy}
-                onClick={() => turnOn(reminders.addThisDevice)}
+                aria-disabled={busy || turningOn}
+                onClick={onAddThisDevice}
               >
                 Get them on this device
               </button>

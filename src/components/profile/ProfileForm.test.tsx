@@ -90,6 +90,7 @@ vi.mock("../../notifications/usePushReminders", () => ({
   usePushReminders: () => ({
     availability: "available",
     state: "on-elsewhere",
+    enabled: true,
     times: ["18:00"],
     timeZone: "America/Chicago",
     busy: false,
@@ -682,8 +683,10 @@ describe("ProfileForm Daily Reminders section", () => {
     async function tapEveryReminderControl() {
       fireEvent.click(screen.getByRole("checkbox", { name: "9:00 AM" }));
       fireEvent.click(screen.getByRole("checkbox", { name: "6:00 PM" }));
-      fireEvent.click(screen.getByRole("button", { name: "Get them on this device" }));
+      // The switch before the button: while the button adds this device,
+      // the switch ignores taps.
       fireEvent.click(screen.getByRole("switch", { name: "Send me reminders" }));
+      fireEvent.click(screen.getByRole("button", { name: "Get them on this device" }));
       // Past the form's autosave delay.
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1000);

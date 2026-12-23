@@ -298,6 +298,13 @@ export async function runDailyReminders(now: Date, enabled: string): Promise<Run
   return summary;
 }
 
+// The time the run was meant to start, so a run that starts late still
+// handles its own 15 minutes. `now` is used only when the schedule gives
+// no time.
+export function runStartTime(scheduleTime: string | undefined, now: Date): Date {
+  return scheduleTime ? new Date(scheduleTime) : now;
+}
+
 // At :00, :15, :30 and :45 of every hour, in UTC. No retries: a run that fails is not run again,
 // because a missed reminder is better than a double one. A new run can still
 // start while the last one is going, which the claim handles.
@@ -309,9 +316,7 @@ export async function runDailyReminders(now: Date, enabled: string): Promise<Run
 export const sendDailyReminders = onSchedule(
   { schedule: "*/15 * * * *", timeZone: "UTC", retryCount: 0, timeoutSeconds: 540 },
   async (event) => {
-    // The time the run was meant to start, so a run that starts late still
-    // handles its own 15 minutes.
-    const now = event.scheduleTime ? new Date(event.scheduleTime) : new Date();
+    const now = runStartTime(event.scheduleTime, new Date());
     await runDailyReminders(now, REMINDERS_ENABLED.value());
   },
 );

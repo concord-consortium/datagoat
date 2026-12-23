@@ -25,7 +25,12 @@ vi.mock("./reminderMessage", async (importOriginal) => {
 
 import { fake, FakeTimestamp } from "./test/fakeFirestore";
 import { buildReminderMessage, REMINDER_BODY } from "./reminderMessage";
-import { FID_GONE, MAX_DEVICES_PER_ATHLETE, runDailyReminders } from "./sendDailyReminders";
+import {
+  FID_GONE,
+  MAX_DEVICES_PER_ATHLETE,
+  runDailyReminders,
+  runStartTime,
+} from "./sendDailyReminders";
 
 // 09:00 in New York (UTC-5 in January).
 const NINE_AM = new Date("2027-01-15T14:00:00Z");
@@ -371,5 +376,17 @@ describe("runDailyReminders", () => {
       "Daily reminders run.",
       expect.objectContaining({ checked: 2, sent: 1, failed: 1, removed: 1 }),
     );
+  });
+});
+
+describe("runStartTime", () => {
+  const NOW = new Date("2027-01-15T14:07:00Z");
+
+  it("uses the time the run was meant to start, so a late run keeps its own window", () => {
+    expect(runStartTime("2027-01-15T14:00:00Z", NOW)).toEqual(new Date("2027-01-15T14:00:00Z"));
+  });
+
+  it("uses now when the schedule gives no time", () => {
+    expect(runStartTime(undefined, NOW)).toBe(NOW);
   });
 });

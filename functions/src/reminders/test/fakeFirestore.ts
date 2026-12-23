@@ -80,15 +80,18 @@ function collRef(path: string): any {
     },
     doc: (id: string) => docRef(`${path}/${id}`),
     get: async () => ({ docs: childPaths().map(snap) }),
-    // Like Firestore, leaves out docs without the field.
-    orderBy: (orderField: string, _dir: "desc") => ({
+    // Like Firestore, sorts ascending unless told otherwise, and leaves out
+    // docs without the field.
+    orderBy: (orderField: string, dir: "asc" | "desc" = "asc") => ({
       limit: (n: number) => ({
         get: async () => ({
           docs: childPaths()
             .filter((p) => field(store.get(p), orderField) !== undefined)
-            .sort((a, b) =>
-              compare(field(store.get(b), orderField), field(store.get(a), orderField)),
-            )
+            .sort((a, b) => {
+              const [x, y] = [field(store.get(a), orderField), field(store.get(b), orderField)];
+              const order = compare(x, y);
+              return dir === "desc" ? -order : order;
+            })
             .slice(0, n)
             .map(snap),
         }),

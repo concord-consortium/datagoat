@@ -12,8 +12,6 @@ export interface DashboardChartSettings {
 export type ReminderTime = "09:00" | "18:00";
 
 // Daily reminder settings. The scheduled reminders function reads this.
-// Each delivery method has its own part, so email reminders can later add
-// `email` beside `push`.
 export interface ReminderSettings {
   // IANA time zone name, e.g. "America/New_York". The app updates it on
   // start, and when it comes back into view, if the device's zone changed.

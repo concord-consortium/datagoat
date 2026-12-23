@@ -159,7 +159,7 @@ describe("runDailyReminders", () => {
   it("doesn't write back a device doc removed while the send ran", async () => {
     addAthlete("u1", { fids: ["fid-a"] });
     fcm.send.mockImplementationOnce(async () => {
-      // The athlete signs out on that device mid-send.
+      // The device doc is removed mid-send.
       fake.store.delete("users/u1/pushDevices/fid-a");
       return { responses: [{ success: true }], successCount: 1, failureCount: 0 };
     });
@@ -211,7 +211,7 @@ describe("runDailyReminders", () => {
 
   it("sends nothing but keeps the claim when the message is 'don't send'", async () => {
     addAthlete("u1");
-    vi.mocked(buildReminderMessage).mockResolvedValueOnce(null);
+    vi.mocked(buildReminderMessage).mockReturnValueOnce(null);
 
     const summary = await runDailyReminders(NINE_AM, "true");
 

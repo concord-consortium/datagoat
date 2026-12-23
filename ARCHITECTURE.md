@@ -97,7 +97,7 @@ All app data lives under `/users/{uid}/` in Firestore:
 | `/users/{uid}/profile/main` | Singleton [`UserProfile`](src/types/profile.ts) — name, email, age, height, weight, gender, athlete type, competition term, tracked metric ID lists, completion flags, and optional `reminders` (time zone, push on/off and times, `dueWeekdays`) |
 | `/users/{uid}/healthEntries/{YYYY-MM-DD}` | One [`HealthEntry`](src/types/data.ts) per day — hydration, sleepTime, sleepEfficiency, protein, leanMass, availability tree, plus the day's `note` and `dayEmoji` |
 | `/users/{uid}/competitionEntries/{YYYY-MM-DD}` | One [`CompetitionEntry`](src/types/data.ts) per day — `metrics: Record<string, number \| string>` keyed by metric id |
-| `/users/{uid}/pushDevices/{fid}` | One doc per device that gets reminders, keyed by its Firebase Installation ID (FID) — `createdAt`, `lastSeenAt`, `lastDeliveredAt`. See [Daily reminders](#daily-reminders) |
+| `/users/{uid}/pushDevices/{fid}` | One doc per device that gets reminders, keyed by its Firebase Installation ID (FID) — `fid`, `createdAt`, `lastSeenAt` and `userAgent` from the app (the browser's description of the device), `lastDeliveredAt` from the server. See [Daily reminders](#daily-reminders) |
 | `/users/{uid}/reminderLog/{YYYY-MM-DD}` | One doc per day in the athlete's time zone — `claimed.{time}` and `result.{time}` from the server, `allLogged` from the app |
 | `/reminderTests/{uid}` | When the athlete last sent a test reminder (`at`), for the 10-second limit. Server only: it sits outside `/users/{uid}`, so the rules let no client read or write it, and an athlete can't delete it to skip the limit |
 

@@ -29,12 +29,8 @@ export interface ReminderContext {
 
 // The reminder for one athlete at one time, or null for "don't send".
 //
-// Sends the same line to everyone who still has something to log. It is
-// async so a later version can read what the athlete has left to log and
-// name it, without changing its caller.
-export async function buildReminderMessage(
-  context: ReminderContext,
-): Promise<ReminderMessage | null> {
+// Sends the same line to everyone who still has something to log.
+export function buildReminderMessage(context: ReminderContext): ReminderMessage | null {
   if (context.allLogged) return null;
   return { title: REMINDER_TITLE, body: REMINDER_BODY, link: REMINDER_LINK };
 }

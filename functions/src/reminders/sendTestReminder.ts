@@ -86,7 +86,7 @@ export async function runTestReminder(
   } else {
     const log = (await db().doc(`users/${uid}/reminderLog/${localDate}`).get()).data();
     const allLogged = log?.allLogged === true;
-    const message = await buildReminderMessage({ uid, profile, time, localDate, allLogged });
+    const message = buildReminderMessage({ uid, profile, time, localDate, allLogged });
     result = message
       ? await sendToAthleteDevices(uid, message)
       : { ...NOT_SENT, skipped: allLogged ? "all-logged" : undefined };

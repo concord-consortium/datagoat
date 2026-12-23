@@ -134,8 +134,8 @@ async function sendToDevices(
           (err) => logger.warn("Couldn't remove a gone device.", { uid, error: String(err) }),
         ),
     ),
-    // update(), not set(): if the device signed out meanwhile and its doc is
-    // gone, this fails instead of writing the doc back.
+    // update(), not set(), so a doc removed during the send isn't written
+    // back.
     ...delivered.map((fid) =>
       devices
         .doc(fid)
@@ -180,7 +180,7 @@ export async function remindAthlete(
 
   // 2. Build the message. The claim stays when the answer is "don't send",
   //    so that day isn't checked again for the rest of the window.
-  const message = await buildReminderMessage({
+  const message = buildReminderMessage({
     uid,
     profile,
     time,

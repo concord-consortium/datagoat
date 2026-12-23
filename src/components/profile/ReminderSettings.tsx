@@ -77,7 +77,10 @@ export function ReminderSettings({ onboarding }: { onboarding: boolean }) {
       <h2 id={headingId} className={clsx(fields.fieldLabel, css.heading)}>
         Daily Reminders
       </h2>
-      <p className={css.text}>Get a reminder to log your metrics.</p>
+      <p className={css.text}>
+        Get a reminder to log your metrics. (Skips days when nothing is due or
+        everything has been logged.)
+      </p>
 
       {(availability === "unsupported" || availability === "not-configured") && (
         <p className={css.text}>Reminders aren't available in this browser.</p>

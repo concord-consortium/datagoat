@@ -69,7 +69,11 @@ describe("ReminderSettings by availability", () => {
   it("shows the switch and times when push is available", () => {
     renderSection();
     expect(screen.getByRole("group", { name: "Daily Reminders" })).toBeInTheDocument();
-    expect(screen.getByText("Get a reminder to log your metrics.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Get a reminder to log your metrics. (Skips days when nothing is due or everything has been logged.)",
+      ),
+    ).toBeInTheDocument();
     expect(reminderSwitch()).toBeInTheDocument();
     expect(timeBox("9:00 AM")).toBeInTheDocument();
     expect(timeBox("6:00 PM")).toBeInTheDocument();

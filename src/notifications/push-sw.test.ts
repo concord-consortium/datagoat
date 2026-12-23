@@ -10,6 +10,7 @@ const DEFAULT_BODY =
 
 interface FakeWindow {
   url: string;
+  visibilityState?: "visible" | "hidden";
   focus: ReturnType<typeof vi.fn>;
   navigate: ReturnType<typeof vi.fn>;
 }
@@ -163,6 +164,27 @@ describe("push-sw app badge", () => {
     await worker.pushJson(payload);
     expect(setAppBadge).toHaveBeenCalledWith(1);
     expect(worker.showNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't set a badge while a window of the app is in view", async () => {
+    const setAppBadge = vi.fn(() => Promise.resolve());
+    const inView = { ...fakeWindow(`${ORIGIN}/dashboard`), visibilityState: "visible" as const };
+    const worker = loadWorker([inView], { setAppBadge });
+    await worker.pushJson(payload);
+    expect(setAppBadge).not.toHaveBeenCalled();
+    expect(worker.showNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it("sets a badge when the app's windows are hidden, or only another site is in view", async () => {
+    const setAppBadge = vi.fn(() => Promise.resolve());
+    const hidden = { ...fakeWindow(`${ORIGIN}/dashboard`), visibilityState: "hidden" as const };
+    const other = {
+      ...fakeWindow("https://other.example/"),
+      visibilityState: "visible" as const,
+    };
+    const worker = loadWorker([hidden, other], { setAppBadge });
+    await worker.pushJson(payload);
+    expect(setAppBadge).toHaveBeenCalledWith(1);
   });
 
   it("still shows the notification where badges aren't supported", async () => {

@@ -42,18 +42,32 @@ function readReminderPayload(raw) {
   };
 }
 
+// True when a window of the app is in view. If the check fails, says no,
+// so the badge is set.
+async function appIsInView() {
+  try {
+    const windows = await clients.matchAll({ type: "window", includeUncontrolled: true });
+    return windows.some(
+      (w) => w.visibilityState === "visible" && new URL(w.url).origin === self.location.origin,
+    );
+  } catch {
+    return false;
+  }
+}
+
 // Puts a 1 on the app icon where the browser supports app badges (Home
 // Screen apps on iPhone and iPad, installed apps in desktop Chrome and
-// Edge). The app clears it when it opens (src/notifications/appBadge.ts).
+// Edge). The app clears it when it opens or comes into view
+// (src/notifications/appBadge.ts). So it isn't set while the app is in view:
+// the app wouldn't clear it until the athlete next opened it.
 // A badge error must never stop the notification, so it's caught here.
-function setReminderBadge() {
+async function setReminderBadge() {
   try {
-    if (!self.navigator || typeof self.navigator.setAppBadge !== "function") {
-      return Promise.resolve();
-    }
-    return Promise.resolve(self.navigator.setAppBadge(1)).catch(() => undefined);
+    if (!self.navigator || typeof self.navigator.setAppBadge !== "function") return;
+    if (await appIsInView()) return;
+    await self.navigator.setAppBadge(1);
   } catch {
-    return Promise.resolve();
+    // See above.
   }
 }
 

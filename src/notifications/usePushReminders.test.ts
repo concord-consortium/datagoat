@@ -268,9 +268,16 @@ describe("usePushReminders.disable and setTimes", () => {
     expect(updateProfile).toHaveBeenCalledWith({
       reminders: {
         timeZone: "America/Chicago",
-        push: { enabled: true, times: ["09:00", "18:00"] },
+        push: { times: ["09:00", "18:00"] },
       },
     });
+  });
+
+  it("setTimes doesn't save enabled, so it can't undo a turn-off made on another device", () => {
+    const { result } = renderHook(() => usePushReminders());
+    act(() => result.current.setTimes(["09:00"]));
+    const saved = updateProfile.mock.calls[0][0] as { reminders: { push: object } };
+    expect(saved.reminders.push).not.toHaveProperty("enabled");
   });
 
   it("setTimes with no times turns reminders off", async () => {

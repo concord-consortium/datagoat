@@ -127,16 +127,19 @@ export function usePushReminders(): PushReminders {
   const times = push?.times.length ? push.times : DEFAULT_REMINDER_TIMES;
   const timeZone = saved?.timeZone ?? currentTimeZone();
 
-  // Writes the whole push part. updateProfile's setDoc merge goes into
-  // nested objects, so other parts of `reminders` (like a later email part)
-  // stay as they are. Arrays are replaced whole.
+  // Writes the given fields of the push part. updateProfile's setDoc merge
+  // goes into nested objects, so the fields left out, and the other parts of
+  // `reminders`, stay as they are. Arrays are replaced whole. The cast is
+  // only for the type: ReminderSettings describes the whole saved doc, but a
+  // write can leave fields out.
   //
   // Not awaited: the profile snapshot shows the change at once, but the
   // promise waits for the server, which can take minutes offline. Like the
   // form's autosave, a failed write is only logged.
   const savePush = useCallback(
-    (next: NonNullable<ReminderSettings["push"]>, zone: string, stage: string) => {
-      void updateProfile({ reminders: { timeZone: zone, push: next } }).catch((err) =>
+    (next: Partial<NonNullable<ReminderSettings["push"]>>, zone: string, stage: string) => {
+      const push = next as ReminderSettings["push"];
+      void updateProfile({ reminders: { timeZone: zone, push } }).catch((err) =>
         logError(err, { stage }),
       );
     },
@@ -223,7 +226,11 @@ export function usePushReminders(): PushReminders {
       if (next.length === 0) return disable();
       if (busyRef.current) return;
       const ordered = TIME_ORDER.filter((t) => next.includes(t));
-      savePush({ enabled: true, times: ordered }, timeZone, "pushReminders.setTimes");
+      // Only the times. The time checkboxes work only while reminders are on,
+      // so this never needs to turn them on. Saving `enabled` here could undo
+      // a turn-off made on another device, when this device's write reaches
+      // the server later (for example, after being offline).
+      savePush({ times: ordered }, timeZone, "pushReminders.setTimes");
     },
     [disable, savePush, timeZone],
   );
